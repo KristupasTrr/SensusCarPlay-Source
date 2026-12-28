@@ -1,4 +1,4 @@
-// Aster-CarPlayBluetooth.exe: the way to CarPlay without a cable, as a program of its own, so that neither a
+// SensusCarPlayBluetooth.exe: the way to CarPlay without a cable, as a program of its own, so that neither a
 // crash nor what it does to the car's Bluetooth outlives it or touches the receiver. Started by the app.
 #include <ihu/ihu.h>
 static unsigned begun;
@@ -14,13 +14,13 @@ extern "C" int ihu_main(void) {
     for(int level=0;level<2;level++) { if(level) n--; while(n>0 && base[n-1]!=L'\\') n--; }
     base[n]=0;
     SetLastError(0);
-    CreateMutexW(0,FALSE,L"Aster-CarPlayBluetoothRun");
+    CreateMutexW(0,FALSE,L"SensusCarPlayBluetoothRun");
     if(GetLastError()==183) return 1;
     check::path(file,base,L"bluetooth.txt");
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] Aster CarPlay 1.0.9-beta");
+    ihu_log(L"[bluetooth] SensusCarPlay 1.0.8-beta");
     if(!shared::open()) return 2;
     auto &b=shared::area->blue; auto &air=shared::area->air; auto &status=shared::area->status;
     b.beat=1;

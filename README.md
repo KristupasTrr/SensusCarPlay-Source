@@ -1,10 +1,6 @@
-# Aster CarPlay
+# SensusCarPlay
 
-Personal fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) for IHU 3.2. Aster uses package `0x000000D7`, its own settings, and the USB folder `Aster CarPlay`. The recovery file is `Aster-CarPlay-off.txt`. Check that the ID is unused before installing. Only run one receiver at a time, including at startup.
-
-This fork has not been tested in a vehicle. The compatibility and testing history below describes upstream.
-
-[![Tests](https://github.com/KristupasTrr/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/KristupasTrr/SensusCarPlay-Source/actions/workflows/tests.yml)
+[![Tests](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml)
 
 An own CarPlay receiver for the Volvo Sensus head unit (IHU 3.2, Windows CE 7): CarPlay on the whole centre screen, and the phone's map
 with its route information on the driver display, at the same time.
@@ -20,7 +16,7 @@ and asks it for two screens:
 * **Nothing permanent:** no file or setting of the car is changed. What is changed in memory is put back at the end, and is gone after a restart.
 * **A report** of what happened, which can be saved to a USB stick, without names, addresses or keys.
 
-Ready packages for the Homebrew store on the head unit are in [KristupasTrr/SensusCarPlay](https://github.com/KristupasTrr/SensusCarPlay). This
+Ready packages for the Homebrew store on the head unit are in [klusekP/SensusCarPlay](https://github.com/klusekP/SensusCarPlay). This
 repository is the source code. [How it works](docs/how-it-works.md) tells what was found out about the car.
 
 > [!CAUTION]
@@ -63,7 +59,7 @@ Calls and the place of the map were confirmed in the car with 0.21.0. The Blueto
 2. Unlock the iPhone, plug it in with a cable and allow CarPlay.
 3. To end it, tap **Stop** and plug the iPhone in again: the car's own CarPlay is back. If not, restart the head unit.
 
-Tap **Settings** at the top right while disconnected. Tap **Done** to return.
+The gear at the top right, there while no iPhone is connected, opens the settings.
 
 The tab **Test** shows how far the connection came. **Save to USB** writes the report (`odbiornik.txt`, Polish for "receiver") to a stick. **Clear data** deletes everything the app has
 stored, also the keys of paired phones.
@@ -91,7 +87,7 @@ Each version was tested against a pretended phone and a pretended radio on a com
 You need Python 3.9 or newer.
 
 ```sh
-git clone https://github.com/KristupasTrr/SensusCarPlay-Source
+git clone https://github.com/klusekP/SensusCarPlay-Source
 cd SensusCarPlay-Source
 pip install -r requirements.txt
 python build.py
@@ -100,9 +96,7 @@ python build.py
 The package folder is `out/package`. To make a store repository from it as well, put
 [SPAppstore-SampleRepo](https://github.com/aaayd/SPAppstore-SampleRepo) next to this folder: `build.py` then adds the package to `out/repo`.
 
-Run `python preview.py --test` for screenshots and touch tests in `out/`. After editing `icon.py`, run `python icon.py` to refresh both images in `qml/` before previewing or building.
-
-Keep the package ID in `app.conf`, `src/reopen.h`, `src/boot.h` and the test fixtures in sync. The store repository includes a copy of the build sources under `source/`.
+If you make an app of your own from this, change the name and **`PackageID`** in `app.conf`.
 
 `python preview.py` shows the app's pages on a computer.
 

@@ -1,4 +1,4 @@
-// Aster-CarPlayReceiver.exe. No Qt. An own CarPlay receiver next to the radio's: the
+// SensusCarPlayReceiver.exe. No Qt. An own CarPlay receiver next to the radio's: the
 // session with the phone, the map on the driver display, and a report of how far it came. Changes
 // no files or settings of the radio; its rules in the firewall end with it.
 // Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI), GPL-3.0-or-later.
@@ -97,7 +97,7 @@ static int work(bool byRadio) {
     static wchar_t file[320];
     touchStack(10);
     SetLastError(0);
-    HANDLE only=CreateMutexW(0,FALSE,L"Aster-CarPlayReceiverRun");
+    HANDLE only=CreateMutexW(0,FALSE,L"SensusCarPlayReceiverRun");
     if(GetLastError()==183) { if(only) CloseHandle(only); return 1; }
     ihu_log_end();
     path(file,base,L"odbiornik.txt");
@@ -109,7 +109,7 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] Aster CarPlay 1.0.9-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 1.0.8-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
     unsigned looked=begun,nowAt=0;
