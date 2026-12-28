@@ -1,6 +1,6 @@
-# Working on SensusCarPlay
+# Working on Aster CarPlay
 
-Nothing goes straight to `main`. Make a branch (or a fork), open a pull request, and @klusekP decides about it.
+Nothing goes straight to `main`. Make a branch (or a fork), open a pull request, and @KristupasTrr decides about it.
 
 GitHub Actions runs two checks on each pull request, and both have to pass:
 

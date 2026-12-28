@@ -11,7 +11,7 @@ enum { SCREEN_W = 768, SCREEN_H = 1024 };
 void operator delete(void *) noexcept {}                 /* Qt objects here live as long as the process */
 void operator delete(void *, unsigned int) noexcept {}
 
-static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000E7\app\" and the folder above it */
+static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000D7\app\" and the folder above it */
 #include "shared.h"
 #include "decoder.h"
 #include "paint.h"
@@ -67,7 +67,7 @@ static void describe(bool collapsed)
   wchar_t icon[300];
   void *s[3];
   wsprintfW(icon, L"%stile.png", g_dir);
-  new (&s[0]) QString(text(collapsed ? L"SensusCarPlay" : L""));
+  new (&s[0]) QString(text(collapsed ? L"Aster CarPlay" : L""));
   new (&s[1]) QString(text(L""));
   new (&s[2]) QString(text(collapsed ? icon : L""));
   ivi.describe(sysui, &s[0], &s[1], &s[2], 0, 0, 0, 0, 0);
@@ -272,14 +272,14 @@ public:
     shared::area->air.on=air;
     seen=check::Status{};
     publish();
-    wsprintfW(path,L"%sSensusCarPlayReceiver.exe",g_dir);
+    wsprintfW(path,L"%sAster-CarPlayReceiver.exe",g_dir);
     static wchar_t word[]=L"by-app";                      // else it could take itself for started by the radio
     if(!ihu_spawn(path,word)) { ihu_log(L"[host] the receiver did not start, error %u",GetLastError()); state(4); return; }
     changedAt=GetTickCount();
     state(1);
     if(!air) return;
     set("blueStep",0); set("blueError",0); set("hotspot",0); set("knocks",0); set("far",0);
-    wsprintfW(path,L"%sSensusCarPlayBluetooth.exe",g_dir);
+    wsprintfW(path,L"%sAster-CarPlayBluetooth.exe",g_dir);
     if(ihu_spawn(path,0)) { blue=1; blueAt=GetTickCount(); }
     else { ihu_log(L"[host] the wireless test did not start, error %u",GetLastError()); blue=3; shared::area->stop=1; }
     set("blue",blue);
@@ -450,7 +450,7 @@ extern "C" int ihu_main(void)
   HANDLE old = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
   if (old != INVALID_HANDLE_VALUE) { const DWORD size = GetFileSize(old, 0); CloseHandle(old); if (size > 150000) DeleteFileW(path); }
   ihu_log_to_file(path);
-  ihu_log(L"[host] SensusCarPlay in %s, arguments: %s", g_dir, ihu_cmdline ? ihu_cmdline : L"");
+  ihu_log(L"[host] Aster CarPlay in %s, arguments: %s", g_dir, ihu_cmdline ? ihu_cmdline : L"");
   read_arguments();
 
   qInstallMessageHandler(on_qt_message);
