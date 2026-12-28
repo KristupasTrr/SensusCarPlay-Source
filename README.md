@@ -1,5 +1,9 @@
 # SensusCarPlay
 
+> Aster CarPlay is an independent fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) by klusekP, based on [LIVI](https://github.com/f-io/LIVI) by Lasse Heitgres.
+> Modified by KristupasTrr in December 2026 with a redesigned interface and separate application identity.
+> Licensed under [GPL-3.0-or-later](LICENSE).
+
 [![Tests](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml)
 
 An own CarPlay receiver for the Volvo Sensus head unit (IHU 3.2, Windows CE 7): CarPlay on the whole centre screen, and the phone's map
