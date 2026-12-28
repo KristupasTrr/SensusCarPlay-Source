@@ -4,7 +4,7 @@
 > Modified by KristupasTrr in December 2026 with a redesigned interface and separate application identity.
 > Licensed under [GPL-3.0-or-later](LICENSE).
 
-[![Tests](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/klusekP/SensusCarPlay-Source/actions/workflows/tests.yml)
+[![Tests](https://github.com/KristupasTrr/SensusCarPlay-Source/actions/workflows/tests.yml/badge.svg)](https://github.com/KristupasTrr/SensusCarPlay-Source/actions/workflows/tests.yml)
 
 An own CarPlay receiver for the Volvo Sensus head unit (IHU 3.2, Windows CE 7): CarPlay on the whole centre screen, and the phone's map
 with its route information on the driver display, at the same time.
@@ -20,7 +20,7 @@ and asks it for two screens:
 * **Nothing permanent:** no file or setting of the car is changed. What is changed in memory is put back at the end, and is gone after a restart.
 * **A report** of what happened, which can be saved to a USB stick, without names, addresses or keys.
 
-Ready packages for the Homebrew store on the head unit are in [klusekP/SensusCarPlay](https://github.com/klusekP/SensusCarPlay). This
+Ready packages for the Homebrew store on the head unit are in [KristupasTrr/SensusCarPlay](https://github.com/KristupasTrr/SensusCarPlay). This
 repository is the source code. [How it works](docs/how-it-works.md) tells what was found out about the car.
 
 > [!CAUTION]
@@ -91,7 +91,7 @@ Each version was tested against a pretended phone and a pretended radio on a com
 You need Python 3.9 or newer.
 
 ```sh
-git clone https://github.com/klusekP/SensusCarPlay-Source
+git clone https://github.com/KristupasTrr/SensusCarPlay-Source
 cd SensusCarPlay-Source
 pip install -r requirements.txt
 python build.py

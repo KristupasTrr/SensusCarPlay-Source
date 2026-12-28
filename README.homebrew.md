@@ -1,11 +1,17 @@
 # SensusCarPlay
 
-An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre screen and a separate map on the driver display. Package 0x000000E9. This is an unofficial project, not affiliated with Volvo or Apple, and you use it at your own risk. **Working in the car: the picture on the centre screen and touch, the map with route information on the driver display without flicker, music, Siri and phone calls.** In Homebrew, add `klusekP/SensusCarPlay`.
+> Aster CarPlay is an independent fork of [SensusCarPlay](https://github.com/klusekP/SensusCarPlay-Source) by klusekP, based on [LIVI](https://github.com/f-io/LIVI) by Lasse Heitgres.
+> Modified by KristupasTrr in December 2026 with a redesigned interface and separate application identity.
+> Licensed under [GPL-3.0-or-later](LICENSE).
+
+An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre screen and a separate map on the driver display. Package 0x000000D7. This is an unofficial project, not affiliated with Volvo or Apple, and you use it at your own risk. **Working in the car: the picture on the centre screen and touch, the map with route information on the driver display without flicker, music, Siri and phone calls.** In Homebrew, add `KristupasTrr/SensusCarPlay`.
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
 ## 1.0.9-beta • Choosing Apple CarPlay on the driver display keeps the app running
 
+- This fork installs as **Aster CarPlay** (`0x000000D7`) and includes the redesigned connection screen, tile, settings and diagnostics. Keep only one receiver running at a time.
+- This ZIP uses the upstream 1.0.9-beta ARM programs with the two package ID strings in the receiver updated for Aster. The UI and manifest come from this fork.
 - Choosing **Apple CarPlay** on the driver display should now only start the iPhone's music and bring the running app to the full screen. Until now the radio closed the app and it had to load again, which took about 4 seconds.
 - When you choose the radio or another source, the app keeps running in the background, with the map on the driver display.
 - The empty grey tile after pressing Home should be gone. It came from the radio's own CarPlay, which is no longer opened.
@@ -345,4 +351,4 @@ After the attempt, disconnect the iPhone and connect it again, and the factory C
 
 License: GPL-3.0-or-later. Components: `NOTICE.txt`.
 
-Source code: https://github.com/klusekP/SensusCarPlay-Source (a copy of this version is in the `source` folder).
+Source code: https://github.com/KristupasTrr/SensusCarPlay-Source (a copy of this version is in the `source` folder).

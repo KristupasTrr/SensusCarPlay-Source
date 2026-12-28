@@ -1,6 +1,6 @@
 name: Release
 # After Tests have passed on main: if the version in app.conf is newer than the one in Homebrew, the package they have built goes
-# to klusekP/SensusCarPlay as a pull request. The owner merges it, and only then can anybody install it.
+# to KristupasTrr/SensusCarPlay as a pull request. The owner merges it, and only then can anybody install it.
 on:
   workflow_run:
     workflows: [Tests]
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      HOMEBREW: klusekP/SensusCarPlay
+      HOMEBREW: KristupasTrr/SensusCarPlay
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,7 +68,7 @@ jobs:
           COMMIT: ${{ github.event.workflow_run.head_sha }}
         run: |
           if [ -z "$GH_TOKEN" ]; then echo "::error::The secret HOMEBREW_TOKEN is missing, see CONTRIBUTING.md. Add it and run this again."; exit 1; fi
-          branch="release-$VERSION"
+          branch="aster-release-$VERSION"
           git config user.name "$ACTOR"
           git config user.email "$ACTOR_ID+$ACTOR@users.noreply.github.com"
           git switch -c "$branch"

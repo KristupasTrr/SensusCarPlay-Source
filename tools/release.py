@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""The release of this version for Homebrew (klusekP/SensusCarPlay). GitHub runs it; it changes nothing on GitHub by itself.
+"""The release of this version for Homebrew (KristupasTrr/SensusCarPlay). GitHub runs it; it changes nothing on GitHub by itself.
 
   release.py check                         the version is the same everywhere and README.homebrew.md has English notes for it
   release.py new <homebrew>                prints new=true when app.conf is newer than what that folder has, and the version
   release.py make <homebrew> <package> <repo-tool.py>
                                            puts package, notes and a copy of the source into that folder
 
-<homebrew> is a checkout of klusekP/SensusCarPlay, <package> what build.py has left in out/package."""
+<homebrew> is a checkout of KristupasTrr/SensusCarPlay, <package> what build.py has left in out/package."""
 import json
 import re
 import shutil
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
-APP = '0x000000E9'
+APP = '0x000000D7'
 NOTES = 'README.homebrew.md'
 # What the copy of the source consists of
 FOLDERS = ['src', 'qml', 'tests', 'third_party', 'host', 'tools', 'ihu']
@@ -45,6 +45,8 @@ def title(name):
 
 def check():
     name = version()[1]
+    if not re.search(rf'^PackageID\s*=\s*{APP}\b', text('app.conf'), re.M):
+        sys.exit(f'app.conf must target Aster {APP}')
     title(name)
     polish = [n for n, line in enumerate(text(NOTES).splitlines(), 1) if re.search('[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]', line)]
     if polish:
@@ -65,12 +67,18 @@ def make(repo, package, tool):
     check()
     built = (package/'ManifestFile.ini').read_bytes()
     built = built.decode('utf-16' if built[:2] in (b'\xff\xfe', b'\xfe\xff') else 'utf-8', 'replace')
-    if name not in built:
-        sys.exit(f'{package} is not {name}')
+    for key, value in [('PackageID', APP), ('ApplicationName', '"Aster CarPlay"'),
+                       ('ApplicationVersion', code), ('BuildVersion', f'"v{name}"')]:
+        if f'{key} = {value}' not in built.splitlines():
+            sys.exit(f'{package} has the wrong {key}')
     for action in (['add', repo, package, '--ihu', '3.2'], ['check', repo]):
         subprocess.check_call([sys.executable, str(tool), *map(str, action)])
     if published(repo) != code:
         sys.exit(f'{repo} does not have version {code} now')
+    copy_source(repo)
+
+
+def copy_source(repo):
     source = repo/'source'
     shutil.rmtree(source, ignore_errors=True)
     source.mkdir()

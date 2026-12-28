@@ -19,14 +19,14 @@ They say nothing about the car. Please write in the pull request what was tried 
 
 ## Releases
 
-`README.homebrew.md` is the page of the app in [klusekP/SensusCarPlay](https://github.com/klusekP/SensusCarPlay), from where Homebrew installs it. For a new version:
+`README.homebrew.md` is the page of the app in [KristupasTrr/SensusCarPlay](https://github.com/KristupasTrr/SensusCarPlay), from where Homebrew installs it. For a new version:
 
 1. Raise `Version` and `VersionName` in `app.conf`, and the name in `src/receiver.cpp`, `src/bluetooth.cpp` and `qml/main.qml`.
 2. Write a section `## <version> • <title>` in `README.homebrew.md`, in English. `python3 tools/release.py check` looks at both; so does the check **Build**.
 3. Merge. When the tests have passed on `main`, the workflow [release.yml](.github/workflows/release.yml) opens a pull request there with the package that was tested.
 4. Merge that one. Homebrew finds the version a few minutes later, and a GitHub release is made.
 
-A merge that leaves the version as it is releases nothing.
+The workflow compares Aster’s package ID and numeric version against the store. A merge that leaves the version as it is releases nothing.
 
 The workflow needs the secret `HOMEBREW_TOKEN`: a fine-grained personal access token for the repository `SensusCarPlay` only, with **Contents** and **Pull requests** set to read and write.
 

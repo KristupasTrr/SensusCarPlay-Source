@@ -70,6 +70,6 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     def run(action,*args):
         subprocess.check_call([sys.executable,tool,action,repo,*args])
     if not (repo/'spappstore.json').exists():
-        run('init','--name','SensusCarPlay')
+        run('init','--name','Aster CarPlay')
     run('add',pkg,'--ihu','3.2')
     run('check')
