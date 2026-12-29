@@ -38,6 +38,7 @@ static void look() {
             U own=0,gate=0;
             const char *text=(const char*)a+0x1b0;
             if(!parse(text,own) || own>>24==127 || own>>16==0xa9fe) continue;
+            U added=0; if(extra[0] && parse(extra,added) && added==own) continue;      // there already
             parse((const char*)a+0x1d8,gate);
             const int k=inner(own) ? 3 : !guests(own) ? 2 : gate ? 0 : 1;
             if(k!=kind || count>=Most) continue;

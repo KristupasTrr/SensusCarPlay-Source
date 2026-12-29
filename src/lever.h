@@ -5,6 +5,8 @@
 //   2. The radio has a route to the hotspot's network. CommManager.exe adds one only for its own Bluetooth and USB internet.
 //   3. The radio has an address that is not of the car's inner network (198.18): those never answered a guest.
 //   4. The module is told that internet over Bluetooth works, as the radio does then (source.h). It ends with "it is over".
+// That was not enough (logi51). A guest came through seconds after the module had made the radio its way for the internet (watch.h, gate),
+// which it did when the car was told to take its internet over Bluetooth, and still did when Bluetooth had gone. So the phone waits for that.
 // Route and address are in memory only and gone with a restart of the radio. All of it is undone when the test ends. What does
 // not look like the car this was read from is left alone.
 #include "places.h"
@@ -12,10 +14,10 @@
 #include "traces.h"
 namespace lever {
 using u8=unsigned char; using U=unsigned;
-enum : U { Net=192u<<24|168u<<16|55u<<8, NetMask=0xffffff00u, Box=198u<<24|18u<<16|32u<<8|1, Ours=10u<<24|77u<<16|55u<<8|1, Turn=75000 };
+enum : U { Net=192u<<24|168u<<16|55u<<8, NetMask=0xffffff00u, Box=198u<<24|18u<<16|32u<<8|1, Ours=10u<<24|77u<<16|55u<<8|1 };
 enum : U { Idle=0, Working=1, Set=2, Not=3 };
 struct Row { U to,mask,policy,by,card,type,from,age,as,cost[5]; };       // MIB_IPFORWARDROW
-static volatile U state,over,knocked;                     // knocked: somebody was at our door, the way is right
+static volatile U state,over;
 static struct {
     U (*add)(const Row*),(*drop)(const Row*),(*address)(U,U,U,U*,U*),(*unaddress)(U);
     HANDLE (*open)(); DWORD (*echo)(HANDLE,DWORD,const void*,WORD,const void*,void*,DWORD,DWORD); BOOL (*close)(HANDLE);
@@ -122,7 +124,7 @@ static bool make(const wchar_t *base,Row &way) {
     for(U mask:masks) { U one=0,two=0; a=api.address(traces::turned(Ours),traces::turned(mask),way.card,&one,&two); if(!a) { context=one; break; } }
     ihu_log(L"[lever] a second address for the radio: %u (0 is good)",a);
     if(a) return false;
-    return there || route(way,way.by) || route(way,traces::turned(Box));
+    return there || route(way,traces::turned(Box)) || route(way,way.by);      // by the hotspot's box first: so it was when a guest came through (logi51)
 }
 static DWORD run(void *b) {
     const wchar_t *base=(const wchar_t*)b;
@@ -130,25 +132,16 @@ static DWORD run(void *b) {
     state=Working;
     if(!library() || !make(base,way)) { show(15); undo(base); state=Not; return 0; }
     show(6);
-    const U two[]={way.by,traces::turned(Box)};
-    U at=row.by==two[1] ? 1 : 0;
     bool yes=answers();
-    ihu_log(L"[lever] the hotspot answers this way: %u",(U)yes);
-    if(!yes && !at && routed && two[0]!=two[1] && route(way,two[1])) { at=1; yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
+    ihu_log(L"[lever] the hotspot answers: %u",(U)yes);
+    if(!yes && routed && row.by!=way.by) { if(!route(way,way.by)) route(way,traces::turned(Box)); yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
     show(7,(U)yes);
     claim(); Sleep(1000);
     traces::tell(L"with the lever");
     memcpy(places::extra,"10.77.55.1",11);
     state=Set;
-    // Nobody comes: the other way once
-    const U t=GetTickCount(); bool turned=false;
-    while(!over) {
-        Sleep(200);
-        if(!turned && routed && !knocked && GetTickCount()-t>Turn) {
-            turned=true; show(9);
-            if(two[0]!=two[1]) { if(!route(way,two[!at])) route(way,two[at]); else ihu_log(L"[lever] nobody has come; the hotspot answers the other way: %u",(U)answers()); claim(); traces::tell(L"the other way"); }
-        }
-    }
+    show(29);
+    while(!over) Sleep(200);
     undo(base);
     return 0;
 }

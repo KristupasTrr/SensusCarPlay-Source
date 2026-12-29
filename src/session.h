@@ -781,6 +781,10 @@ static void step(unsigned ms) {
             for(Line &k:lines) if(k.line==None) l=&k;
             ++status->joined;
             ihu_log(L"[control] the phone joins, %u",status->joined);
+            if(sock::four) {                              // who it is: the iPhone, or a computer that measures
+                static unsigned guest=~0u; const unsigned char *who=from.b+4;
+                if(who[3]!=guest) { guest=who[3]; ihu_log(L"[control] a guest: .%u.%u",who[2],who[3]); shared::tellScreen(28,(unsigned)who[2]<<8|who[3]); }
+            }
             if(l) { l->line=s; l->from=from; l->heardAt=GetTickCount(); } else sock::close(s);
         } else if(i==Events) {
             if(!events.wanted || events.line!=None) { sock::close(s); continue; }

@@ -25,7 +25,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 1.0.19-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 1.0.20-test");
     static const wchar_t *const reports[]={L"bluetooth.txt"};
     live::begin(base,reports,1,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -41,7 +41,7 @@ extern "C" int ihu_main(void) {
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
     lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
     HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
-    unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0;
+    unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,setAt=0;
     unsigned lookAt=0,begunSeen=0,upSeen=0,told=0; HANDLE pull=0;
     blue::run([&]{ return b.stop!=0 || status.step==check::StepDone; },[&]{
         b.step=blue::best; b.error=blue::code; b.tries=blue::tries_; b.hotspot=hotspot::state(); b.devices=hotspot::devices; b.beat=GetTickCount()-begun+1;
@@ -55,11 +55,17 @@ extern "C" int ihu_main(void) {
         // The inner address when there is no other: a guest did not get there in our tests, but the car needs no phone for its internet.
         places::look(); net.ips=places::way ? places::way : places::count; net.all=places::all; b.way=places::way;
         if(lever::state==lever::Working) net.ips=0;       // the phone waits for the address that is being made
+        if(lever::state==lever::Set) {
+            // Only the address that a guest gets to, and only when the module sends guests to the radio; or it uses up its tries before.
+            if(!setAt) setAt=lookAt;
+            const bool open=watch::gate==1;
+            net.ips=open || !watch::able || GetTickCount()-setAt>240000 ? 1 : 0; net.all=open ? 2 : 1;
+        }
         unsigned half,up;
         places::knocks(net.port,half,up);
         if(half!=begunSeen || up!=upSeen) { begunSeen=half; upSeen=up; ihu_log(L"[places] at our door: %u begun and not finished, %u open",half,up); }
         traces::visitors(net.port);
-        if(half || up) { lever::knocked=1; if(!doorSeen) { doorSeen=1; shared::tellScreen(12,up!=0); } }
+        if(half || up || status.joined) { if(!doorSeen) { doorSeen=1; shared::tellScreen(12,0); } }
         if(half) b.knocks|=1;
         if(up) b.knocks|=2;
     },[&]{

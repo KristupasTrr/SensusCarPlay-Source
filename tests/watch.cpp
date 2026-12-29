@@ -26,14 +26,15 @@ int main(int c,char **v) {
     for(auto &m:memory) m.resize(0xa00000);
     put(0x900010,{0,0xa3,3,8,0,0,0,9,0xa3,8,2,0x51,2,4,0,0,0xc0});                                 // from before: not for the screen
     word(0x872630,0xe3bb4); word(0x872634,0x872480); const unsigned kinds[]={0xe45ac,0xe5064,0xe56cc,0xe59fc}; for(unsigned i=0;i<4;i++) { word(0x872640+4*i,0x872970+i*0x400); word(0x872970+i*0x400,kinds[i]); }
-    word(0x872500,3); word(0x872504,0x872000);
+    word(0x872500,3); word(0x872504,0x872000); word(0x8725c0,3);
     tick=[&]{ switch(++turn) {
         case 5: put(0x901ff8,{0,0xa3,3,8,0,0,0,9,0xa3,8,2,0x52,2,2,0,0,0x40}); break;               // over the edge of a page
         case 10: put(0x903008,{0,0xa3,3,8,0,0,0,9,0xa3,8,0,0x52,2,4,0,0,0}); put(0x903040,{0,0xa4,4,0,0,0,0,9,0xa4,0,2,1,2,2,0,0,1}); put(0x903085,{0,0xa3,3,8,0,0,0,9,0xa3,8,2,0x59,2,2,0,0,1}); break;
-        case 15: put(0x905000,{0,0xa3,3,0x10,0,0,0,9,0xa3,0x10,2,0x53,2,0xe0,0,0,8}); word(0x872500,1); word(0x872504,0x873000); break;
+        case 15: put(0x905000,{0,0xa3,3,0x10,0,0,0,9,0xa3,0x10,2,0x53,2,0xe0,0,0,8}); word(0x872500,1); word(0x872504,0x873000); word(0x8725c0,1); break;
+        case 20: word(0x8725c0,0); break;
         case 30: watch::over=1; } };
     watch::run(0);
-    assert((shown==std::vector<unsigned>{24u<<24,20u<<24|0x801,21u<<24|0x800,22u<<24|0x1008}));
+    assert((shown==std::vector<unsigned>{24u<<24,20u<<24|0x801,21u<<24|0x800,26u<<24,22u<<24|0x1008,27u<<24}));
     assert(said.find("radio +80: 3, now 1\n")!=said.npos && said.find("+84")==said.npos && said.find("message 308 number 251, kind 4, data c0 (from before)")!=said.npos && said.find("end, 4 messages")!=said.npos);
     shown.clear(); watch::over=0; absent=true; watch::program[0]=watch::program[1]=0; watch::run(0); assert(shown==std::vector<unsigned>{23u<<24});
     puts("OK");

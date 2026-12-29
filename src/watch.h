@@ -12,7 +12,8 @@ using u8=unsigned char; using U=unsigned;
 enum : U { From=0x850000, To=0xb00000, Page=4096, Links=0xe3bb4, Space=0x1800, Lines=400 };
 static BOOL (*readOf)(HANDLE,const void*,void*,DWORD,DWORD*);
 static void (*say)(U,U);                                  // for the screen: a number for what it is, and one more
-static volatile U over,baseline;                          // baseline: what was there before the test is known
+static volatile U over,able,gate;                         // able: gate can be read. gate: whom the module has told the radio to take for the internet, 0 to 3 as below; 1: the radio itself
+static volatile U baseline;                          // baseline: what was there before the test is known
 static HANDLE program[2];                                 // Telematics, CommManager
 static U lines;
 static U word(const u8 *p) { return p[0]|p[1]<<8|p[2]<<16|(U)p[3]<<24; }
@@ -80,6 +81,8 @@ static void links() {
     static U now[Space/4];
     if(!object || !get(1,start,now,sizeof now)) return;
     static bool any;
+    const U way=now[0x140/4];
+    if(way<4 && (!able || way!=gate)) { ihu_log(L"[watch] the way for the internet: %u (1: the radio)",way); if(say && able) { if(way==1) say(26,0); else if(gate==1) say(27,0); } gate=way; able=1; }
     for(U i=0;i<Space/4;i++) if(any && now[i]!=before[i] && small(now[i]) && small(before[i]) && often[i]<8) { ++often[i]; if(lines++<Lines) ihu_log(L"[watch] radio +%x: %x, now %x",i*4,before[i],now[i]); }
     any=true; memcpy(before,now,sizeof now);
 }

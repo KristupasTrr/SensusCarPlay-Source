@@ -27,14 +27,13 @@ static int i_tell(const void*,int c,unsigned a,unsigned b,unsigned kind,unsigned
 void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::map<std::wstring,void*> f={{L"CreateIpForwardEntry",(void*)n_add},{L"DeleteIpForwardEntry",(void*)n_drop},{L"AddIPAddress",(void*)n_address},{L"DeleteIPAddress",(void*)n_unaddress},{L"IcmpCreateFile",(void*)e_open},{L"IcmpSendEcho",(void*)e_echo},{L"IcmpCloseHandle",(void*)e_close},
     {L"GetIpForwardTable",(void*)n_routes},{L"GetIpStatistics",(void*)n_none},{L"GetTcpStatistics",(void*)n_none},{L"GetAdaptersInfo",(void*)n_cards},{L"GetTcpTable",(void*)n_links},{L"?GetInstance@IPI_ExternalInterface@@KAPAV1@XZ",(void*)i_get},{L"??_FIPI_ExternalInterface@@QAAXXZ",(void*)i_make},{L"?RequestTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z",(void*)i_ask},{L"?NotifyTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z",(void*)i_tell},{L"?IPI_APLNAME_TELEMATICS@@3VNString@@B",(void*)2}}; auto i=f.find(n); assert(i!=f.end()); return i->second; }
 static wchar_t base[]=L"\\q\\";
-static void fresh() { using namespace lever; state=over=knocked=0; context=0; routed=switched=false; said.clear(); disk.clear(); addresses.clear(); table={usual()}; source_=2; asks=0; claims=0; toldOn=0; lever::claimed=false; first="198.18.34.1"; refused=noAddress=0; wantCost=21; good=net(198,18,48,17); places::extra[0]=0; }
+static void fresh() { using namespace lever; state=over=0; context=0; routed=switched=false; said.clear(); disk.clear(); addresses.clear(); table={usual()}; source_=2; asks=0; claims=0; toldOn=0; lever::claimed=false; first="198.18.34.1"; refused=noAddress=0; wantCost=21; good=net(198,18,32,1); places::extra[0]=0; }
 static void clean() { assert(!toldOn); assert(source_==2 && addresses.empty() && table.size()==1 && !table[0].to && disk.empty() && !places::extra[0]); }
 int main() {
     const unsigned box=net(198,18,32,1),out=net(198,18,48,17); static std::vector<unsigned> by; unsigned began=0;
-    auto go=[&](unsigned ms) { began=clock_; by.clear(); tick=[&,ms]{ for(auto &r:table) if(r.to && (by.empty() || by.back()!=r.by)) by.push_back(r.by); if(lever::state==lever::Set && !lever::over) { assert(source_==1 && addresses.size()==1 && disk.size()==1); places::look(); assert(places::way==1 && !strcmp(places::ours[0],"10.77.55.1") && places::count==2); } if(clock_-began>ms) lever::over=1; }; lever::run(base); tick=nullptr; };
-    fresh(); lever::knocked=1; go(200000); clean(); assert(by==std::vector<unsigned>{out} && asks==2 && claims==2);                 // somebody has come: it stays
-    fresh(); go(200000); clean(); assert((by==std::vector<unsigned>{out,box}));                                       // nobody: the other way once
-    fresh(); good=box; lever::knocked=1; go(20000); clean(); assert(by.back()==box && said.find("the other way: 1")!=said.npos);
+    auto go=[&](unsigned ms) { began=clock_; by.clear(); tick=[&,ms]{ for(auto &r:table) if(r.to && (by.empty() || by.back()!=r.by)) by.push_back(r.by); if(lever::state==lever::Set && !lever::over) { assert(source_==1 && addresses.size()==1 && disk.size()==1); places::look(); assert(places::way==1 && !strcmp(places::ours[0],"10.77.55.1") && places::count==2); const std::string was=first; first="10.77.55.1"; places::look(); assert(places::way==1 && places::count==1); first=was; } if(clock_-began>ms) lever::over=1; }; lever::run(base); tick=nullptr; };
+    fresh(); go(200000); clean(); assert(by==std::vector<unsigned>{box} && asks==2 && claims==2);                 // somebody has come: it stays
+    fresh(); good=out; go(9000); clean(); assert(by==std::vector<unsigned>{out});      // the hotspot answers the other way only
     fresh(); refused=1; wantCost=277; go(9000); clean(); assert(by.size()==1);                                        // a narrower mask, a higher cost
     fresh(); noAddress=1; go(9000); clean(); assert(lever::state==lever::Not && by.empty() && asks==2 && !claims);
     fresh(); table[0].by=net(192,168,1,1); go(9000); clean(); assert(lever::state==lever::Not && !asks);               // another kind of car
@@ -43,9 +42,9 @@ int main() {
     fresh(); go(0); clean();                                                                                          // stopped at once
     fresh(); addresses.push_back({9,"10.77.55.1"}); disk[L"\\q\\data\\internet-source"]=""; toldOn=1; source_=1; table.clear(); lever::repair(); source::repair(base); clean();        // cut short last time
     lever::say=[](unsigned what,unsigned more) { shown.push_back(what<<8|more); };
-    fresh(); lever::knocked=1; go(9000); clean(); assert((shown==std::vector<unsigned>{5<<8|1,6<<8,7<<8|1,10<<8|1,11<<8|1,13<<8,14<<8|1}));     // the lines of the screen
+    fresh(); go(9000); clean(); assert((shown==std::vector<unsigned>{5<<8|1,6<<8,7<<8|1,10<<8|1,29<<8,11<<8|1,13<<8,14<<8|1}));     // the lines of the screen
     // The radio says yes and does nothing: asked three times, and the mark stays for the next start
-    fresh(); shown.clear(); deaf=true; lever::knocked=1; go(9000); assert(!toldOn && asks==4 && disk.size()==1 && shown.back()==14<<8 && addresses.empty() && table.empty()); deaf=false;
+    fresh(); shown.clear(); deaf=true; go(9000); assert(!toldOn && asks==4 && disk.size()==1 && shown.back()==14<<8 && addresses.empty() && table.empty()); deaf=false;
     for(const char *s:{"10.77","192.168"}) assert(said.find(s)==said.npos);
     puts("OK");
 }

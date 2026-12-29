@@ -12,7 +12,7 @@
 #include "chip.h"
 namespace blue {
 using U=unsigned; using u8=unsigned char;
-enum : U { Ours=0x53435031, Frame=0x7db, Credits=7, Security=0x12, Uuid=0x12, Services=2, Limit=420000 };
+enum : U { Ours=0x53435031, Frame=0x7db, Credits=7, Security=0x12, Uuid=0x12, Services=2, Limit=600000 };
 enum Kind { Asks=1, Open=2, Closed=4, Data=5 };           // of the library's events
 enum Step { Starting=1, Waiting, Opened, Answers, Known, Trusted, Wanted, Told, Started };
 static U best,code;                                       // how far a phone came; the car's error

@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.19 test"
+    property string version: "1.0.20 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -109,6 +109,10 @@ Item {
         case 21: return ["Radio answers: "+subject,3];
         case 22: return ["Radio refuses: "+(about===8 ? "to be the way for the internet" : subject),3];
         case 23: return ["The talk with the module cannot be read",2];
+        case 26: return ["THE WAY IS OPEN: the module sends guests to the radio",1];
+        case 27: return ["The way is closed again",2];
+        case 28: return ["Visitor at the radio: "+about+"."+data,1];
+        case 29: return ["NOW set the car's internet to Bluetooth, on the car's screen",3];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }
