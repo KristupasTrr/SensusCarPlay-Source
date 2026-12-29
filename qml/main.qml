@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.25 test"
+    property string version: "1.0.26 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0

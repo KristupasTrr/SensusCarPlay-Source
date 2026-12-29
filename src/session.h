@@ -274,7 +274,10 @@ static unsigned info() {
     a=w.set(r,"audioFormats",w.array());
     const unsigned pcm=0xffc,mono=0x554;
     format(a,100,"compatibility",pcm,mono); format(a,101,"compatibility",pcm,0); format(a,100,"default",pcm,mono); format(a,100,"alert",pcm,0);
-    format(a,100,"media",0x800,0); format(a,100,"telephony",0x54,0x54); format(a,100,"speechRecognition",mono,mono); format(a,101,"default",pcm,0);
+    format(a,100,"media",0x800,0); 
+    // Over Wi-Fi the phone refuses these for a call, and with them all of the car's sound (its log, logi61)
+    if(sock::four) format(a,100,"telephony",pcm,mono); else format(a,100,"telephony",0x54,0x54);
+    format(a,100,"speechRecognition",mono,mono); format(a,101,"default",pcm,0);
     a=w.set(r,"extendedFeatures",w.array());
     w.add(a,w.text("vocoderInfo")); w.add(a,w.text("enhancedRequestCarUI"));
     a=w.set(r,"displays",w.array());

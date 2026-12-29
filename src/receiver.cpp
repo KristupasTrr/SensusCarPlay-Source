@@ -112,7 +112,7 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 1.0.25-test%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 1.0.26-test%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
@@ -171,7 +171,7 @@ static int work(bool byRadio) {
             present::wanted=status.now; present::source=(quiet::source&255)==route::CarPlay; present::music=shared::area->sound[0].on && shared::area->sound[0].kind==1;
             // The phone has come, and not only after a short break: with "Start with the car" the app is opened, if it is not.
             if(status.now) { if((!nowAt || t-nowAt>10000) && boot::wanted(base)) reopen::arrived=1; nowAt=t|1; }
-            if(session::letGo) { session::letGo=0; release::asked=1; }
+            if(session::letGo) { session::letGo=0; if(!sock::four) release::asked=1; }      // without a cable the session came over the car's Bluetooth, and the car did not get it back (logi61)
             if(session::carWanted) { session::carWanted=0; home::asked=1; }
             shared::area->source=quiet::source;
             if(session::screen[1].line!=sock::None) dim::lastAt.put(session::heard);

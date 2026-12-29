@@ -98,6 +98,9 @@ static void claim() {
     ihu_log(L"[lever] the module is told that internet over Bluetooth works: %d (0 is good)",e);
     show(10,(U)!e);
 }
+// Quickly and again, for the time in which the car asks
+static U switchedAt,askedAt;
+static void noPhone() { const U t=GetTickCount(); if(switched && t-switchedAt<12000 && t-askedAt>=150) { askedAt=t; source::noPhone(); } }
 static void undo(const wchar_t *base) {
     places::extra[0]=0;
     if(claimed) { claimed=false; const int e=source::tellBluetooth(0); ihu_log(L"[lever] the module is told that it is over: %d (0 is good)",e); show(11,(U)!e); Sleep(300); }
@@ -144,11 +147,12 @@ static bool make(const wchar_t *base,Row &way) {
     ihu_log(L"[lever] the car's internet is to come over Bluetooth: %d (0 is good)",e);
     show(5,(U)!e);
     if(e) return false;
-    switched=true;
+    switched=true; switchedAt=GetTickCount(); askedAt=switchedAt-1000;
     claim();
+    noPhone();
     // The radio takes its default route away by itself. Ours come after that.
     Row now; const U t=GetTickCount();
-    while(!over && GetTickCount()-t<2500 && routes(now,there)) Sleep(50);
+    while(!over && GetTickCount()-t<2500 && routes(now,there)) { Sleep(50); noPhone(); }
     ihu_log(L"[lever] the radio has changed its routes after %u ms, one to the hotspot of its own: %u",GetTickCount()-t,(U)there);
     Sleep(200);
     return address(way) && (there || route(way,traces::turned(Box)) || route(way,way.by));      // by the hotspot's box first: so it was when a guest came through (logi51)
@@ -167,7 +171,7 @@ static DWORD run(void *b) {
     show(7,(U)yes);
     traces::tell(L"with the lever");
     // Again, if that was too early for the module
-    for(U t=GetTickCount(),n=0;!over;) { Sleep(100); if(switched && !opened && n<2 && GetTickCount()-t>(n ? 4000u : 1000u)) { ++n; claim(); } }
+    for(U t=GetTickCount(),n=0;!over;) { Sleep(50); noPhone(); if(switched && !opened && n<2 && GetTickCount()-t>(n ? 4000u : 1000u)) { ++n; claim(); } }
     undo(base);
     return 0;
 }

@@ -11,6 +11,11 @@ static struct {
     void *(*instance)(); void (*make)(void*);
     int (*request)(const void*,int,U,U,U,U,const u8*),(*notify)(const void*,int,U,U,U,U,const u8*); const void *telematics;
 } api;
+// The car, set to Bluetooth, asks the phone for its internet within a second. A phone that gives it leaves the hotspot for that (logi60). This takes
+// the asking back; it is the radio's own function, which CommManager.exe has too.
+static int (*cancel)();
+static unsigned cancels; static int cancelled;
+static void noPhone() { if(!cancel) return; const int e=cancel(); if(!cancels++ || e!=cancelled) ihu_log(L"[source] the car's asking for the phone's internet is taken back: %d",e); cancelled=e; }
 alignas(8) static U face[512];
 static bool tried,able;
 static bool load() {
@@ -23,6 +28,7 @@ static bool load() {
     for(auto &a:all) { void *p=i ? (void*)GetProcAddressW(i,a.name) : 0; if(!p) { ihu_log(L"[source] the radio has no %s",a.name); return false; } memcpy(a.to,&p,sizeof p); }
     if(!api.instance()) api.make(face);                   // a singleton: made once, by whoever is first
     able=api.instance()!=0;
+    { void *p=(void*)GetProcAddressW(i,L"?RequestCancelDataProfileConnect@IPI_BT@@SA?AW4IPI_RESULT@@XZ"); memcpy(&cancel,&p,sizeof p); if(!p) ihu_log(L"[source] the radio cannot take that back"); }
     return able;
 }
 static int set(U value) { const u8 v[4]={(u8)value,0,0,0}; return load() ? api.request(api.telematics,(int)Command,0,0,2,4,v) : -1; }
