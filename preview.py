@@ -147,6 +147,33 @@ calls.clear(); assert root.property('playing') == 1; QTest.mouseClick(view, Qt.L
 assert asked == [1] and not calls, (asked, calls)
 asked.clear(); QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(400, 398)); assert asked == [1] and not calls; asked.clear()
 b, w, t = (find(root, n) for n in ('wide', 'tileWords', 'wideText'))
+# The wireless test, line by line
+places = {k: root.property(k) for k in ('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 'running')}
+for key, value in zip(('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 'running', 'page', 'libraries', 'blue', 'blueStep', 'lineCount'), (1, 10, 56, 748, 856, 1, 2, 0, 1, 9, 0)):
+    root.setProperty(key, value)
+was = {k: root.property(k) for k in ('playing', 'blueStep')}; root.setProperty('playing', 0)
+terminal = find(root, 'terminal')
+assert not terminal.isVisible()
+lines = [(1, 0), (24, 0), (2, 2), (4, 0), (2, 3), (2, 4), (2, 6), (2, 7), (5, 1), (6, 0), (7, 1), (20, 0x801), (21, 0x800), (22, 0x1008), (2, 9), (8, 1), (8, 2), (9, 0), (12, 1), (8, 3), (8, 4), (13, 0), (14, 1), (14, 0), (15, 0), (23, 0), (16, 0)]
+def show(rows):
+    for at, (what, more) in rows:
+        for key, value in (('lineAt', at*7), ('line', what << 24 | more), ('testSeconds', at*7), ('lineCount', at+1)): root.setProperty(key, value)
+show(list(enumerate(lines))[:20]); QTest.qWait(50)
+log = find(root, 'terminalLines')
+assert terminal.isVisible() and log.property('count') == 20 and log.property('atYEnd')
+view.grabWindow().save(str(base/'out/terminal-1.png'))
+calls.clear(); press('button4'); press('gear'); assert not calls and root.property('page') == 2
+press('terminalButton'); press('terminalButton'); assert calls == [5] and root.property('stopping') == 1
+show(list(enumerate(lines))[20:]); root.setProperty('blue', 2); QTest.qWait(50)
+assert log.property('count') == len(lines) and log.property('atYEnd')
+view.grabWindow().save(str(base/'out/terminal-2.png'))
+press('terminalButton'); assert calls == [5] and not terminal.isVisible()
+root.setProperty('blue', 1); root.setProperty('lineCount', 0); show([(0, (1, 0))]); QTest.qWait(20)
+assert terminal.isVisible() and log.property('count') == 1 and not root.property('stopping')
+for key in ('blue', 'lineCount', 'running', 'page'): root.setProperty(key, 0)
+for key, value in (*was.items(), *places.items()): root.setProperty(key, value)
+calls.clear()
+QTest.qWait(20)
 def middle(o): return o.mapToItem(root, QPointF(o.width()/2, o.height()/2))
 assert b.isVisible() and not find(root, 'carplay').isVisible() and abs(middle(b).x()-384) < 2 and middle(w).y() < middle(b).y() and t.property('lineCount') == 1 and t.width() < b.width()-40
 press('wide'); assert asked == [1] and not calls; asked.clear()

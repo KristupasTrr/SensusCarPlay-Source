@@ -10,6 +10,7 @@ static unsigned begun;
 #include "places.h"
 #include "traces.h"
 #include "lever.h"
+#include "watch.h"
 #include "names.h"
 #include "live.h"
 extern "C" int ihu_main(void) {
@@ -24,7 +25,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 1.0.17-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 1.0.18-test");
     static const wchar_t *const reports[]={L"bluetooth.txt"};
     live::begin(base,reports,1,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -38,9 +39,15 @@ extern "C" int ihu_main(void) {
     net.port=air.port; memcpy(net.id,air.id,sizeof net.id); memcpy(net.mac,air.mac,sizeof net.mac); memcpy(net.number,air.number,6); net.ip=places::ours;
     if(!air.known) { ihu_log(L"[bluetooth] the receiver is not there"); shared::area->stop=1; __atomic_store_n(&b.done,1u,__ATOMIC_RELEASE); live::finish(); return 3; }
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
+    lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
+    HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
+    unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0;
     unsigned lookAt=0,begunSeen=0,upSeen=0,told=0; HANDLE pull=0;
     blue::run([&]{ return b.stop!=0 || status.step==check::StepDone; },[&]{
         b.step=blue::best; b.error=blue::code; b.tries=blue::tries_; b.hotspot=hotspot::state(); b.devices=hotspot::devices; b.beat=GetTickCount()-begun+1;
+        if(blue::best!=stepSeen) { stepSeen=blue::best; shared::tellScreen(2,stepSeen); }
+        if(b.hotspot==1 && !hotSeen) { hotSeen=1; shared::tellScreen(4,0); }
+        if(blue::startedAt && blue::tries_+1!=triesSeen) { triesSeen=blue::tries_+1; shared::tellScreen(8,triesSeen); }
         if(!told && blue::best>=blue::Trusted) { told=1; traces::tell(L"a phone is there"); }
         if(!pull && !lever::state && blue::best>=blue::Trusted && hotspot::ready()) { lever::state=lever::Working; net.ips=0; pull=CreateThread(0,0,lever::run,base,0,0); if(!pull) lever::state=lever::Not; }
         if(lookAt && (int)(GetTickCount()-lookAt)<1000) return;
@@ -52,7 +59,7 @@ extern "C" int ihu_main(void) {
         places::knocks(net.port,half,up);
         if(half!=begunSeen || up!=upSeen) { begunSeen=half; upSeen=up; ihu_log(L"[places] at our door: %u begun and not finished, %u open",half,up); }
         traces::visitors(net.port);
-        if(half || up) lever::knocked=1;
+        if(half || up) { lever::knocked=1; if(!doorSeen) { doorSeen=1; shared::tellScreen(12,up!=0); } }
         if(half) b.knocks|=1;
         if(up) b.knocks|=2;
     },[&]{
@@ -61,8 +68,10 @@ extern "C" int ihu_main(void) {
         return true;
     },[&]{ return status.now ? 2 : status.joined ? 1 : 0; });
     lever::over=1;                                        // all is put back before anything else
-    if(pull) { for(int i=0;i<150 && WaitForSingleObject(pull,100);i++) b.beat=GetTickCount()-begun+1; CloseHandle(pull); }
+    if(pull) { for(int i=0;i<350 && WaitForSingleObject(pull,100);i++) b.beat=GetTickCount()-begun+1; CloseHandle(pull); }
     traces::tell(L"at the end");
+    watch::over=1; if(eye) { WaitForSingleObject(eye,3000); CloseHandle(eye); }
+    shared::tellScreen(16,0);
     hotspot::over=1;
     if(side) { WaitForSingleObject(side,3000); CloseHandle(side); }
     shared::area->stop=1;                                 // the receiver has nobody to wait for now

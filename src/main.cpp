@@ -177,8 +177,14 @@ public:
   }
   // The Bluetooth test: 0 none, 1 it works, 2 it is over, 3 gone without a word
   int blue=0; DWORD blueAt=0; unsigned blueBeat=0;
+  unsigned told=0;                                       // lines of the test that are on the screen
   void readBlue() {
     if(!shared::area) return;
+    if(blue) {
+      auto &s=shared::area->screen; unsigned what;
+      while(told<128 && told<s.n && (what=__atomic_load_n(&s.what[told],__ATOMIC_ACQUIRE))) { set("lineAt",(int)((s.at[told]-s.at[0])/1000)); set("line",(int)what); set("lineCount",(int)++told); }
+      set("testSeconds",(int)(shared::area->blue.beat/1000));
+    }
     auto &b=shared::area->blue;
     if(blue!=1) { if(blue || !b.beat || b.done) return; blue=1; blueAt=GetTickCount(); }      // one that an earlier window has started
     if(b.beat!=blueBeat) { blueBeat=b.beat; blueAt=GetTickCount(); }
@@ -270,6 +276,7 @@ public:
     if((hw::ended.get() && hw::ended.get()!=(0x10000|114)) || hw::broken.get()) { if(hw::ended.get()) startDecoder(); else hw::broken.put(0); }
     shared::area->status=check::Status{};
     memset(&shared::area->blue,0,sizeof shared::area->blue); memset(&shared::area->air,0,sizeof shared::area->air); blueBeat=0;
+    memset(&shared::area->screen,0,sizeof shared::area->screen); told=0; set("lineCount",0);
     shared::area->air.on=air;
     seen=check::Status{};
     publish();

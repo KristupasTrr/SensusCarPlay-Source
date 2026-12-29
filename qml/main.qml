@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.17 test"
+    property string version: "1.0.18 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -75,6 +75,49 @@ Item {
          blueStep<5 ? "the iPhone came, but did not accept us." : blueStep===5 ? "the iPhone accepted us, but not the signature." :
          blueStep===6 ? "the iPhone accepted us, but did not ask for CarPlay." : blueStep===7 ? "the car did not give us its hotspot." :
          knocks===1 ? "the iPhone called us over Wi-Fi, but our answer did not get back." : far>=4 ? "the iPhone agreed to connect, but did not reach us." : far>=2 ? "the iPhone was found on the hotspot, but did not agree to connect." : far===1 ? "a device on the hotspot answered, but no iPhone with CarPlay." : "nothing on the hotspot answered the radio.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test)."))
+    // The wireless test, line by line: lineCount goes up when another one is there. line: what <<24 | a number (bluetooth.cpp, lever.h, watch.h)
+    property int lineAt: 0
+    property int line: 0
+    property int lineCount: 0
+    property int testSeconds: 0
+    property int stopping: 0
+    property int lineShut: 0
+    property bool terminal: big && !!blue && lineCount>0 && !lineShut
+    function clock(s) { return Math.floor(s/60)+":"+(s%60<10 ? "0" : "")+s%60 }
+    function way(v) { return ["none","the radio","the car's Wi-Fi","the SIM card"][v&3] }
+    // text, and its colour: 0 plain, 1 good, 2 bad, 3 the car's own words
+    function sentence(what,v) {
+        var about=v>>8&255, data=v&255;
+        var subject=about===8 ? "internet through "+way(data) : (about===15 ? "internet source" : about===16 ? "Bluetooth internet" : "USB internet")+", value "+data;
+        switch(what) {
+        case 1: return ["Test started",0];
+        case 2: return [["Starting Bluetooth","Bluetooth is starting","Waiting for the iPhone","iPhone is connected over Bluetooth","iPhone accepted us","iPhone accepted us","Signature accepted","iPhone wants the Wi-Fi","iPhone has the hotspot's name","iPhone is told to connect"][Math.min(v,9)],v>2 ? 1 : 0];
+        case 4: return ["The car's hotspot is ready",1];
+        case 5: return v ? ["Car internet is paused for this test",0] : ["The internet source could not be changed",2];
+        case 6: return ["Radio has a way to the hotspot",1];
+        case 7: return v ? ["Hotspot answers the radio",1] : ["Hotspot does not answer the radio",2];
+        case 8: return ["Asking the iPhone to connect, try "+v,0];
+        case 9: return ["Nobody has come yet, trying the second way",0];
+        case 12: return ["SOMEBODY REACHED THE RADIO OVER WI-FI",1];
+        case 13: return ["Bringing the car's internet back, please wait",0];
+        case 14: return v ? ["The car's internet is back",1] : ["The car's internet is NOT back. Restart the radio",2];
+        case 15: return ["This car is set up differently, nothing was changed",2];
+        case 16: return ["Test finished",1];
+        case 20: return ["Module asks: "+subject,3];
+        case 21: return ["Radio answers: "+subject,3];
+        case 22: return ["Radio refuses: "+(about===8 ? "to be the way for the internet" : subject),3];
+        case 23: return ["The talk with the module cannot be read",2];
+        case 24: return ["Listening to the radio and the module",0];
+        }
+        return ["Event "+what+", "+v,0];
+    }
+    property var lines: []
+    onLineCountChanged: {
+        if(!lineCount) { lines=[]; stopping=0; lineShut=0; return }
+        var s=sentence(line>>24&127,line&0xffffff);
+        lines=lines.concat([[clock(lineAt),s[0],s[1]]]);
+        log.positionViewAtEnd();
+    }
     Timer { running: !!sure; interval: 5000; onTriggered: sure=0 }
     onRunningChanged: sure=0
     signal wantsFullScreen()
@@ -368,6 +411,35 @@ Item {
                         }
                     }
                 }
+            }
+        }
+        Rectangle {
+            objectName: "terminal"
+            anchors.fill: parent; visible: terminal; color: "#050806"
+            MouseArea { anchors.fill: parent }           // nothing below is touched
+            Text { x: 32; y: 28; font.pixelSize: 32; font.bold: true; color: "white"; text: blue===1 ? (stopping ? "Finishing the test" : "Wireless test is running") : "Wireless test is over" }
+            Text { objectName: "terminalClock"; anchors.right: parent.right; anchors.rightMargin: 32; y: 28; font.pixelSize: 32; font.bold: true; color: positive; text: clock(testSeconds) }
+            Text {
+                x: 32; y: 78; width: parent.width-64; height: 92; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
+                font.pixelSize: 22; color: secondary; text: words
+            }
+            Rectangle { x: 32; y: 178; width: parent.width-64; height: 1; color: "#2c4a35" }
+            ListView {
+                id: log; objectName: "terminalLines"
+                x: 32; y: 192; width: parent.width-64; height: parent.height-192-136; clip: true
+                model: lines.length
+                delegate: Item {
+                    width: log.width; height: said.height+10
+                    Text { font.pixelSize: 23; font.family: "Courier New"; color: "#5f7f69"; text: lines[index] ? lines[index][0] : "" }
+                    Text { id: said; x: 84; width: parent.width-84; wrapMode: Text.WordWrap; font.pixelSize: 23; font.family: "Courier New"; color: ["#c9d6cd",positive,warning,accent][lines[index] ? lines[index][2] : 0]; text: lines[index] ? lines[index][1] : "" }
+                }
+            }
+            Rectangle {
+                objectName: "terminalButton"
+                x: 64; anchors.bottom: parent.bottom; anchors.bottomMargin: 28; width: parent.width-128; height: 84; radius: 42
+                color: blue===1 ? (stopTap.pressed ? "#652527" : "#3e1a1e") : stopTap.pressed ? "#0055b7" : "#076bdf"
+                Text { anchors.centerIn: parent; font.pixelSize: 30; font.bold: true; color: blue!==1 ? "white" : stopping ? secondary : "#ff7572"; text: blue!==1 ? "Close" : stopping ? "Please wait…" : "Stop test" }
+                MouseArea { id: stopTap; anchors.fill: parent; enabled: blue!==1 || !stopping; onClicked: { if(blue===1) { stopping=1; root.probe(5) } else lineShut=1 } }
             }
         }
         // The host draws the phone's picture over this.

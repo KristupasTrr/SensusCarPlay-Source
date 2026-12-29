@@ -36,7 +36,7 @@ static int take(const wchar_t *base) {
     if(e) DeleteFileW(mark(base));
     return e;
 }
-static int giveBack(const wchar_t *base) { const int e=set(SIM); if(!e) DeleteFileW(mark(base)); return e; }
+static int giveBack(const wchar_t *base,bool sure=true) { const int e=set(SIM); if(!e && sure) DeleteFileW(mark(base)); return e; }      // sure: the mark can go
 static void repair(const wchar_t *base) {
     HANDLE f=CreateFileW(mark(base),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0);
     if(f==INVALID_HANDLE_VALUE) return;

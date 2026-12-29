@@ -19,6 +19,8 @@ static struct {
     U (*add)(const Row*),(*drop)(const Row*),(*address)(U,U,U,U*,U*),(*unaddress)(U);
     HANDLE (*open)(); DWORD (*echo)(HANDLE,DWORD,const void*,WORD,const void*,void*,DWORD,DWORD); BOOL (*close)(HANDLE);
 } api;
+static void (*say)(U,U);                                  // for the screen
+static void show(U what,U more=0) { if(say) say(what,more); }
 static U context; static Row row; static bool routed,switched;
 static bool library() {
     HANDLE d=LoadLibraryW(L"iphlpapi.dll");
@@ -82,7 +84,15 @@ static void undo(const wchar_t *base) {
     places::extra[0]=0;
     if(context) { ihu_log(L"[lever] the address is taken away: %u (0 is good)",api.unaddress(context)); context=0; }
     unroute();
-    if(switched) { ihu_log(L"[lever] the car's internet is put back to the SIM: %d (0 is good)",source::giveBack(base)); switched=false; }
+    if(!switched) return;
+    // The radio says yes at once and does it later. It is back when the default route is there; until then the mark stays.
+    show(13);
+    for(int i=0;i<3 && switched;i++) {
+        const U t=GetTickCount(); Row r; bool there;
+        ihu_log(L"[lever] the car's internet is to go back to the SIM: %d (0 is good)",source::giveBack(base,false));
+        while(GetTickCount()-t<8000 && switched) { Sleep(200); if(routes(r,there)) { switched=false; DeleteFileW(source::mark(base)); ihu_log(L"[lever] the way to the internet is back after %u ms",GetTickCount()-t); show(14,1); } }
+    }
+    if(switched) { ihu_log(L"[lever] the way to the internet is NOT back"); show(14,0); }
 }
 static bool make(const wchar_t *base,Row &way) {
     bool there;
@@ -91,6 +101,7 @@ static bool make(const wchar_t *base,Row &way) {
     if(there) { ihu_log(L"[lever] there is a route to the hotspot already: nothing is changed"); return false; }
     const int e=source::take(base);
     ihu_log(L"[lever] the car's internet is to come from the radio: %d (0 is good)",e);
+    show(5,(U)!e);
     if(e) return false;
     switched=true;
     // The radio takes its default route away by itself. Ours come after that.
@@ -109,12 +120,14 @@ static DWORD run(void *b) {
     const wchar_t *base=(const wchar_t*)b;
     Row way={};
     state=Working;
-    if(!library() || !make(base,way)) { undo(base); state=Not; return 0; }
+    if(!library() || !make(base,way)) { show(15); undo(base); state=Not; return 0; }
+    show(6);
     const U two[]={way.by,traces::turned(Box)};
     U at=row.by==two[1] ? 1 : 0;
     bool yes=answers();
     ihu_log(L"[lever] the hotspot answers this way: %u",(U)yes);
     if(!yes && !at && routed && two[0]!=two[1] && route(way,two[1])) { at=1; yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
+    show(7,(U)yes);
     traces::tell(L"with the lever");
     memcpy(places::extra,"10.77.55.1",11);
     state=Set;
@@ -123,7 +136,7 @@ static DWORD run(void *b) {
     while(!over) {
         Sleep(200);
         if(!turned && routed && !knocked && GetTickCount()-t>Turn) {
-            turned=true;
+            turned=true; show(9);
             if(two[0]!=two[1]) { if(!route(way,two[!at])) route(way,two[at]); else ihu_log(L"[lever] nobody has come; the hotspot answers the other way: %u",(U)answers()); traces::tell(L"the other way"); }
         }
     }
