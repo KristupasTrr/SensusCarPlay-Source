@@ -134,7 +134,7 @@ try:
     assert pair(l, '1234') is None and pair(l, forge=True) is None
     car = pair(l); verify(l, car, stranger=True); l.s.close()
     # A second visit: paired already, everything on one line.
-    l = Line(port); info = l.ask('GET', '/info', {'qualifier': ['txtAirPlay']}); auth(l); z = verify(l, car); info2 = l.ask('GET', '/info'); assert info == info2
+    l = Line(port); info = l.ask('GET', '/info', {'qualifier': ['txtAirPlay']}); auth(l); z = verify(l, car); info2 = l.ask('GET', '/info'); assert info == info2 and ('pi' in info) == ('pk' in info) == bool(os.environ.get('FOUR'))
     d = {x['type']: x for x in info['displays']}
     a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == (88, 42, 464, 370), a
     assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (748, 856, 640, 480) and d[111]['initialURL'].startswith('maps:')

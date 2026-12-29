@@ -253,6 +253,7 @@ static unsigned info() {
     w.set(r,"sourceVersion",Version); w.set(r,"features",w.number(Features)); w.set(r,"statusFlags",4u);
     w.set(r,"model",Name); w.set(r,"manufacturer",Name); w.set(r,"deviceID",macText);
     w.add(w.set(r,"bluetoothIDs",w.array()),w.text(macText));
+    if(sock::four) { w.set(r,"pi",pairing::me.id); w.set(r,"pk",w.data(pairing::me.pk,32)); }      // for the computer that announces us in the hotspot
     w.set(r,"name",Name); w.set(r,"nightMode",w.truth(false)); w.set(r,"rightHandDrive",w.truth(false));
     w.set(r,"keepAliveLowPower",w.truth(true)); w.set(r,"keepAliveSendStatsAsBody",w.truth(false));
     Node *m=w.set(r,"modes",w.dict());

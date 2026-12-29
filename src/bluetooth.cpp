@@ -29,7 +29,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 1.0.22-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 1.0.23-test");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -42,6 +42,7 @@ extern "C" int ihu_main(void) {
     blue::Net &net=blue::net;
     net.port=air.port; memcpy(net.id,air.id,sizeof net.id); memcpy(net.mac,air.mac,sizeof net.mac); memcpy(net.number,air.number,6); net.ip=places::ours;
     if(!air.known) { ihu_log(L"[bluetooth] the receiver is not there"); shared::area->stop=1; __atomic_store_n(&b.done,1u,__ATOMIC_RELEASE); live::finish(); return 3; }
+    blue::byName=true;
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
     lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
     HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
@@ -77,9 +78,9 @@ extern "C" int ihu_main(void) {
         if(places::all!=allSeen) { allSeen=places::all; shared::tellScreen(31,internet); }
         if(blue::open_!=lineSeen) { lineSeen=blue::open_; shared::tellScreen(32,lineSeen); ihu_log(L"[bluetooth] the phone's line for CarPlay: %u (1 open)",(unsigned)lineSeen); }
         // What is waited for, when it lasts
-        const unsigned wait=!made ? 0 : !open ? (lever::direct ? 2 : 1) : !lineSeen ? 3 : !net.ips ? 4 : 0;
+        const unsigned wait=!made ? 0 : !open ? (lever::direct ? 2 : 1) : !lineSeen && blue::best<blue::Told ? 3 : blue::byName ? 5 : !net.ips ? 4 : 0;
         if(wait!=waitSeen) { waitSeen=wait; waitAt=lookAt; waitTold=0; }
-        if(wait && !waitTold && GetTickCount()-waitAt>=(wait==3 ? 10000u : 2000u)) { waitTold=1; shared::tellScreen(wait==1 ? 29 : wait==2 ? 33 : wait==3 ? 34 : 39,0); }
+        if(wait && !waitTold && GetTickCount()-waitAt>=(wait==3 ? 10000u : 2000u)) { waitTold=1; shared::tellScreen(wait==1 ? 29 : wait==2 ? 33 : wait==3 ? 34 : wait==4 ? 39 : 40,0); }
         unsigned half,up;
         places::knocks(net.port,half,up);
         if(half!=begunSeen || up!=upSeen) { begunSeen=half; upSeen=up; ihu_log(L"[places] at our door: %u begun and not finished, %u open",half,up); }

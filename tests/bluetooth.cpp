@@ -89,6 +89,8 @@ int main() {
     // The group with the hotspot and all addresses, the one without a way out second, the inner one is not told; then the door, the numbers and the version
     assert(places::count==3 && !strcmp(places::ours[0],"172.20.10.4") && !strcmp(places::ours[1],"10.0.0.5") && !strcmp(places::ours[2],"198.18.32.17") && places::way==2);
     assert(holds(startText,part({0,5,0,4,2}))); assert(has(startText,1) && has(startText,2) && has(startText,5) && holds(startText,part({0,16,0,3})+"172.20.10.4") && holds(startText,part({0,13,0,3})+"10.0.0.5") && !holds(startText,"198.18") && holds(startText,part({0,8,0,2,0,0,0xcb,0x84})) && holds(startText,part({0,10,0,3})+"02:03") && holds(startText,part({0,9,0,4})+"id-1") && holds(startText,"950.7.1"));
+    // By its name: no word of 4300 and 4301, and the phone gets the hotspot only
+    byName=true; t=go(6); assert(best==Told && !starts && channels.size()==1 && got==(std::vector<unsigned>{0x1d01,0xaa01,0xaa03,0x5703}) && t>=Limit); byName=false;
     go(6); assert(best==Started && starts==1);            // it does not offer CarPlay: it is told all the same
     after=3; t=go(1); assert(starts==3 && channels==(Bytes{6}) && t>150000);
     after=99; noWay=60000; t=go(1); assert(starts==9 && channels[0]==6); noWay=1u<<30; t=go(1); assert(best==Told && !starts && t>=Limit); noWay=0;      // the way comes later, or never

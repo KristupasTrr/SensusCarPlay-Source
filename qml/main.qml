@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.22 test"
+    property string version: "1.0.23 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -120,6 +120,7 @@ Item {
         case 34: return ["NOW disconnect the iPhone from Bluetooth and connect it again",3];
         case 35: case 36: case 37: case 38: return ["Radio's address: "+[10,172,192,198][what-35]+"."+(v>>16)+"."+about+"."+data+(what===35 ? " (this one is for the iPhone)" : what===36 ? " (given by the iPhone)" : what===38 ? " (inside the car)" : ""),3];
         case 39: return ["The way is open, waiting for the internet over Bluetooth",0];
+        case 40: return ["Ready: the iPhone has to find the radio in the hotspot, the Mac announces it",3];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }

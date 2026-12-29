@@ -62,6 +62,9 @@ static U heardAt;                                         // when the phone last
 // ---- what the phone is told, once it asks: filled in by the caller
 struct Net { char name[34],key[66],id[40],mac[18]; u8 number[6]; U port; const char (*ip)[16]; U ips,all; };     // all: another number when the addresses are others
 static Net net;
+// The phone is to find the receiver by its name in the hotspot's network (Bonjour) and is not told an address: so CatPlay does it. A phone that
+// has read of 4301 in our description waits for that message, and neither looks for a receiver there nor lets itself be asked to one (its own log, logi58).
+static bool byName;
 static bool asksWifi,offered,told_,lived;               // lived: a session has been, so the phone is not called back
 static U toldAt,startedAt,tries_,toldAll,toldChannel;
 // What is to be sent waits here. A frame may be as large as the phone allows on this line, which the
@@ -144,7 +147,7 @@ static void identify() {
     static const char Name[]="SensusCarPlay";
     m.start(0x1d01);
     m.word(0,Name); m.word(1,Name); m.word(2,Name); m.word(3,"0123456"); m.word(4,"1.0.0"); m.word(5,"1.0");
-    m.bytes(6,sends,all ? sizeof sends : 0); m.bytes(7,receives,all ? sizeof receives : 0);
+    m.bytes(6,sends,!all ? 0 : byName ? 2 : sizeof sends); m.bytes(7,receives,!all ? 0 : byName ? 6 : sizeof receives);
     m.one(8,0); m.two(9,0); m.word(12,"en"); m.word(13,"en");
     U at=m.open(17); m.two(0,0); m.word(1,"blue"); m.flag(2); m.bytes(3,mac,6); m.shut(at);
     if(all) { at=m.open(24); m.two(0,1); m.word(1,net.name[0] ? net.name : Name); m.flag(2); m.flag(4); m.shut(at); }
@@ -221,7 +224,7 @@ static void lead(bool ready,int at) {
     if(!open_ || !link.up || link.dead || !link.trusted || at==2) return;
     const U t=GetTickCount();
     if(asksWifi && ready) { tellWifi(); return; }
-    if(!ready || !net.ips) return;
+    if(!ready || !net.ips || byName) return;
     if(told_ && !startedAt && (offered || t-toldAt>12000)) { tellStart(); return; }
     if(startedAt && !at && toldAll!=net.all) { ihu_log(L"[bluetooth] our addresses are others now"); tellStart(); return; }
     if(startedAt && !lived && (int)(t-startedAt)>(at ? 60000 : 30000) && tries_<8) { ++tries_; if(channelOf(tries_)!=toldChannel) tellWifi(); tellStart(); }
