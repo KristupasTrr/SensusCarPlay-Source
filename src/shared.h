@@ -6,6 +6,10 @@
 namespace shared {
 // Sound on its way: one side puts, the other takes. turn goes up with every new stream.
 struct Sound { enum : unsigned { Size=1u<<16 }; unsigned turn,on,kind,call,rate,channels,in,out; short data[Size]; };    // kind: 1 music, 2 speech, 3 other
+// App -> receiver: the place granted by the radio. Receiver -> app: the phone's confirmed area.
+// Hidden in 'confirmed' means the regular, full-only session. Unknown means we can
+// no longer tell which rectangle would get a touch. Stop drawing until reconnect.
+enum : unsigned { Hidden=0, Whole=1, Tile=2, Unknown=3, TileHeight=480, MainWidth=748, MainHeight=856 };
 struct Area {
     enum : unsigned { MicSize=1u<<14 };
     unsigned queue[6]; unsigned char ring[projection::Queue::Capacity];      // as queue.h reads it
@@ -26,6 +30,7 @@ struct Area {
     struct { unsigned stop,step,error,beat,done,hotspot,devices,knocks,tries,way,far; } blue; // CarPlay without a cable (bluetooth.h, hotspot.h)
     // on: the app wants it without a cable. The rest is what the phone is told of the receiver; known: it is there
     struct { unsigned on,known,port; char id[40],mac[18]; unsigned char number[6]; } air;
+    unsigned place,confirmed,expand;                     // expand: the phone asks the app for the whole screen
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
 };
@@ -37,7 +42,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea23");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea24");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;

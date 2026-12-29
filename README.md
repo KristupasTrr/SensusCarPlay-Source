@@ -64,6 +64,20 @@ The gear at the top right, there while no iPhone is connected, opens the setting
 The tab **Test** shows how far the connection came. **Save to USB** writes the report (`odbiornik.txt`, Polish for "receiver") to a stick. **Clear data** deletes everything the app has
 stored, also the keys of paired phones.
 
+### Live CarPlay tile (experimental, off by default)
+
+With the receiver stopped, open **Settings → General → Live CarPlay tile**, then connect as usual.
+The app offers the iPhone two sizes on the centre display, 748 × 856 and 748 × 480. The map on the driver display keeps its own stream.
+The smaller picture fits below the radio's title bar. Tap inside it to use CarPlay, or in a side margin to open the whole screen.
+
+When the radio moves the app between its open tile and the whole screen, the receiver asks the phone to redraw in the new space.
+The CarPlay dock can also ask to expand or go Home. Home may close all four tiles. In that case, open the CarPlay tile again to see the smaller picture.
+A closed tile only shows the app's name and icon.
+
+This has only been tried with the test phone and radio. The actual dock button, crop and touch positions still need checking in a parked car.
+If the phone refuses the smaller area, the usual full-screen button stays available. If the receiver cannot tell which area is active
+(error 136), it stops showing the picture and forwarding touches. Stop the receiver, switch the option off and reconnect.
+
 ## How we made it
 
 1. **Looking first.** A diagnostic app showed what the car offers: its H.264 decoder, the queue its CarPlay writes pictures to, and the planes of
