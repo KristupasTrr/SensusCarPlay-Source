@@ -4,6 +4,7 @@
 //   1. The source of the internet is the radio's side (source.h). The module may then send its guests' packets to the radio.
 //   2. The radio has a route to the hotspot's network. CommManager.exe adds one only for its own Bluetooth and USB internet.
 //   3. The radio has an address that is not of the car's inner network (198.18): those never answered a guest.
+//   4. The module is told that internet over Bluetooth works, as the radio does then (source.h). It ends with "it is over".
 // Route and address are in memory only and gone with a restart of the radio. All of it is undone when the test ends. What does
 // not look like the car this was read from is left alone.
 #include "places.h"
@@ -21,7 +22,7 @@ static struct {
 } api;
 static void (*say)(U,U);                                  // for the screen
 static void show(U what,U more=0) { if(say) say(what,more); }
-static U context; static Row row; static bool routed,switched;
+static U context; static Row row; static bool routed,switched,claimed;
 static bool library() {
     HANDLE d=LoadLibraryW(L"iphlpapi.dll");
     const struct { void *to; const wchar_t *name; } all[]={{&api.add,L"CreateIpForwardEntry"},{&api.drop,L"DeleteIpForwardEntry"},{&api.address,L"AddIPAddress"},{&api.unaddress,L"DeleteIPAddress"},
@@ -80,8 +81,15 @@ static bool route(const Row &way,U by) {
     ihu_log(L"[lever] a route to the hotspot by .%u.%u: %u (0 is good)",traces::turned(by)>>8&255,traces::turned(by)&255,e);
     return routed;
 }
+static void claim() {
+    const int e=source::tellBluetooth(1);
+    claimed=true;                                         // also after an error: it may have arrived
+    ihu_log(L"[lever] the module is told that internet over Bluetooth works: %d (0 is good)",e);
+    show(10,(U)!e);
+}
 static void undo(const wchar_t *base) {
     places::extra[0]=0;
+    if(claimed) { claimed=false; const int e=source::tellBluetooth(0); ihu_log(L"[lever] the module is told that it is over: %d (0 is good)",e); show(11,(U)!e); Sleep(300); }
     if(context) { ihu_log(L"[lever] the address is taken away: %u (0 is good)",api.unaddress(context)); context=0; }
     unroute();
     if(!switched) return;
@@ -128,6 +136,7 @@ static DWORD run(void *b) {
     ihu_log(L"[lever] the hotspot answers this way: %u",(U)yes);
     if(!yes && !at && routed && two[0]!=two[1] && route(way,two[1])) { at=1; yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
     show(7,(U)yes);
+    claim(); Sleep(1000);
     traces::tell(L"with the lever");
     memcpy(places::extra,"10.77.55.1",11);
     state=Set;
@@ -137,7 +146,7 @@ static DWORD run(void *b) {
         Sleep(200);
         if(!turned && routed && !knocked && GetTickCount()-t>Turn) {
             turned=true; show(9);
-            if(two[0]!=two[1]) { if(!route(way,two[!at])) route(way,two[at]); else ihu_log(L"[lever] nobody has come; the hotspot answers the other way: %u",(U)answers()); traces::tell(L"the other way"); }
+            if(two[0]!=two[1]) { if(!route(way,two[!at])) route(way,two[at]); else ihu_log(L"[lever] nobody has come; the hotspot answers the other way: %u",(U)answers()); claim(); traces::tell(L"the other way"); }
         }
     }
     undo(base);

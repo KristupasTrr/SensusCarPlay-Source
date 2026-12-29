@@ -45,7 +45,7 @@ static void message(const u8 *m) {
     for(U i=0;i<seenCount && i<128;i++) if(seen[i][0]==command && seen[i][1]==key) return;
     seen[seenCount%128][0]=command; seen[seenCount++%128][1]=key;
     if(lines++<Lines) ihu_log(L"[watch] %s3%s%x number %x, kind %x, data %x%s",L"message ",command<16 ? L"0" : L"",command,number,kind,data,baseline ? L"" : L" (from before)");
-    if(say && baseline && (command==8 || command==15 || command==16 || command==17) && (kind==2 || kind==4 || kind==0xe0)) say(kind==2 ? 20 : kind==4 ? 21 : 22,command<<8|(command==8 ? data>>6 : data));
+    if(say && baseline && (command==8 || command==15 || command==16 || command==17) && (kind==2 || (kind>=4 && kind<=6) || kind==0xe0)) say(kind==2 ? 20 : kind==4 ? 21 : kind==0xe0 ? 22 : 25,command<<8|(command==8 ? data>>6 : data));
 }
 static void messages() {
     static u8 b[Page+32]; static u8 there[(To-From)/Page]; static U rounds;

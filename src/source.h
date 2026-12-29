@@ -6,10 +6,10 @@
 #include "status.h"
 namespace source {
 using u8=unsigned char; using U=unsigned;
-enum : U { Command=0x30f, SIM=2, Radio=1 };
+enum : U { Command=0x30f, Bluetooth=0x67, SIM=2, Radio=1 };
 static struct {
     void *(*instance)(); void (*make)(void*);
-    int (*request)(const void*,int,U,U,U,U,const u8*); const void *telematics;
+    int (*request)(const void*,int,U,U,U,U,const u8*),(*notify)(const void*,int,U,U,U,U,const u8*); const void *telematics;
 } api;
 alignas(8) static U face[512];
 static bool tried,able;
@@ -19,13 +19,16 @@ static bool load() {
     HANDLE i=LoadLibraryW(L"IPILib.dll");
     const struct { void *to; const wchar_t *name; } all[]={
         {&api.instance,L"?GetInstance@IPI_ExternalInterface@@KAPAV1@XZ"},{&api.make,L"??_FIPI_ExternalInterface@@QAAXXZ"},
-        {&api.request,L"?RequestTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z"},{&api.telematics,L"?IPI_APLNAME_TELEMATICS@@3VNString@@B"}};
+        {&api.request,L"?RequestTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z"},{&api.notify,L"?NotifyTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z"},{&api.telematics,L"?IPI_APLNAME_TELEMATICS@@3VNString@@B"}};
     for(auto &a:all) { void *p=i ? (void*)GetProcAddressW(i,a.name) : 0; if(!p) { ihu_log(L"[source] the radio has no %s",a.name); return false; } memcpy(a.to,&p,sizeof p); }
     if(!api.instance()) api.make(face);                   // a singleton: made once, by whoever is first
     able=api.instance()!=0;
     return able;
 }
 static int set(U value) { const u8 v[4]={(u8)value,0,0,0}; return load() ? api.request(api.telematics,(int)Command,0,0,2,4,v) : -1; }
+// What CommManager.exe tells the module, through Telematics.exe, when internet over the phone's Bluetooth begins (1) and ends (0). To the module
+// it is 0x310. After that the module sent a guest of the hotspot to the radio (log22).
+static int tellBluetooth(U on) { const u8 v[4]={(u8)on,0,0,0}; return load() ? api.notify(api.telematics,(int)Bluetooth,0,0,5,4,v) : -1; }
 static wchar_t *mark(const wchar_t *base) { static wchar_t file[320]; check::path(file,base,L"internet-source"); return file; }
 // For the length of the test (lever.h). The mark comes first, so that a test cut short is seen.
 static int take(const wchar_t *base) {
@@ -41,6 +44,7 @@ static void repair(const wchar_t *base) {
     HANDLE f=CreateFileW(mark(base),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0);
     if(f==INVALID_HANDLE_VALUE) return;
     CloseHandle(f);
+    ihu_log(L"[source] an earlier test had told of internet over Bluetooth; taken back: %d (0 is good)",tellBluetooth(0));
     ihu_log(L"[source] an earlier test had switched the car's internet; put back to the SIM: %d (0 is good)",giveBack(base));
 }
 }

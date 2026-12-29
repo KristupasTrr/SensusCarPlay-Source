@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.18 test"
+    property string version: "1.0.19 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -98,6 +98,8 @@ Item {
         case 7: return v ? ["Hotspot answers the radio",1] : ["Hotspot does not answer the radio",2];
         case 8: return ["Asking the iPhone to connect, try "+v,0];
         case 9: return ["Nobody has come yet, trying the second way",0];
+        case 10: return v ? ["Module is told: internet over Bluetooth works",1] : ["The module could not be told about Bluetooth",2];
+        case 11: return v ? ["Module is told: internet over Bluetooth is over",0] : ["The module could not be told that it is over",2];
         case 12: return ["SOMEBODY REACHED THE RADIO OVER WI-FI",1];
         case 13: return ["Bringing the car's internet back, please wait",0];
         case 14: return v ? ["The car's internet is back",1] : ["The car's internet is NOT back. Restart the radio",2];
@@ -107,6 +109,7 @@ Item {
         case 21: return ["Radio answers: "+subject,3];
         case 22: return ["Radio refuses: "+(about===8 ? "to be the way for the internet" : subject),3];
         case 23: return ["The talk with the module cannot be read",2];
+        case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }
         return ["Event "+what+", "+v,0];
