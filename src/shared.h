@@ -26,7 +26,7 @@ struct Area {
     struct { unsigned stop,step,error,beat,done,hotspot,devices,knocks,tries,way,far; } blue; // CarPlay without a cable (bluetooth.h, hotspot.h)
     // on: the app wants it without a cable. The rest is what the phone is told of the receiver; known: it is there
     struct { unsigned on,known,port; char id[40],mac[18]; unsigned char number[6]; } air;
-    struct { unsigned n,at[128],what[128]; } screen;     // the wireless test, for the screen: when, and what (main.qml) <<24 | a number
+    struct { unsigned n,at[128],what[128],phone; } screen;     // the wireless test, for the screen: when, and what (main.qml) <<24 | a number
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
 };
@@ -38,7 +38,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea24");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea25");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
@@ -46,6 +46,17 @@ static bool open() {
 #else
 static bool open();
 #endif
+// The same lines for a computer in the hotspot: how many milliseconds after the first, what, and the number
+static unsigned screenLines(char *to,unsigned room) {
+    unsigned k=0;
+    for(unsigned i=0;area && i<128 && i<area->screen.n && k+36<room;i++) {
+        const unsigned what=__atomic_load_n(&area->screen.what[i],__ATOMIC_ACQUIRE);
+        if(!what) break;
+        const unsigned v[3]={area->screen.at[i]-area->screen.at[0],what>>24,what&0xffffff};
+        for(unsigned j=0;j<3;j++) { char d[10]; unsigned n=0,x=v[j]; do d[n++]=(char)('0'+x%10); while(x/=10); while(n) to[k++]=d[--n]; to[k++]=j<2 ? ' ' : '\n'; }
+    }
+    return k;
+}
 // what is 0 until it is written
 static void tellScreen(unsigned what,unsigned more) {
     if(!area) return;

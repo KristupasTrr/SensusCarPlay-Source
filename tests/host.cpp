@@ -34,7 +34,7 @@ int main(int,char **a) {
     sock::four=getenv("FOUR")!=0;
     if(!pairing::begin() || !session::openDoors()) return 2;
     shared::area=new shared::Area(); shared::clear();
-    session::begin(s);
+    session::begin(s); shared::tellScreen(1,0); shared::tellScreen(35,77u<<16|55u<<8|1);
     printf("port %u\n",session::port[0]); fflush(stdout);
     const unsigned begun=GetTickCount();
     while(GetTickCount()-begun<(unsigned)atoi(a[2])*1000) { session::step(20); if(s.main && !shared::area->fingers) { for(unsigned v:{100u|200u<<10|1u<<20,300u|500u<<10|3u<<20,310u|510u<<10|3u<<20,310u|510u<<10,120u|220u<<10|1u<<20,600u|400u<<10|1u<<20|1u<<23}) shared::touch(v); shared::area->wantMain=1; for(unsigned k:{3u,4u,5u}) shared::press(k); } auto &a=*shared::area; if(a.micRate==44100 && !a.micIn) { for(unsigned i=0;i<1000;i++) a.mic[i]=(short)i; a.micIn=1000; a.taken=1; session::patience=700; }  static unsigned since_; if(a.taken==1 && !a.returned) { if(!since_) since_=GetTickCount(); if(GetTickCount()-since_>300) a.returned=1; } if(a.returned==1 && a.taken==1 && session::sound_==session::Theirs) a.taken=2; if(a.taken==2 && session::sound_==session::Taken) { a.taken=3; shared::press(3); } if(FILE *f=fopen((dir+"/stop").c_str(),"r")) { fclose(f); break; } }

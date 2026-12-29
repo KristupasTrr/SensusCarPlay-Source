@@ -627,11 +627,13 @@ bool Line::handle(const Request &r) {
     for(unsigned i=0;i<r.pathSize;i++) if(r.path[i]=='/') { last=r.path+i; lastSize=r.pathSize-i; }
     const bool own=begins(r.method,r.methodSize,"SETUP") || begins(r.method,r.methodSize,"RECORD") || begins(r.method,r.methodSize,"TEARDOWN");
     wide(method,r.method,r.methodSize); wide(path,own?"":last,own?0:lastSize);
+    if(sock::four && ends(r.path,r.pathSize,"/test-lines")) { const unsigned n=shared::screenLines((char*)out,sizeof out); return answer(line,c,r,200,"text/plain",out,n); }      // only while the wireless test runs
     if(!feedback && !begins(r.method,r.methodSize,"OPTIONS")) ihu_log(L"[control] %s %s, %u bytes",method,path,r.size);
     const bool pairSetup=ends(r.path,r.pathSize,"/pair-setup"),pairVerify=ends(r.path,r.pathSize,"/pair-verify"),auth=ends(r.path,r.pathSize,"/auth-setup"),about=ends(r.path,r.pathSize,"/info");
     if(sock::four && !feedback) {                         // the wireless test's screen. All guests have the same address here, but only a phone goes on after "who are you"
         static unsigned shown;
         const unsigned what=pairSetup ? 1 : pairVerify ? 2 : auth ? 3 : about ? (r.size ? 4 : 0) : begins(r.method,r.methodSize,"SETUP") ? 5 : begins(r.method,r.methodSize,"RECORD") ? 6 : 7;
+        if(what) shared::area->screen.phone=1;
         if(shown<30) { ++shown; shared::tellScreen(28,what); }
     }
     if(!c.on && !pairSetup && !pairVerify && !auth && !about && !begins(r.method,r.methodSize,"OPTIONS")) { ihu_log(L"[control] refused before pairing"); return answer(line,c,r,470,0,0,0); }

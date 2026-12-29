@@ -201,6 +201,9 @@ try:
     l.ask('TEARDOWN', '/1', {}); l.s.close(); time.sleep(.3)
     # Somebody without the key gets nothing and stops nobody.
     b = Line(port); b.ask('GET', '/info'); b.s.close()
+    if os.environ.get('FOUR'):                            # what a computer in the hotspot reads during the wireless test, without pairing
+        b = Line(port); b.send(b'GET /test-lines RTSP/1.0\r\nCSeq: 1\r\nContent-Length: 0\r\n\r\n'); lines = [x.split() for x in b.message()[2].decode().splitlines()]; b.s.close()
+        assert [x[1:] for x in lines[:2]] == [['1', '0'], ['35', str(77 << 16 | 55 << 8 | 1)]] and ['28', '2'] in [x[1:] for x in lines], lines
 finally:
     time.sleep(.2); open(work+'/data/stop', 'w').close(); out = prog.communicate(timeout=20)[0]; print(out)
 assert prog.returncode == 0
