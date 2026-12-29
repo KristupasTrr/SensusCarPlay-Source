@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.23 test"
+    property string version: "1.0.24 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -93,7 +93,7 @@ Item {
         case 1: return ["Test started",0];
         case 2: return [["Starting Bluetooth","Bluetooth is starting","Waiting for the iPhone","iPhone is connected over Bluetooth","iPhone accepted us","iPhone accepted us","Signature accepted","iPhone wants the Wi-Fi","iPhone has the hotspot's name","iPhone is told to connect"][Math.min(v,9)],v>2 ? 1 : 0];
         case 4: return ["The car's hotspot is ready",1];
-        case 5: return v ? ["Car internet is paused for this test",0] : ["The internet source could not be changed",2];
+        case 5: return v ? ["Car internet is switched to Bluetooth for this test",0] : ["The internet source could not be changed",2];
         case 6: return ["Radio has a way to the hotspot",1];
         case 7: return v ? ["Hotspot answers the radio",1] : ["Hotspot does not answer the radio",2];
         case 8: return ["iPhone is told: come to 10.77.55.1, try "+v,0];
@@ -121,6 +121,10 @@ Item {
         case 35: case 36: case 37: case 38: return ["Radio's address: "+[10,172,192,198][what-35]+"."+(v>>16)+"."+about+"."+data+(what===35 ? " (this one is for the iPhone)" : what===36 ? " (given by the iPhone)" : what===38 ? " (inside the car)" : ""),3];
         case 39: return ["The way is open, waiting for the internet over Bluetooth",0];
         case 40: return ["Ready: the iPhone has to find the radio in the hotspot, the Mac announces it",3];
+        case 41: return ["SET THE CAR'S INTERNET BACK TO ITS SIM CARD, then start the test again",2];
+        case 42: return ["iPhone has the hotspot's name, 12 seconds for it to join",0];
+        case 43: return ["The module has not opened the way yet",2];
+        case 44: return ["NOW connect the iPhone over Bluetooth. Its Wi-Fi: the car's hotspot",3];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }

@@ -6,7 +6,7 @@
 #include "status.h"
 namespace source {
 using u8=unsigned char; using U=unsigned;
-enum : U { Command=0x30f, Bluetooth=0x67, SIM=2, Radio=1 };
+enum : U { Command=0x30f, Bluetooth=0x67, SIM=2, Phone=3 };         // Phone: internet over Bluetooth, as chosen on the car's screen
 static struct {
     void *(*instance)(); void (*make)(void*);
     int (*request)(const void*,int,U,U,U,U,const u8*),(*notify)(const void*,int,U,U,U,U,const u8*); const void *telematics;
@@ -35,7 +35,7 @@ static int take(const wchar_t *base) {
     HANDLE f=CreateFileW(mark(base),GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);
     if(f==INVALID_HANDLE_VALUE) return -2;
     CloseHandle(f);
-    const int e=set(Radio);
+    const int e=set(Phone);
     if(e) DeleteFileW(mark(base));
     return e;
 }
