@@ -82,7 +82,7 @@ static void links() {
     if(!object || !get(1,start,now,sizeof now)) return;
     static bool any;
     const U way=now[0x140/4];
-    if(way<4 && (!able || way!=gate)) { ihu_log(L"[watch] the way for the internet: %u (1: the radio)",way); if(say && able) { if(way==1) say(26,0); else if(gate==1) say(27,0); } gate=way; able=1; }
+    if(way<4 && (!able || way!=gate)) { ihu_log(L"[watch] the way for the internet: %u (1: the radio)",way); if(say) { if(way==1) say(26,0); else if(able && gate==1) say(27,0); } gate=way; able=1; }
     for(U i=0;i<Space/4;i++) if(any && now[i]!=before[i] && small(now[i]) && small(before[i]) && often[i]<8) { ++often[i]; if(lines++<Lines) ihu_log(L"[watch] radio +%x: %x, now %x",i*4,before[i],now[i]); }
     any=true; memcpy(before,now,sizeof now);
 }

@@ -22,12 +22,16 @@ extern "C" int ihu_main(void) {
     CreateMutexW(0,FALSE,L"SensusCarPlayBluetoothRun");
     if(GetLastError()==183) return 1;
     check::path(file,base,L"bluetooth.txt");
+    // The reports of the last three tests stay: a second test had wiped the one that mattered (logi54)
+    { static const wchar_t *const old[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"}; static wchar_t from[320],to[320];
+      auto move=(BOOL(*)(const wchar_t*,const wchar_t*))GetProcAddressW(LoadLibraryW(L"coredll.dll"),L"MoveFileW");
+      for(int i=3;i>0 && move;i--) { check::path(to,base,old[i]); check::path(from,base,old[i-1]); DeleteFileW(to); move(from,to); } }
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 1.0.20-test");
-    static const wchar_t *const reports[]={L"bluetooth.txt"};
-    live::begin(base,reports,1,0);
+    ihu_log(L"[bluetooth] SensusCarPlay 1.0.21-test");
+    static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"};
+    live::begin(base,reports,4,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
     lever::repair();
     if(!shared::open()) { live::finish(); return 2; }
@@ -41,7 +45,7 @@ extern "C" int ihu_main(void) {
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
     lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
     HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
-    unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,setAt=0;
+    unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,opened=0,allSeen=0,waitSeen=0,waitAt=0,waitTold=0; bool openSeen=false,lineSeen=false;
     unsigned lookAt=0,begunSeen=0,upSeen=0,told=0; HANDLE pull=0;
     blue::run([&]{ return b.stop!=0 || status.step==check::StepDone; },[&]{
         b.step=blue::best; b.error=blue::code; b.tries=blue::tries_; b.hotspot=hotspot::state(); b.devices=hotspot::devices; b.beat=GetTickCount()-begun+1;
@@ -49,18 +53,23 @@ extern "C" int ihu_main(void) {
         if(b.hotspot==1 && !hotSeen) { hotSeen=1; shared::tellScreen(4,0); }
         if(blue::startedAt && blue::tries_+1!=triesSeen) { triesSeen=blue::tries_+1; shared::tellScreen(8,triesSeen); }
         if(!told && blue::best>=blue::Trusted) { told=1; traces::tell(L"a phone is there"); }
-        if(!pull && !lever::state && blue::best>=blue::Trusted && hotspot::ready()) { lever::state=lever::Working; net.ips=0; pull=CreateThread(0,0,lever::run,base,0,0); if(!pull) lever::state=lever::Not; }
+        if(!pull && !lever::state && hotspot::ready()) { lever::state=lever::Working; net.ips=0; pull=CreateThread(0,0,lever::run,base,0,0); if(!pull) lever::state=lever::Not; }
         if(lookAt && (int)(GetTickCount()-lookAt)<1000) return;
         lookAt=GetTickCount()|1;
         // The inner address when there is no other: a guest did not get there in our tests, but the car needs no phone for its internet.
         places::look(); net.ips=places::way ? places::way : places::count; net.all=places::all; b.way=places::way;
-        if(lever::state==lever::Working) net.ips=0;       // the phone waits for the address that is being made
-        if(lever::state==lever::Set) {
-            // Only the address that a guest gets to, and only when the module sends guests to the radio; or it uses up its tries before.
-            if(!setAt) setAt=lookAt;
-            const bool open=watch::gate==1;
-            net.ips=open || !watch::able || GetTickCount()-setAt>240000 ? 1 : 0; net.all=open ? 2 : 1;
-        }
+        // Only the address that lever.h has made, and only while the module sends guests to the radio. Never the car's inner one, where no guest
+        // gets to, and never the one the phone has given the radio: 1.0.20 told those, and the phone went away.
+        const bool made=lever::state==lever::Set,open=made && watch::able && watch::gate==1;
+        if(open && !openSeen) ++opened;
+        openSeen=open;
+        net.ips=open ? 1 : 0; net.all=opened;
+        if(places::all!=allSeen) { allSeen=places::all; shared::tellScreen(31,places::way>(made ? 1u : 0u)); }
+        if(blue::open_!=lineSeen) { lineSeen=blue::open_; shared::tellScreen(32,lineSeen); ihu_log(L"[bluetooth] the phone's line for CarPlay: %u (1 open)",(unsigned)lineSeen); }
+        // What is waited for, when it lasts
+        const unsigned wait=!made ? 0 : !open ? (lever::direct ? 2 : 1) : !lineSeen ? 3 : 0;
+        if(wait!=waitSeen) { waitSeen=wait; waitAt=lookAt; waitTold=0; }
+        if(wait && !waitTold && GetTickCount()-waitAt>=(wait==3 ? 10000u : 2000u)) { waitTold=1; shared::tellScreen(wait==1 ? 29 : wait==2 ? 33 : 34,0); }
         unsigned half,up;
         places::knocks(net.port,half,up);
         if(half!=begunSeen || up!=upSeen) { begunSeen=half; upSeen=up; ihu_log(L"[places] at our door: %u begun and not finished, %u open",half,up); }

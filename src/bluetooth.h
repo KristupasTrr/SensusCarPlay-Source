@@ -211,6 +211,7 @@ static void tellStart() {
     m.four(2,net.port); m.word(3,net.mac); m.word(4,net.id); m.word(5,"950.7.1");
     m.send();
     ihu_log(L"[bluetooth] the phone is told to begin: port %u, %u addresses, try %u",net.port,net.ips,tries_+1);
+    for(U i=0;i<net.ips;i++) { U a=0,b=0,dots=0; for(const char *s=net.ip[i];*s;s++) { if(*s=='.') { ++dots; a=b; b=0; } else b=b*10+(U)(*s-'0'); } ihu_log(L"[bluetooth]   the address ends with .%u.%u",a,b); }
     startedAt=GetTickCount()|1; toldAll=net.all; reach(Started);
 }
 // ready: the hotspot is known and on the air. at: what run() calls there. Without an address

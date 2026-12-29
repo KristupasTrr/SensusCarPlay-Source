@@ -7,6 +7,8 @@
 //   4. The module is told that internet over Bluetooth works, as the radio does then (source.h). It ends with "it is over".
 // That was not enough (logi51). A guest came through seconds after the module had made the radio its way for the internet (watch.h, gate),
 // which it did when the car was told to take its internet over Bluetooth, and still did when Bluetooth had gone. So the phone waits for that.
+// A car that takes its internet over Bluetooth from the start (logi53, logi54) needs only 2 and 3. The address that the radio gets from the phone
+// then is good for other guests, but not for the phone: that network is its own, it looks for us over Bluetooth there and not over Wi-Fi.
 // Route and address are in memory only and gone with a restart of the radio. All of it is undone when the test ends. What does
 // not look like the car this was read from is left alone.
 #include "places.h"
@@ -24,7 +26,8 @@ static struct {
 } api;
 static void (*say)(U,U);                                  // for the screen
 static void show(U what,U more=0) { if(say) say(what,more); }
-static U context; static Row row; static bool routed,switched,claimed;
+static U context,card_; static volatile bool direct;       // card_: the car's inner network. direct: the car has its internet over Bluetooth, or is to get it there: its source is left alone
+static Row row; static bool routed,switched,claimed;
 static bool library() {
     HANDLE d=LoadLibraryW(L"iphlpapi.dll");
     const struct { void *to; const wchar_t *name; } all[]={{&api.add,L"CreateIpForwardEntry"},{&api.drop,L"DeleteIpForwardEntry"},{&api.address,L"AddIPAddress"},{&api.unaddress,L"DeleteIPAddress"},
@@ -58,7 +61,7 @@ static bool inside(U card,bool leave) {
             U own=0,which; if(!places::parse((const char*)l+4,own)) continue;
             memcpy(&which,l+0x24,4);
             if(leave && own==Ours) ihu_log(L"[lever] an address left by an earlier test: taken away, %u (0 is good)",api.unaddress(which));
-            if(number==card && places::inner(own)) good=true;
+            if(places::inner(own)) { card_=number; if(number==card) good=true; }
         }
     }
     return good;
@@ -104,9 +107,26 @@ static void undo(const wchar_t *base) {
     }
     if(switched) { ihu_log(L"[lever] the way to the internet is NOT back"); show(14,0); }
 }
+static bool address(const Row &way) {
+    U a=0;
+    const U masks[]={0xffffffffu,0xfffffffcu};
+    for(U mask:masks) { U one=0,two=0; a=api.address(traces::turned(Ours),traces::turned(mask),way.card,&one,&two); if(!a) { context=one; break; } }
+    ihu_log(L"[lever] a second address for the radio: %u (0 is good)",a);
+    show(30,(U)!a);
+    return !a;
+}
 static bool make(const wchar_t *base,Row &way) {
     bool there;
-    if(!routes(way,there)) { ihu_log(L"[lever] no default route: nothing is changed"); return false; }
+    const bool out=routes(way,there);
+    card_=0; inside(0,false);
+    if(card_ && (!out || way.card!=card_)) {
+        direct=true;
+        ihu_log(L"[lever] the car does not use its SIM; a way to the internet: %u, a route to the hotspot of its own: %u",(U)out,(U)there);
+        way=Row{}; way.card=card_; way.cost[0]=21;
+        // The radio's own route goes when Bluetooth does. Ours is wider, so both can be there.
+        return address(way) && (route(way,traces::turned(Box)) || there);
+    }
+    if(!out) { ihu_log(L"[lever] no default route: nothing is changed"); return false; }
     if(!places::inner(traces::turned(way.by)) || !inside(way.card,false)) { ihu_log(L"[lever] the way out is not by the car's inner network: nothing is changed"); return false; }
     if(there) { ihu_log(L"[lever] there is a route to the hotspot already: nothing is changed"); return false; }
     const int e=source::take(base);
@@ -119,12 +139,7 @@ static bool make(const wchar_t *base,Row &way) {
     while(!over && GetTickCount()-t<5000 && routes(now,there)) Sleep(100);
     ihu_log(L"[lever] the radio has changed its routes after %u ms, one to the hotspot of its own: %u",GetTickCount()-t,(U)there);
     Sleep(500);
-    U a=0;
-    const U masks[]={0xffffffffu,0xfffffffcu};
-    for(U mask:masks) { U one=0,two=0; a=api.address(traces::turned(Ours),traces::turned(mask),way.card,&one,&two); if(!a) { context=one; break; } }
-    ihu_log(L"[lever] a second address for the radio: %u (0 is good)",a);
-    if(a) return false;
-    return there || route(way,traces::turned(Box)) || route(way,way.by);      // by the hotspot's box first: so it was when a guest came through (logi51)
+    return address(way) && (there || route(way,traces::turned(Box)) || route(way,way.by));      // by the hotspot's box first: so it was when a guest came through (logi51)
 }
 static DWORD run(void *b) {
     const wchar_t *base=(const wchar_t*)b;
@@ -134,13 +149,12 @@ static DWORD run(void *b) {
     show(6);
     bool yes=answers();
     ihu_log(L"[lever] the hotspot answers: %u",(U)yes);
-    if(!yes && routed && row.by!=way.by) { if(!route(way,way.by)) route(way,traces::turned(Box)); yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
+    if(!yes && !direct && routed && row.by!=way.by) { if(!route(way,way.by)) route(way,traces::turned(Box)); yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
     show(7,(U)yes);
-    claim(); Sleep(1000);
+    if(!direct) { claim(); Sleep(1000); }
     traces::tell(L"with the lever");
     memcpy(places::extra,"10.77.55.1",11);
     state=Set;
-    show(29);
     while(!over) Sleep(200);
     undo(base);
     return 0;

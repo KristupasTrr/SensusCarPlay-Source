@@ -629,6 +629,11 @@ bool Line::handle(const Request &r) {
     wide(method,r.method,r.methodSize); wide(path,own?"":last,own?0:lastSize);
     if(!feedback && !begins(r.method,r.methodSize,"OPTIONS")) ihu_log(L"[control] %s %s, %u bytes",method,path,r.size);
     const bool pairSetup=ends(r.path,r.pathSize,"/pair-setup"),pairVerify=ends(r.path,r.pathSize,"/pair-verify"),auth=ends(r.path,r.pathSize,"/auth-setup"),about=ends(r.path,r.pathSize,"/info");
+    if(sock::four && !feedback) {                         // the wireless test's screen. All guests have the same address here, but only a phone goes on after "who are you"
+        static unsigned shown;
+        const unsigned what=pairSetup ? 1 : pairVerify ? 2 : auth ? 3 : about ? (r.size ? 4 : 0) : begins(r.method,r.methodSize,"SETUP") ? 5 : begins(r.method,r.methodSize,"RECORD") ? 6 : 7;
+        if(shown<30) { ++shown; shared::tellScreen(28,what); }
+    }
     if(!c.on && !pairSetup && !pairVerify && !auth && !about && !begins(r.method,r.methodSize,"OPTIONS")) { ihu_log(L"[control] refused before pairing"); return answer(line,c,r,470,0,0,0); }
     if(begins(r.method,r.methodSize,"SETUP")) return session(r);
     if(begins(r.method,r.methodSize,"RECORD")) { status->live=status->now=1; return answer(line,c,r,200,0,0,0); }
@@ -781,10 +786,6 @@ static void step(unsigned ms) {
             for(Line &k:lines) if(k.line==None) l=&k;
             ++status->joined;
             ihu_log(L"[control] the phone joins, %u",status->joined);
-            if(sock::four) {                              // who it is: the iPhone, or a computer that measures
-                static unsigned guest=~0u; const unsigned char *who=from.b+4;
-                if(who[3]!=guest) { guest=who[3]; ihu_log(L"[control] a guest: .%u.%u",who[2],who[3]); shared::tellScreen(28,(unsigned)who[2]<<8|who[3]); }
-            }
             if(l) { l->line=s; l->from=from; l->heardAt=GetTickCount(); } else sock::close(s);
         } else if(i==Events) {
             if(!events.wanted || events.line!=None) { sock::close(s); continue; }

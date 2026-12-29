@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.20 test"
+    property string version: "1.0.21 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -96,7 +96,7 @@ Item {
         case 5: return v ? ["Car internet is paused for this test",0] : ["The internet source could not be changed",2];
         case 6: return ["Radio has a way to the hotspot",1];
         case 7: return v ? ["Hotspot answers the radio",1] : ["Hotspot does not answer the radio",2];
-        case 8: return ["Asking the iPhone to connect, try "+v,0];
+        case 8: return ["iPhone is told: come to 10.77.55.1, try "+v,0];
         case 9: return ["Nobody has come yet, trying the second way",0];
         case 10: return v ? ["Module is told: internet over Bluetooth works",1] : ["The module could not be told about Bluetooth",2];
         case 11: return v ? ["Module is told: internet over Bluetooth is over",0] : ["The module could not be told that it is over",2];
@@ -111,8 +111,13 @@ Item {
         case 23: return ["The talk with the module cannot be read",2];
         case 26: return ["THE WAY IS OPEN: the module sends guests to the radio",1];
         case 27: return ["The way is closed again",2];
-        case 28: return ["Visitor at the radio: "+about+"."+data,1];
+        case 28: return v ? ["IPHONE TALKS TO THE RADIO: "+["","pairing","checking the pairing","proof of the chip","asks about the car","sets up CarPlay","CarPlay starts","another question"][v&7],1] : ["Somebody asks who we are (the Mac does this too)",3];
         case 29: return ["NOW set the car's internet to Bluetooth, on the car's screen",3];
+        case 30: return v ? ["Radio has the address 10.77.55.1",1] : ["The radio does not take the address",2];
+        case 31: return v ? ["Radio is on the iPhone's Bluetooth internet",1] : ["No internet over Bluetooth right now",0];
+        case 32: return v ? ["iPhone opened its CarPlay line over Bluetooth",1] : ["iPhone closed its CarPlay line over Bluetooth",2];
+        case 33: return ["Waiting until the car's internet over Bluetooth is up",3];
+        case 34: return ["NOW disconnect the iPhone from Bluetooth and connect it again",3];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }
