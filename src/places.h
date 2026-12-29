@@ -7,6 +7,7 @@ namespace places {
 using u8=unsigned char; using U=unsigned;
 enum { Most=4 };
 static char ours[Most][16];
+static char extra[16];                                   // an address the test has given the radio (lever.h): the first to be told
 static U count,way,all;                                  // way: how many of them, the first ones, a phone may reach; all: changes with them
 static U (*adapters)(void*,U*),(*links)(void*,U*,int);
 static bool parse(const char *t,U &ip) {
@@ -29,6 +30,7 @@ static void look() {
     U size=sizeof b,sum=1,any=0;
     count=way=0;
     if(!adapters || adapters(b,&size)) { all=0; return; }
+    if(extra[0]) { memcpy(ours[0],extra,16); U own=0; parse(extra,own); count=way=1; sum=sum*31+own; any+=own*2654435761u; }
     // Private ones first, those with a way out before the others; the car's inner network last
     for(int kind=0;kind<4;kind++) {
         int left=24;

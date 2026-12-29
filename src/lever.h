@@ -1,0 +1,135 @@
+#pragma once
+// A try at a way from the hotspot to the radio, for the length of the wireless test. In log22 a computer in the hotspot reached
+// us while the car had its internet over Bluetooth. Three things were so then, and here they are made without that:
+//   1. The source of the internet is the radio's side (source.h). The module may then send its guests' packets to the radio.
+//   2. The radio has a route to the hotspot's network. CommManager.exe adds one only for its own Bluetooth and USB internet.
+//   3. The radio has an address that is not of the car's inner network (198.18): those never answered a guest.
+// Route and address are in memory only and gone with a restart of the radio. All of it is undone when the test ends. What does
+// not look like the car this was read from is left alone.
+#include "places.h"
+#include "source.h"
+#include "traces.h"
+namespace lever {
+using u8=unsigned char; using U=unsigned;
+enum : U { Net=192u<<24|168u<<16|55u<<8, NetMask=0xffffff00u, Box=198u<<24|18u<<16|32u<<8|1, Ours=10u<<24|77u<<16|55u<<8|1, Turn=75000 };
+enum : U { Idle=0, Working=1, Set=2, Not=3 };
+struct Row { U to,mask,policy,by,card,type,from,age,as,cost[5]; };       // MIB_IPFORWARDROW
+static volatile U state,over,knocked;                     // knocked: somebody was at our door, the way is right
+static struct {
+    U (*add)(const Row*),(*drop)(const Row*),(*address)(U,U,U,U*,U*),(*unaddress)(U);
+    HANDLE (*open)(); DWORD (*echo)(HANDLE,DWORD,const void*,WORD,const void*,void*,DWORD,DWORD); BOOL (*close)(HANDLE);
+} api;
+static U context; static Row row; static bool routed,switched;
+static bool library() {
+    HANDLE d=LoadLibraryW(L"iphlpapi.dll");
+    const struct { void *to; const wchar_t *name; } all[]={{&api.add,L"CreateIpForwardEntry"},{&api.drop,L"DeleteIpForwardEntry"},{&api.address,L"AddIPAddress"},{&api.unaddress,L"DeleteIPAddress"},
+        {&api.open,L"IcmpCreateFile"},{&api.echo,L"IcmpSendEcho"},{&api.close,L"IcmpCloseHandle"}};
+    for(auto &a:all) { void *p=d ? (void*)GetProcAddressW(d,a.name) : 0; if(!p) { ihu_log(L"[lever] the radio has no %s",a.name); return false; } memcpy(a.to,&p,sizeof p); }
+    traces::load();
+    return traces::api.routes!=0;
+}
+// The default route; whether there is one to the hotspot already
+static bool routes(Row &way,bool &there) {
+    static U t[1+14*64]; U size=sizeof t; bool found=false;
+    there=false;
+    if(traces::api.routes(t,&size,1)) return false;
+    for(U i=0;i<t[0] && i<64;i++) {
+        Row r; memcpy(&r,t+1+14*i,sizeof r);
+        if(!r.to && !r.mask) { if(!found) way=r; found=true; }
+        else if((traces::turned(r.to)&NetMask)==Net) there=true;
+    }
+    return found;
+}
+// A card of the car's inner network, by its number; with leave: an address of ours that an earlier test has left is taken away
+static bool inside(U card,bool leave) {
+    static u8 b[16384]; U size=sizeof b; bool good=false; int left=24;
+    places::look();                                       // finds the function
+    if(!places::adapters || places::adapters(b,&size)) return false;
+    const auto next=[](const u8 *p) -> const u8* { U v; memcpy(&v,p,4); return v ? b+(U)(v-(U)(size_t)b) : 0; };   // their pointers have 32 bits, all into b
+    for(const u8 *a=b;a && left--;a=next(a)) {
+        U number; memcpy(&number,a+0x19c,4);
+        int most=8;
+        for(const u8 *l=a+0x1ac;l && most--;l=next(l)) {
+            U own=0,which; if(!places::parse((const char*)l+4,own)) continue;
+            memcpy(&which,l+0x24,4);
+            if(leave && own==Ours) ihu_log(L"[lever] an address left by an earlier test: taken away, %u (0 is good)",api.unaddress(which));
+            if(number==card && places::inner(own)) good=true;
+        }
+    }
+    return good;
+}
+static bool answers() {
+    static U reply[64]; static const u8 data[8]={};
+    HANDLE h=api.open(); bool good=false;
+    if(!h || h==INVALID_HANDLE_VALUE) return false;
+    for(int i=0;i<3 && !good && !over;i++) { memset(reply,0,sizeof reply); good=api.echo(h,traces::turned(Net|1),data,sizeof data,0,reply,sizeof reply,400) && !reply[1]; }
+    api.close(h);
+    return good;
+}
+static void unroute() { if(routed) ihu_log(L"[lever] the route is taken away: %u (0 is good)",api.drop(&row)); routed=false; }
+static bool route(const Row &way,U by) {
+    unroute();
+    row=Row{}; row.to=traces::turned(Net); row.mask=traces::turned(NetMask); row.by=by; row.card=way.card; row.type=4; row.from=3;
+    for(U &c:row.cost) c=~0u;
+    U e=0;
+    const U costs[]={way.cost[0],300};                    // one that is lower than the card's own is refused
+    for(U c:costs) { row.cost[0]=c; e=api.add(&row); if(!e) break; }
+    routed=!e;
+    ihu_log(L"[lever] a route to the hotspot by .%u.%u: %u (0 is good)",traces::turned(by)>>8&255,traces::turned(by)&255,e);
+    return routed;
+}
+static void undo(const wchar_t *base) {
+    places::extra[0]=0;
+    if(context) { ihu_log(L"[lever] the address is taken away: %u (0 is good)",api.unaddress(context)); context=0; }
+    unroute();
+    if(switched) { ihu_log(L"[lever] the car's internet is put back to the SIM: %d (0 is good)",source::giveBack(base)); switched=false; }
+}
+static bool make(const wchar_t *base,Row &way) {
+    bool there;
+    if(!routes(way,there)) { ihu_log(L"[lever] no default route: nothing is changed"); return false; }
+    if(!places::inner(traces::turned(way.by)) || !inside(way.card,false)) { ihu_log(L"[lever] the way out is not by the car's inner network: nothing is changed"); return false; }
+    if(there) { ihu_log(L"[lever] there is a route to the hotspot already: nothing is changed"); return false; }
+    const int e=source::take(base);
+    ihu_log(L"[lever] the car's internet is to come from the radio: %d (0 is good)",e);
+    if(e) return false;
+    switched=true;
+    // The radio takes its default route away by itself. Ours come after that.
+    Row now; const U t=GetTickCount();
+    while(!over && GetTickCount()-t<5000 && routes(now,there)) Sleep(100);
+    ihu_log(L"[lever] the radio has changed its routes after %u ms, one to the hotspot of its own: %u",GetTickCount()-t,(U)there);
+    Sleep(500);
+    U a=0;
+    const U masks[]={0xffffffffu,0xfffffffcu};
+    for(U mask:masks) { U one=0,two=0; a=api.address(traces::turned(Ours),traces::turned(mask),way.card,&one,&two); if(!a) { context=one; break; } }
+    ihu_log(L"[lever] a second address for the radio: %u (0 is good)",a);
+    if(a) return false;
+    return there || route(way,way.by) || route(way,traces::turned(Box));
+}
+static DWORD run(void *b) {
+    const wchar_t *base=(const wchar_t*)b;
+    Row way={};
+    state=Working;
+    if(!library() || !make(base,way)) { undo(base); state=Not; return 0; }
+    const U two[]={way.by,traces::turned(Box)};
+    U at=row.by==two[1] ? 1 : 0;
+    bool yes=answers();
+    ihu_log(L"[lever] the hotspot answers this way: %u",(U)yes);
+    if(!yes && !at && routed && two[0]!=two[1] && route(way,two[1])) { at=1; yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
+    traces::tell(L"with the lever");
+    memcpy(places::extra,"10.77.55.1",11);
+    state=Set;
+    // Nobody comes: the other way once
+    const U t=GetTickCount(); bool turned=false;
+    while(!over) {
+        Sleep(200);
+        if(!turned && routed && !knocked && GetTickCount()-t>Turn) {
+            turned=true;
+            if(two[0]!=two[1]) { if(!route(way,two[!at])) route(way,two[at]); else ihu_log(L"[lever] nobody has come; the hotspot answers the other way: %u",(U)answers()); traces::tell(L"the other way"); }
+        }
+    }
+    undo(base);
+    return 0;
+}
+// At a start, before anything else: what a test cut short has left
+static void repair() { if(library()) inside(0,true); }
+}

@@ -1,13 +1,12 @@
 #pragma once
-// Puts the source of the car's internet back to its own SIM. The wireless test of 1.0.14 and 1.0.15 switched it to the radio's
-// side, in the hope that the phone then gets from the hotspot to the radio. It does not: the radio loses its default route and
-// reaches the hotspot no more (logi47). Nothing switches it any longer. A test cut short in one of those versions may have left it
-// switched, and a file as a mark; a start that finds the file puts it back.
+// The source of the car's internet: its own SIM, or the radio's side for the length of the wireless test (lever.h). Alone the switch
+// does not help: the radio loses its default route and reaches the hotspot no more (logi47). A file is the mark that it is switched;
+// a start that finds it puts the SIM back.
 // Through IPI_Unknown::RequestTelematicsCommand, command 0x30f (CurrentInternetSource), as WLAN.exe does it.
 #include "status.h"
 namespace source {
 using u8=unsigned char; using U=unsigned;
-enum : U { Command=0x30f, SIM=2 };
+enum : U { Command=0x30f, SIM=2, Radio=1 };
 static struct {
     void *(*instance)(); void (*make)(void*);
     int (*request)(const void*,int,U,U,U,U,const u8*); const void *telematics;
@@ -26,14 +25,22 @@ static bool load() {
     able=api.instance()!=0;
     return able;
 }
+static int set(U value) { const u8 v[4]={(u8)value,0,0,0}; return load() ? api.request(api.telematics,(int)Command,0,0,2,4,v) : -1; }
+static wchar_t *mark(const wchar_t *base) { static wchar_t file[320]; check::path(file,base,L"internet-source"); return file; }
+// For the length of the test (lever.h). The mark comes first, so that a test cut short is seen.
+static int take(const wchar_t *base) {
+    HANDLE f=CreateFileW(mark(base),GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);
+    if(f==INVALID_HANDLE_VALUE) return -2;
+    CloseHandle(f);
+    const int e=set(Radio);
+    if(e) DeleteFileW(mark(base));
+    return e;
+}
+static int giveBack(const wchar_t *base) { const int e=set(SIM); if(!e) DeleteFileW(mark(base)); return e; }
 static void repair(const wchar_t *base) {
-    wchar_t file[320]; check::path(file,base,L"internet-source");
-    HANDLE f=CreateFileW(file,GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0);
+    HANDLE f=CreateFileW(mark(base),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0);
     if(f==INVALID_HANDLE_VALUE) return;
     CloseHandle(f);
-    const u8 v[4]={SIM,0,0,0};
-    const int e=load() ? api.request(api.telematics,(int)Command,0,0,2,4,v) : -1;
-    if(!e) DeleteFileW(file);
-    ihu_log(L"[source] an earlier test had switched the car's internet; put back to the SIM: %d (0 is good)",e);
+    ihu_log(L"[source] an earlier test had switched the car's internet; put back to the SIM: %d (0 is good)",giveBack(base));
 }
 }
