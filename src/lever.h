@@ -12,6 +12,9 @@
 // cellular one. iOS leaves a Wi-Fi network without internet after some 38 s. So the phone first joins the hotspot while the car has its internet
 // from the SIM. Only then (go) is the source switched to Bluetooth, which opens the way to the radio also when no phone gives any internet
 // (logi57, logi58), and the phone is told the address at once.
+// The module took the switch from us, and opened the way 6.6 s later, when the car had asked the phone for its internet over Bluetooth (logi60).
+// But then the phone shares it, whatever its settings say, leaves the hotspot for that and comes back with the cellular network as its first. So the
+// module is told at once that this internet works, as the radio does when it has it, and the phone is told the address without waiting.
 // Route and address are in memory only and gone with a restart of the radio. All of it is undone when the test ends. What does
 // not look like the car this was read from is left alone.
 #include "places.h"
@@ -22,7 +25,7 @@ using u8=unsigned char; using U=unsigned;
 enum : U { Net=192u<<24|168u<<16|55u<<8, NetMask=0xffffff00u, Box=198u<<24|18u<<16|32u<<8|1, Ours=10u<<24|77u<<16|55u<<8|1 };
 enum : U { Idle=0, Working=1, Set=2, Not=3 };
 struct Row { U to,mask,policy,by,card,type,from,age,as,cost[5]; };       // MIB_IPFORWARDROW
-static volatile U state,over,go;                          // go: the phone is in the hotspot, the source may be switched
+static volatile U state,over,opened,go;                          // go: the phone is in the hotspot, the source may be switched
 static struct {
     U (*add)(const Row*),(*drop)(const Row*),(*address)(U,U,U,U*,U*),(*unaddress)(U);
     HANDLE (*open)(); DWORD (*echo)(HANDLE,DWORD,const void*,WORD,const void*,void*,DWORD,DWORD); BOOL (*close)(HANDLE);
@@ -30,7 +33,7 @@ static struct {
 static void (*say)(U,U);                                  // for the screen
 static void show(U what,U more=0) { if(say) say(what,more); }
 static U context,card_; static volatile bool direct,waiting;       // card_: the car's inner network. direct: the car has its internet over Bluetooth, or is to get it there: its source is left alone
-static Row row; static bool routed,switched;
+static Row row; static bool routed,switched,claimed;
 static bool library() {
     HANDLE d=LoadLibraryW(L"iphlpapi.dll");
     const struct { void *to; const wchar_t *name; } all[]={{&api.add,L"CreateIpForwardEntry"},{&api.drop,L"DeleteIpForwardEntry"},{&api.address,L"AddIPAddress"},{&api.unaddress,L"DeleteIPAddress"},
@@ -89,8 +92,15 @@ static bool route(const Row &way,U by) {
     ihu_log(L"[lever] a route to the hotspot by .%u.%u: %u (0 is good)",traces::turned(by)>>8&255,traces::turned(by)&255,e);
     return routed;
 }
+static void claim() {
+    const int e=source::tellBluetooth(1);
+    claimed=true;                                         // also after an error: it may have arrived
+    ihu_log(L"[lever] the module is told that internet over Bluetooth works: %d (0 is good)",e);
+    show(10,(U)!e);
+}
 static void undo(const wchar_t *base) {
     places::extra[0]=0;
+    if(claimed) { claimed=false; const int e=source::tellBluetooth(0); ihu_log(L"[lever] the module is told that it is over: %d (0 is good)",e); show(11,(U)!e); Sleep(300); }
     if(context) { ihu_log(L"[lever] the address is taken away: %u (0 is good)",api.unaddress(context)); context=0; }
     unroute();
     if(!switched) return;
@@ -135,6 +145,7 @@ static bool make(const wchar_t *base,Row &way) {
     show(5,(U)!e);
     if(e) return false;
     switched=true;
+    claim();
     // The radio takes its default route away by itself. Ours come after that.
     Row now; const U t=GetTickCount();
     while(!over && GetTickCount()-t<2500 && routes(now,there)) Sleep(50);
@@ -155,7 +166,8 @@ static DWORD run(void *b) {
     if(!yes && !direct && routed && row.by!=way.by) { if(!route(way,way.by)) route(way,traces::turned(Box)); yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
     show(7,(U)yes);
     traces::tell(L"with the lever");
-    while(!over) Sleep(200);
+    // Again, if that was too early for the module
+    for(U t=GetTickCount(),n=0;!over;) { Sleep(100); if(switched && !opened && n<2 && GetTickCount()-t>(n ? 4000u : 1000u)) { ++n; claim(); } }
     undo(base);
     return 0;
 }

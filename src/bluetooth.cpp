@@ -29,7 +29,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 1.0.24-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 1.0.25-test");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -67,14 +67,15 @@ extern "C" int ihu_main(void) {
         const bool internet=places::way>(made ? 1u : 0u);
         if(!open || !blue::open_) readyAt=0; else if(!readyAt) readyAt=lookAt;
         // From the SIM: the phone gets the hotspot's name and 12 s to join it and to find internet there. Then the source is switched. It is told the
-        // address when the way opens, or after 8 s all the same: it knocks for 30 s, and iOS gives the hotspot up soon.
+        // address when the way opens, or after 1.5 s all the same: it knocks for 30 s, and iOS gives the hotspot up soon.
         if(lever::waiting && !lever::go && blue::open_ && blue::told_) {
             if(!switchTold) { switchTold=1; shared::tellScreen(42,0); }
             if(GetTickCount()-blue::toldAt>12000) lever::go=1;
         }
         if(made && !setAt) setAt=lookAt;
+        lever::opened=open;
         if(lever::direct) net.ips=open && (internet || blue::startedAt || (readyAt && lookAt-readyAt>45000)) ? 1 : 0;
-        else net.ips=made && (open || lookAt-setAt>8000) ? 1 : 0;
+        else net.ips=made && (open || lookAt-setAt>1500) ? 1 : 0;
         net.all=opened;
         // All that the radio has, for the screen: 35 to 38 stand for the first number, the other three follow
         unsigned list=1,parts[places::Most],kinds[places::Most];
