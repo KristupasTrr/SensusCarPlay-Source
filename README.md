@@ -64,6 +64,18 @@ The gear at the top right, there while no iPhone is connected, opens the setting
 The tab **Test** shows how far the connection came. **Save to USB** writes the report (`odbiornik.txt`, Polish for "receiver") to a stick. **Clear data** deletes everything the app has
 stored, also the keys of paired phones.
 
+### If the iPhone does not connect
+
+If the app stays on "iPhone: waiting", or the car shows a CarPlay connection error, the car's own CarPlay may be taking the iPhone first. These steps helped a user with a V60 (MY2020, IHU 3.2):
+
+1. In the car's settings, turn off the automatic start of Apple CarPlay.
+2. Plug the iPhone in and open the car's own CarPlay by hand once.
+3. Unplug the iPhone.
+4. Open SensusCarPlay and tap **Connect**.
+5. Only now plug the iPhone in again.
+
+This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
 ## How we made it
 
 1. **Looking first.** A diagnostic app showed what the car offers: its H.264 decoder, the queue its CarPlay writes pictures to, and the planes of
