@@ -105,6 +105,20 @@ def auth(l):
     sig = Cipher(algorithms.AES(d(b'AES-KEY')), modes.CTR(d(b'AES-IV'))).decryptor().update(sig)
     pub = serialization.load_pem_private_key(open(work+'/data/key.pem', 'rb').read(), None).public_key()
     pub.verify(sig, hashlib.sha1(theirs+mine).digest(), padding.PKCS1v15(), Prehashed(hashes.SHA1()))
+def stranger(port):
+    """Another device takes the line first: it is closed at once. Only over IPv4, where this computer has a second address"""
+    s = socket.socket(KIND, socket.SOCK_STREAM); s.settimeout(3); to = HOME
+    if KIND != socket.AF_INET: s.close(); return
+    try: s.bind(('127.0.0.2', 0))                         # Linux has them all
+    except OSError:                                       # a Mac: its own address in the network, if it has one. Nothing is sent
+        u = socket.socket(KIND, socket.SOCK_DGRAM)
+        try: u.connect(('192.0.2.1', 9)); to = u.getsockname()[0]
+        except OSError: s.close(); return print('no second address: a stranger is not tried')
+        finally: u.close()
+    s.connect((to, port))
+    try: assert s.recv(1) == b'', 'a stranger is let in'
+    except ConnectionResetError: pass
+    s.close(); print('a stranger is refused')
 def picture(size):
     f = work+f'/{size}.mp4'
     subprocess.check_call(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', f'testsrc=size={size}:rate=10:duration=1', '-pix_fmt', 'yuv420p', '-c:v', 'libx264', '-profile:v', 'high', f])
@@ -171,6 +185,7 @@ try:
         r = t.recv(99)
         if r[1] == 211: break
     x, y = struct.unpack('>QQ', r[16:]); assert r[8:16] == b'ABCDEFGH' and 0 <= x-now < 1 << 32 and y >= x, (hex(x), hex(now))
+    stranger(s['eventPort'])
     e = Line(s['eventPort']); e.on(hkdf(z, 'Events-Salt', 'Events-Read-Encryption-Key'), hkdf(z, 'Events-Salt', 'Events-Write-Encryption-Key'))
     big = 17293822569102704642
     m = l.ask('SETUP', '/1', {'streams': [{'type': 110, 'streamConnectionID': big}]})['streams'][0]
@@ -178,6 +193,7 @@ try:
     said = [e.message() for _ in range(2)]; assert all(x[0] == 'POST /command RTSP/1.0' for x in said)
     said = [plistlib.loads(x[2]) for x in said]; assert [x['type'] for x in said] == ['showUI', 'forceKeyFrame'] and said[0]['params'] == {'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster?showCompass=no&showETA=yes&showSpeedLimit=user'} and d[111]['initialURL'] == said[0]['params']['url']
     e.send(b'RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 0\r\n\r\nRTSP/1.0 200 OK\r\nCSeq: 2\r\n\r\n'); e.ask('POST', '/command', {'type': 'x'})
+    stranger(m['dataPort'])
     s1, n1 = stream(m['dataPort'], z, big, f'{canvas}x856')
     said = []
     while len(said) < 12: said.append(plistlib.loads(e.message()[2]))
