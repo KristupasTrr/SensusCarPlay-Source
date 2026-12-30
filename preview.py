@@ -83,6 +83,7 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             for enabled in (0, 1):
                 root.setProperty('resizeEnabled', enabled)
                 calls.clear(); press('resizeSwitch')
+                if name == 'start' and enabled: view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-live.png'))      # docs/live-tile-setting.png
                 assert calls == ([] if state.get('running') == 1 else [12 if enabled else 11]), (name, calls)
             press('tab1'); assert root.property('page') == 2; press('tab0'); assert root.property('page') == 1; press('tab1'); QTest.qWait(20)
             view.grabWindow().save(str(base/f'out/{name}-test.png')); calls.clear()

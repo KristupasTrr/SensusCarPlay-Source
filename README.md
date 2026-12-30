@@ -42,6 +42,7 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Music, Siri with its answers | works |
 | Navigation prompts, with music or the radio turned down | works since 1.0.17 |
 | No "Apple CarPlay connection error" from the car's own CarPlay | works since 0.8.1 |
+| Live CarPlay in the open tile (switch in the settings) | works since 1.0.18 |
 | Phone calls | work since 0.21.0 |
 | Siri while the radio plays, music that goes on after an interruption | new in 0.15.0, not confirmed |
 | Changing between CarPlay and the radio | works since 0.16.0; CarPlay is in the list of sources on the driver display since 0.20.0 |
@@ -79,19 +80,8 @@ This is a workaround and may not help in every car. If it does not, please [open
 
 ### Live CarPlay tile (experimental, off by default)
 
-With the receiver stopped, open **Settings → General → Live CarPlay tile**, then connect as usual.
-The app offers the iPhone two sizes on the centre display, 748 × 856 and 748 × 504. The map on the driver display keeps its own stream.
-The smaller picture is as wide as the tile. The radio keeps the touches in the upper part of the tile, so the iPhone puts its buttons below that; the map and the background go on up to the title.
-To open the whole screen, use the button at the top of the CarPlay dock.
-
-When the radio moves the app between its open tile and the whole screen, the receiver asks the phone to redraw in the new space.
-The CarPlay dock can also ask to expand or go Home. Home may close all four tiles. In that case, open the CarPlay tile again to see the smaller picture.
-A closed tile only shows the app's name and icon.
-
-It is an experiment: try the dock button, the smaller picture and the touch in a parked car first.
-If the phone refuses the smaller area, the usual full-screen button stays available. If a change times out without a matching
-video configuration, the receiver asks once for the full area and stops resizing for this connection. The full-screen picture
-stays available. Touch pauses until the phone confirms the full area. If needed, stop the receiver, switch the option off and reconnect.
+CarPlay stays visible and usable in the open tile on the home screen, and not only on the whole screen. Turn it on in
+**Settings → General → Live CarPlay tile**. [How to turn it on, with a picture](docs/live-tile.md).
 
 ## How we made it
 
