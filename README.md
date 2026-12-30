@@ -42,6 +42,7 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Music, Siri with its answers | works |
 | Navigation prompts, with music or the radio turned down | works since 1.0.17 |
 | No "Apple CarPlay connection error" from the car's own CarPlay | works since 0.8.1 |
+| Live CarPlay in the open tile (switch in the settings) | works since 1.0.18 |
 | Phone calls | work since 0.21.0 |
 | Siri while the radio plays, music that goes on after an interruption | new in 0.15.0, not confirmed |
 | Changing between CarPlay and the radio | works since 0.16.0; CarPlay is in the list of sources on the driver display since 0.20.0 |
@@ -76,6 +77,11 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 5. Only now plug the iPhone in again.
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
+### Live CarPlay tile (experimental, off by default)
+
+CarPlay stays visible and usable in the open tile on the home screen, and not only on the whole screen. Turn it on in
+**Settings → General → Live CarPlay tile**. [How to turn it on, with a picture](docs/live-tile.md).
 
 ## How we made it
 
