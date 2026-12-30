@@ -18,7 +18,8 @@ This is a workaround and may not help in every car. If it does not, please [open
 
 ## 1.0.18-beta • CarPlay in the open tile
 
-- **CarPlay can stay visible in the open tile on the home screen**, not only on the whole screen. The iPhone redraws its picture for the smaller space, and touch works there too. Tap a side margin to open the whole screen, or use the button in the CarPlay dock.
+- **CarPlay can stay visible in the open tile on the home screen**, not only on the whole screen. The iPhone redraws its picture for the smaller space, as wide as the tile, and touch works there too. The button at the top of the CarPlay dock opens the whole screen.
+- **New look of the tile:** the title is as low as those of the radio's own tiles, with the same letters and in line with them. The space below it is one panel, where the picture appears later.
 - It is an experiment and off by default: stop the receiver, open **Settings > General > Live CarPlay tile**, turn it on and connect as usual. With the switch off nothing changes.
 - Made by Egor Blinov ([escaton](https://github.com/escaton)). Thank you!
 

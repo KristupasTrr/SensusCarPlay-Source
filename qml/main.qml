@@ -13,6 +13,10 @@ Item {
     property int tileVideo: 0
     property int videoWidth: 0
     property int videoHeight: 0
+    property int videoY: 0
+    // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
+    // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
+    property int lift: banner>72 ? banner-72 : 0
     property string version: "1.0.18 beta"
     property int activePane: 0
     property int nativeHost: 0
@@ -138,22 +142,23 @@ Item {
     Rectangle {
         objectName: "header"
         visible: !!activePane && banner>0
-        x: placeX; y: placeY-banner; width: placeWidth; height: banner
-        color: "#09090b"; clip: true
-        Image { objectName: "logo"; x: 16; anchors.verticalCenter: parent.verticalCenter; source: "logo.png" }
+        x: placeX; y: placeY-banner; width: placeWidth; height: Math.min(banner,66)
+        color: "#17171d"; clip: true
+        Rectangle { width: 173; height: parent.height; color: "#2a2c34" }
+        // Icon and words stand where those of the radio's tiles above do
+        Image { objectName: "logo"; x: 87-width/2; anchors.verticalCenter: parent.verticalCenter; width: 74; height: 74; smooth: true; source: "logo.png" }
         Text {
             objectName: "headerText"
-            x: 126; anchors.verticalCenter: parent.verticalCenter
-            font.pixelSize: 36; font.bold: true; color: "white"; text: "SensusCarPlay"
+            x: 190; anchors.verticalCenter: parent.verticalCenter
+            font.pixelSize: 34; color: "white"; text: "SensusCarPlay"
         }
-        Rectangle { x: 36; width: parent.width-72; height: 1; anchors.bottom: parent.bottom; color: "#36363b" }
     }
     Rectangle {
         id: pane
         visible: activePane || !nativeHost
-        x: placeX; y: placeY
-        width: placeWidth || root.width; height: placeHeight || root.height
-        color: "#09090b"; clip: true
+        x: placeX; y: placeY-lift
+        width: placeWidth || root.width; height: (placeHeight || root.height)+lift
+        color: lift && !tileVideo ? "#17171d" : "#09090b"; radius: lift ? 26 : 0; clip: true
         Item {
             visible: big
             width: parent.width; height: 100
@@ -177,17 +182,18 @@ Item {
         }
         Column {
             visible: !big && !tileVideo
-            anchors.centerIn: parent; width: parent.width-72; spacing: 22
+            anchors.centerIn: parent; width: parent.width-72; spacing: pane.height>440 ? 18 : 22
+            Image { visible: pane.height>440; anchors.horizontalCenter: parent.horizontalCenter; height: 150; width: Math.round(150*sourceSize.width/sourceSize.height); smooth: true; source: "devices.png" }
             Text {
                 visible: pane.height>300
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 36
+                width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: pane.height>440 ? 40 : 36
                 font.bold: true; color: "white"; text: banner ? headline : "SensusCarPlay"
             }
             Text {
                 objectName: "tileWords"
                 width: parent.width; horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
-                font.pixelSize: 26; color: failed ? warning : secondary
+                font.pixelSize: pane.height>440 ? 28 : 26; color: failed ? warning : secondary
                 text: banner && now && !mainError && !blue ? "Open CarPlay on the centre display." :
                       running || blue || libraries ? words : "Open full screen to get started."
             }
@@ -393,7 +399,7 @@ Item {
         // The host draws the phone's picture over this.
         Rectangle {
             objectName: "carplay"
-            x: Math.floor((parent.width-width)/2); y: Math.floor((parent.height-height)/2)
+            x: Math.floor((parent.width-width)/2); y: tileVideo ? videoY+lift : 0
             width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
             visible: !!playing && (big || !!tileVideo); z: 1; color: "black"
             Text { anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
@@ -414,7 +420,7 @@ Item {
                             if(!bits || used===3) continue;
                             slots[id]=used&1;
                         }
-                        var rows=tileVideo ? 480 : 856;
+                        var rows=tileVideo ? 504 : 856;
                         var x=Math.max(0,Math.min(747,Math.floor(p.x*748/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
                         root.probe(0x1000000+x+y*1024+bits*0x100000+slots[id]*0x800000);
                         if(!bits) delete slots[id];
