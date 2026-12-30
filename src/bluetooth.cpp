@@ -10,6 +10,7 @@ static unsigned begun;
 #include "places.h"
 #include "traces.h"
 #include "lever.h"
+#include "steps.h"
 #include "watch.h"
 #include "names.h"
 #include "live.h"
@@ -29,14 +30,14 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 2.0.2-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.4-test");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
     lever::repair();
     if(!shared::open()) { live::finish(); return 2; }
     auto &b=shared::area->blue; auto &air=shared::area->air; auto &status=shared::area->status;
-    b.beat=1;
+    b.beat=1; steps::begin();
     // The receiver first: the phone has to be told its door.
     for(int i=0;i<200 && !__atomic_load_n(&air.known,__ATOMIC_ACQUIRE) && !b.stop && status.step!=check::StepDone;i++) { b.beat=GetTickCount()-begun+1; Sleep(100); }
     blue::Net &net=blue::net;
@@ -66,12 +67,15 @@ extern "C" int ihu_main(void) {
         // the way held without that internet too (logi51).
         const bool internet=places::way>(made ? 1u : 0u);
         if(!open || !blue::open_) readyAt=0; else if(!readyAt) readyAt=lookAt;
-        // From the SIM: the phone gets the hotspot's name and 12 s to join it and to find internet there. Then the source is switched. It is told the
+        // From the SIM: see steps.h. Then the source is switched. It is told the
         // address when the way opens, or after 1.5 s all the same: it knocks for 30 s, and iOS gives the hotspot up soon.
         if(lever::waiting && !lever::go && blue::open_ && blue::told_) {
             if(!switchTold) { switchTold=1; shared::tellScreen(42,0); }
-            if(GetTickCount()-blue::toldAt>12000) lever::go=1;
         }
+        hotspot::keep=lever::waiting && !lever::go;
+        if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
+        b.asks=lever::waiting && steps::now==steps::Wifi;
+        if(lever::waiting && steps::now==steps::Go) lever::go=1;
         if(made && !setAt) setAt=lookAt;
         lever::opened=opened!=0;                          // from then on the module is told nothing more
         // The way closes when the driver takes another source for the car's internet, and CarPlay ends with it (logi63)
@@ -90,9 +94,9 @@ extern "C" int ihu_main(void) {
         if(blue::open_!=lineSeen) { lineSeen=blue::open_; shared::tellScreen(32,lineSeen); ihu_log(L"[bluetooth] the phone's line for CarPlay: %u (1 open)",(unsigned)lineSeen); }
         if(blue::calls!=callSeen) { callSeen=blue::calls; shared::tellScreen(46,callSeen); }
         // What is waited for, when it lasts
-        const unsigned wait=!made ? (lever::waiting && !blue::open_ ? 6 : 0) : lever::direct ? 7 : !open ? 1 : !lineSeen && blue::best<blue::Told ? 3 : blue::byName ? 5 : !net.ips ? 4 : 0;
+        const unsigned wait=!made ? (lever::waiting && steps::now==steps::Phone && !blue::open_ ? 6 : 0) : lever::direct ? 7 : !open ? 1 : !lineSeen && blue::best<blue::Told ? 3 : blue::byName ? 5 : !net.ips ? 4 : 0;
         if(wait!=waitSeen) { waitSeen=wait; waitAt=lookAt; waitTold=0; }
-        if(wait && !waitTold && GetTickCount()-waitAt>=(wait==3 ? 10000u : wait==6 && blue::api.connect ? 40000u : 2000u)) { waitTold=1; shared::tellScreen(wait==1 ? 43 : wait==3 ? 34 : wait==4 ? 39 : wait==5 ? 40 : wait==6 ? 44 : 41,0); }
+        if(wait && !waitTold && GetTickCount()-waitAt>=(wait==3 ? 10000u : wait==6 && blue::mayCall && blue::api.connect ? 40000u : 2000u)) { waitTold=1; shared::tellScreen(wait==1 ? 43 : wait==3 ? 34 : wait==4 ? 39 : wait==5 ? 40 : wait==6 ? 44 : 41,0); }
         unsigned half,up;
         places::knocks(net.port,half,up);
         if(half!=begunSeen || up!=upSeen) { begunSeen=half; upSeen=up; ihu_log(L"[places] at our door: %u begun and not finished, %u open",half,up); }
@@ -101,7 +105,7 @@ extern "C" int ihu_main(void) {
         if(half) b.knocks|=1;
         if(up) b.knocks|=2;
     },[&]{
-        if(!hotspot::ready()) return false;
+        if(!hotspot::ready() || (!steps::open() && !lever::direct && lever::state!=lever::Not)) return false;
         if(!net.name[0]) { memcpy(net.name,hotspot::name,sizeof net.name); memcpy(net.key,hotspot::key,sizeof net.key); }
         return true;
     },[&]{ return status.now ? 2 : shared::area->screen.phone ? 1 : 0; });

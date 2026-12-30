@@ -6,7 +6,7 @@
 #include "../src/traces.h"
 #include <algorithm>
 using Bytes=std::vector<unsigned char>;
-static unsigned clock_=1000; DWORD GetTickCount() { return clock_; } static void phone(); void Sleep(DWORD ms) { clock_+=ms; phone(); } static DWORD lastError; DWORD GetLastError() { return lastError ? lastError : 126; } void SetLastError(DWORD e) { lastError=e; } BOOL CloseHandle(HANDLE) { return 1; }
+static int net30a=-1; static unsigned clock_=1000; DWORD GetTickCount() { return clock_; } static void phone(); void Sleep(DWORD ms) { clock_+=ms; phone(); } static DWORD lastError; DWORD GetLastError() { return lastError ? lastError : 126; } void SetLastError(DWORD e) { lastError=e; } BOOL CloseHandle(HANDLE) { return 1; }
 static std::string said; void ihu_log(const wchar_t *f,...) { wchar_t b[400]; std::wstring s(f); for(size_t i=0;(i=s.find(L"%s",i))!=s.npos;i+=3) s.replace(i,2,L"%ls"); va_list v; va_start(v,f); vswprintf(b,400,s.c_str(),v); va_end(v); for(wchar_t *p=b;*p;p++) said+=(char)*p; said+='\n'; }
 static bool there=true; HANDLE LoadLibraryW(const wchar_t *n) { return std::wstring(n)==L"btapi4.dll" && !there ? 0 : (HANDLE)1; }
 // The chip: a register is chosen and then read or written
@@ -19,7 +19,7 @@ static int wifi=2,refuses,mute; static std::vector<int> extra; static unsigned t
 static void *i_get() { return made ? process : 0; } static void i_make(void*) { made=true; } static void *q_new(void *p) { return p; } static int q_open(void*,const wchar_t *n,unsigned size,unsigned count) { wcscpy(queueName,n); assert(size==0x2000 && count==1); return 1; }
 static void put32(Bytes &b,size_t at,unsigned v) { for(int i=0;i<4;i++) b[at+i]=(unsigned char)(v>>8*i); }
 static int i_ask(const void *to,int c,unsigned,unsigned,unsigned kind,unsigned n,const unsigned char *d) { assert(to==(void*)0x77); if(mute) return 0; if(kind==2) { assert(c==0x400 && n==4 && *d==2); ++toldOn; if(!refuses) wifi=2; return 0; }
-    Bytes b(34+(c==0x40b ? 0x70 : 4)); put32(b,0,0x100a); put32(b,14,c); put32(b,26,0x20); put32(b,30,(unsigned)b.size()-34); if(c==0x400) put32(b,34,wifi); else if(c!=0x40b) { assert(!kind && !n && !d); extra.push_back(c); put32(b,34,6); if(c==0x30a) put32(b,26,0xe0); } else { put32(b,34,1); strcpy((char*)&b[38],"My Car"); strcpy((char*)&b[34+0x25],"secret-key"); put32(b,34+0x68,1); } post.push_back(b); return 0; }
+    Bytes b(34+(c==0x40b ? 0x70 : 4)); put32(b,0,0x100a); put32(b,14,c); put32(b,26,0x20); put32(b,30,(unsigned)b.size()-34); if(c==0x400) put32(b,34,wifi); else if(c!=0x40b) { assert(!kind && !n && !d); extra.push_back(c); put32(b,34,6); if(c==0x30a) { if(net30a<0) put32(b,26,0xe0); else put32(b,34,(unsigned)net30a); } } else { put32(b,34,1); strcpy((char*)&b[38],"My Car"); strcpy((char*)&b[34+0x25],"secret-key"); put32(b,34+0x68,1); } post.push_back(b); return 0; }
 static int q_get(void*,unsigned char *to,unsigned cap,unsigned *got,unsigned ms) { if(post.empty()) { clock_+=ms; return 3; } assert(post[0].size()<=cap); memcpy(to,post[0].data(),post[0].size()); *got=post[0].size(); post.erase(post.begin()); return 0; }
 HANDLE CreateThread(void*,DWORD,DWORD(*f)(void*),void *a,DWORD,DWORD*) { f(a); return (HANDLE)3; }
 int wsprintfW(wchar_t *o,const wchar_t *f,...) { va_list v; va_start(v,f); int n=vswprintf(o,40,f,v); va_end(v); return n; }
@@ -110,6 +110,7 @@ int main() {
     t=go(2); assert(best==Waiting && t>=Limit && t<Limit+1000);          // nobody comes
     t=go(3); assert(best==Trusted && t>45000 && t<60000);                // it does not want CarPlay
     go(4); assert(best==Started && visits==2 && records>=2);
+    assert(!blue::mayCall); blue::mayCall=true;           // off in the app
     // The car calls: only paired phones, one after the other, and all goes on over that line. Nobody answers: not for ever, and nothing stays open
     list_=true; called.clear(); hung=0; t=go(7); assert(best==Started && called==(std::vector<unsigned>{0x11,0x44}) && hung==1 && starts==1 && holds(wifiText,"My Car") && said.find("4 devices, 2 of them paired phones")!=said.npos);
     called.clear(); hung=0; chan=0; t=go(8); assert(best==Started && called==(std::vector<unsigned>{0x11,0x44}) && !hung);
@@ -127,7 +128,9 @@ int main() {
     auto wait=[](unsigned ms) { const unsigned from=clock_; while(clock_-from<ms) hotspot::step(); };
     fresh(2,0); wait(1000); assert(hotspot::ready() && !toldOn && !strcmp(hotspot::name,"My Car") && !strcmp(hotspot::key,"secret-key") && hotspot::devices==1 && !wcscmp(queueName,L"ipi_server_3C"));
     // Then the values for the report: read once each, after all that is needed
-    wait(8000); assert((extra==std::vector<int>{0x402,0x30a,0x30f}) && hotspot::ready()); wait(20000); assert(extra.size()==3);
+    wait(8000); assert((extra==std::vector<int>{0x402,0x30a,0x30f}) && hotspot::ready()); wait(20000); assert(extra.size()==3 && hotspot::online==-1);
+    // Asked again and again while the test waits for the car's internet
+    net30a=0; hotspot::keep=true; wait(8000); assert(extra.size()>=5 && extra.back()==0x30a && hotspot::online==0); net30a=1; wait(6000); assert(hotspot::online==1); hotspot::keep=false; { const size_t n=extra.size(); wait(9000); assert(extra.size()<=n+1); }
     fresh(0,0); wait(1500); assert(toldOn==1 && !hotspot::ready()); wait(8000); assert(hotspot::ready() && toldOn==1 && hotspot::state()==1);
     fresh(1,1); wait(40000); assert(toldOn==2 && !hotspot::ready() && hotspot::state()==3); wifi=2; wait(8000); assert(hotspot::ready());      // by hand, later
     fresh(2,0); mute=1; wait(25000); assert(!hotspot::ready() && hotspot::state()==2);

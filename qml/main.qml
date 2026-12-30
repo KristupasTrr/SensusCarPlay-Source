@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "2.0.2 test"
+    property string version: "2.0.4 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -81,6 +81,7 @@ Item {
     property int lineCount: 0
     property int testSeconds: 0
     property int stopping: 0
+    property int asksWifi: 0                             // the driver is to switch the phone's Wi-Fi off and on, and to say so
     property int lineShut: 0
     property bool terminal: big && !!blue && lineCount>0 && !lineShut
     function clock(s) { return Math.floor(s/60)+":"+(s%60<10 ? "0" : "")+s%60 }
@@ -127,6 +128,9 @@ Item {
         case 44: return ["NOW connect the iPhone over Bluetooth. Its Wi-Fi: the car's hotspot",3];
         case 45: return ["The car's internet was changed: CarPlay without a cable needs it on Bluetooth. Press Stop test",2];
         case 46: return ["The car calls the paired iPhone over Bluetooth, call "+v+". Keep it unlocked",0];
+        case 47: return ["Waiting until the car has internet from its SIM card, about a minute. Do not connect the iPhone yet",3];
+        case 48: return ["The car has internet. ON THE IPHONE: Settings > Wi-Fi, turn it OFF, wait 5 seconds, turn it ON. Then press the button below",3];
+        case 49: return ["Thank you. The iPhone gets 12 seconds to join the hotspot",0];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }
@@ -447,13 +451,21 @@ Item {
             Rectangle { x: 32; y: 178; width: parent.width-64; height: 1; color: "#2c4a35" }
             ListView {
                 id: log; objectName: "terminalLines"
-                x: 32; y: 192; width: parent.width-64; height: parent.height-192-136; clip: true
+                x: 32; y: 192; width: parent.width-64; height: parent.height-192-136-(goOn.visible ? 100 : 0); clip: true
+                onHeightChanged: positionViewAtEnd()
                 model: lines.length
                 delegate: Item {
                     width: log.width; height: said.height+10
                     Text { font.pixelSize: 23; font.family: "Courier New"; color: "#5f7f69"; text: lines[index] ? lines[index][0] : "" }
                     Text { id: said; x: 84; width: parent.width-84; wrapMode: Text.WordWrap; font.pixelSize: 23; font.family: "Courier New"; color: ["#c9d6cd",positive,warning,accent][lines[index] ? lines[index][2] : 0]; text: lines[index] ? lines[index][1] : "" }
                 }
+            }
+            Rectangle {
+                id: goOn; objectName: "wifiButton"; visible: blue===1 && !stopping && !!asksWifi
+                x: 64; anchors.bottom: parent.bottom; anchors.bottomMargin: 128; width: parent.width-128; height: 84; radius: 42
+                color: goOnTap.pressed ? "#0055b7" : "#076bdf"
+                Text { anchors.centerIn: parent; font.pixelSize: 30; font.bold: true; color: "white"; text: "iPhone Wi-Fi is on again" }
+                MouseArea { id: goOnTap; anchors.fill: parent; onClicked: { asksWifi=0; root.probe(11) } }
             }
             Rectangle {
                 objectName: "terminalButton"

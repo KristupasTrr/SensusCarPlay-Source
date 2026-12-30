@@ -154,7 +154,7 @@ for key, value in zip(('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 
 was = {k: root.property(k) for k in ('playing', 'blueStep')}; root.setProperty('playing', 0)
 terminal = find(root, 'terminal')
 assert not terminal.isVisible()
-lines = [(1, 0), (24, 0), (2, 2), (4, 0), (2, 3), (2, 4), (2, 6), (2, 7), (5, 1), (6, 0), (7, 1), (10, 1), (25, 0x1080), (20, 0x801), (21, 0x800), (22, 0x1008), (2, 9), (8, 1), (8, 2), (29, 0), (12, 1), (8, 3), (8, 4), (26, 0), (28, 0), (28, 2), (30, 1), (35, 77 << 16 | 55 << 8 | 1), (36, 20 << 16 | 10 << 8 | 2), (38, 18 << 16 | 34 << 8 | 1), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 2), (31, 1), (32, 0), (33, 0), (34, 0), (27, 0), (11, 1), (10, 0), (11, 0), (13, 0), (14, 1), (14, 0), (15, 0), (23, 0), (16, 0)]
+lines = [(1, 0), (24, 0), (2, 2), (4, 0), (2, 3), (2, 4), (2, 6), (2, 7), (5, 1), (6, 0), (7, 1), (10, 1), (25, 0x1080), (20, 0x801), (21, 0x800), (22, 0x1008), (2, 9), (8, 1), (8, 2), (29, 0), (12, 1), (8, 3), (8, 4), (26, 0), (28, 0), (28, 2), (30, 1), (35, 77 << 16 | 55 << 8 | 1), (36, 20 << 16 | 10 << 8 | 2), (38, 18 << 16 | 34 << 8 | 1), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 2), (47, 0), (48, 0), (49, 0), (31, 1), (32, 0), (33, 0), (34, 0), (27, 0), (11, 1), (10, 0), (11, 0), (13, 0), (14, 1), (14, 0), (15, 0), (23, 0), (16, 0)]
 def show(rows):
     for at, (what, more) in rows:
         for key, value in (('lineAt', at*7), ('line', what << 24 | more), ('testSeconds', at*7), ('lineCount', at+1)): root.setProperty(key, value)
@@ -162,6 +162,8 @@ show(list(enumerate(lines))[:22]); QTest.qWait(50)
 log = find(root, 'terminalLines')
 assert terminal.isVisible() and log.property('count') == 22 and log.property('atYEnd')
 view.grabWindow().save(str(base/'out/terminal-1.png'))
+assert not find(root, 'wifiButton').isVisible(); root.setProperty('asksWifi', 1); QTest.qWait(50); assert log.property('atYEnd'); view.grabWindow().save(str(base/'out/terminal-wifi.png'))
+calls.clear(); press('wifiButton'); assert calls == [11] and not find(root, 'wifiButton').isVisible()
 calls.clear(); press('button4'); press('gear'); assert not calls and root.property('page') == 2
 press('terminalButton'); press('terminalButton'); assert calls == [5] and root.property('stopping') == 1
 show(list(enumerate(lines))[22:]); root.setProperty('blue', 2); QTest.qWait(50)

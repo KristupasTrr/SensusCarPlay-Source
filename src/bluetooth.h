@@ -293,6 +293,9 @@ static const u8 Numbers[Services][16]={{0,0,0,0,0xde,0xca,0xfa,0xde,0xde,0xca,0x
 // this, one number below ours, and the car may open that. How it is done was read out of btapi4.dll and of NEventWatcher.exe, which calls
 // phones in the same way: the same size of parts and the same security as for our services, no names, and the answer comes as an event.
 static const u8 Theirs[16]={0,0,0,0,0xde,0xca,0xfa,0xde,0xde,0xca,0xde,0xaf,0xde,0xca,0xca,0xfe};
+// Off: with 2.0.2, the first that asks the radio for its phones, two of three reports break off in the middle and the radio restarted (logi65).
+// Whether this is the reason is not known. Until it is, nothing here asks the radio for its phones or calls one.
+static bool mayCall;
 static U phones,calls,callAt; static bool calling;
 static U phoneList(U *to) {                               // the paired phones: a kind of device (major class 2) and a trusted one
     alignas(8) static u8 query[0x40],about[0x400];         // the library copies 0x31c bytes: a handle, at 0x1c the class of device
@@ -307,7 +310,7 @@ static U phoneList(U *to) {                               // the paired phones: 
     return n;
 }
 static void call() {
-    if(!api.connect || !up || open_ || lived || calls>=MostCalls) return;
+    if(!mayCall || !api.connect || !up || open_ || lived || calls>=MostCalls) return;
     const U t=GetTickCount();
     if(!callAt) { callAt=t+FirstCall; return; }
     if((int)(t-callAt)<0) return;

@@ -1,6 +1,7 @@
 // src/lever.h against a pretended radio: what it changes, that all of it is put back, and that a car of another kind is left alone.
 #include <ihu/ihu.h>
 #include "../src/lever.h"
+#include "../src/steps.h"
 #include <algorithm>
 #include <functional>
 static std::string said; static unsigned clock_; static std::function<void()> tick; static std::map<std::wstring,std::string> disk;
@@ -58,6 +59,16 @@ int main() {
     fresh(); go(9000); clean(); assert((shown==std::vector<unsigned>{5<<8|1,10<<8|1,30<<8|1,6<<8,7<<8|1,10<<8|1,10<<8|1,11<<8|1,13<<8,14<<8|1}));     // the lines of the screen
     // The radio says yes and does nothing: asked three times, and the mark stays for the next start
     fresh(); shown.clear(); deaf=true; go(9000); assert(!toldOn && asks==4 && disk.size()==1 && shown.back()==14<<8 && addresses.empty() && table.empty()); deaf=false;
+    // The order of the wireless test (src/steps.h)
+    { unsigned t=5000; volatile unsigned done=1; std::vector<unsigned> news; bool line=false; unsigned toldAt=0; int online=0; bool waiting=false;
+      auto on=[&](unsigned ms) { for(unsigned i=0;i<ms;i+=250) { t+=250; if(unsigned n=steps::step(t,waiting,online,line,toldAt,done)) news.push_back(n); } };
+      steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(60000); assert(news==std::vector<unsigned>{47} && !steps::open() && !done);      // offline: a button pressed too early does not count
+      online=1; line=true; toldAt=t; on(60000); assert(news.back()==48 && news.size()==2 && steps::open() && steps::now==steps::Wifi);                                  // it waits for the driver, however long
+      done=1; on(11000); assert(news.back()==49 && steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go && news.size()==3);
+      online=0; on(9000); assert(steps::now==steps::Go);                                                                                                              // the switch itself takes the car offline
+      steps::begin(); done=0; news.clear(); line=false; online=1; on(1000); done=1; on(60000); assert(steps::now==steps::Phone); line=true; toldAt=t; on(11000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);      // paired only afterwards
+      steps::begin(); done=0; news.clear(); online=1; on(500); done=1; on(500); online=0; on(5000); assert(steps::now==steps::Online && !steps::open() && news.back()==47 && !done); online=1; on(500); assert(news.back()==48 && steps::now==steps::Wifi);
+      steps::begin(); online=-1; on(19000); assert(steps::now==steps::Online); on(2000); assert(steps::now==steps::Wifi); }
     for(const char *s:{"10.77","192.168"}) assert(said.find(s)==said.npos);
     puts("OK");
 }
