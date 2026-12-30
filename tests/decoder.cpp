@@ -26,8 +26,8 @@ static U o_init() { return 0; } static U o_open(Component **c,const char *n,void
 HANDLE LoadLibraryW(const wchar_t*) { return (HANDLE)1; }
 void *GetProcAddressW(HANDLE,const wchar_t *n) { std::wstring s=n; return s==L"OMX_GetHandle"?(void*)o_open:s==L"OMX_FreeHandle"?(void*)o_close:(void*)o_init; }
 // ---- first import, with a pretended ROM and data folder
-static bool rgx,sgx,pixmap,marked,flushed,openMark,failFlush;
-static unsigned creates,lookupError=2;
+static bool rgx,sgx,pixmap,flushed,openMark,failFlush;
+static unsigned opens,marked,lookupError=2;
 DWORD GetLastError() { return lookupError; }
 int wsprintfW(wchar_t *out,const wchar_t *fmt,...) {
     va_list ap; va_start(ap,fmt);
@@ -39,42 +39,56 @@ DWORD GetFileAttributesW(const wchar_t *path) {
     const std::wstring s=path;
     if(s==L"\\Windows\\DDI_RGX.dll") return rgx ? 0 : INVALID_FILE_ATTRIBUTES;
     if(s==L"\\Windows\\DDI_SGX.dll") return sgx ? 0 : INVALID_FILE_ATTRIBUTES;
-    assert(s==L"\\q\\data\\eglimage-try");
-    return marked ? 0 : INVALID_FILE_ATTRIBUTES;
+    assert(false); return INVALID_FILE_ATTRIBUTES;
 }
 HANDLE FindFirstFileW(const wchar_t *path,WIN32_FIND_DATAW *f) {
     assert(!wcscmp(path,L"\\Windows\\wsegl_usermem.dll")); *f={};
     return pixmap ? (HANDLE)1 : INVALID_HANDLE_VALUE;
 }
 BOOL FindClose(HANDLE) { return 1; }
-HANDLE CreateFileW(const wchar_t *path,DWORD access,DWORD,void*,DWORD how,DWORD,HANDLE) {
-    assert(!wcscmp(path,native::marker) && access==GENERIC_WRITE && how==CREATE_NEW);
-    if(marked) return INVALID_HANDLE_VALUE;
-    ++creates; marked=openMark=true; flushed=false; return (HANDLE)1;
+HANDLE CreateFileW(const wchar_t *path,DWORD access,DWORD share,void*,DWORD how,DWORD,HANDLE) {
+    assert(!wcscmp(path,L"\\q\\data\\eglimage-try") && access==(GENERIC_READ|GENERIC_WRITE) && !share && how==OPEN_ALWAYS);
+    if(openMark) return INVALID_HANDLE_VALUE;
+    ++opens; openMark=true; flushed=false; return (HANDLE)1;
 }
-BOOL WriteFile(HANDLE,const void*,DWORD n,DWORD *put,void*) { assert(openMark); *put=n; return 1; }
+DWORD GetFileSize(HANDLE,DWORD*) { assert(openMark); return marked; }
+BOOL WriteFile(HANDLE,const void*,DWORD n,DWORD *put,void*) { assert(openMark && n==marked+1); *put=marked=n; return 1; }
 BOOL FlushFileBuffers(HANDLE) { assert(openMark); return flushed=!failFlush; }
 BOOL CloseHandle(HANDLE) { assert(openMark); openMark=false; return 1; }
-BOOL DeleteFileW(const wchar_t *path) { assert(!wcscmp(path,native::marker) && marked && !openMark); marked=false; return 1; }
+BOOL DeleteFileW(const wchar_t *path) { assert(!wcscmp(path,native::marker) && marked && !openMark); marked=0; return 1; }
 static void trials() {
-    auto begin=[] { motion.copyOnly.put(0); native::begin(L"\\q\\"); return native::startTrial(); };
+    auto begin=[] {
+        // A new process loses its handles and globals. Only the marker survives.
+        openMark=false; native::trial=native::New; motion.copyOnly.put(0);
+        native::begin(L"\\q\\");
+        return native::startTrial();
+    };
     pixmap=true; assert(!begin());             // unknown
     sgx=true; assert(!begin());
     rgx=true; assert(!begin());                // ambiguous
-    sgx=false; pixmap=false; assert(!begin() && !creates);
+    sgx=false; pixmap=false; assert(!begin() && !opens);
     pixmap=true; lookupError=5; assert(!begin()); lookupError=2; // unreadable SGX entry
     motion.copyOnly.put(0); native::begin(L"\\q\\");
-    marked=true; assert(!native::startTrial() && marked); marked=false; // another process won
-    failFlush=true; assert(!begin() && !marked);
-    failFlush=false; assert(begin() && marked && flushed && !openMark);
-    const unsigned before=creates;
-    assert(native::startTrial() && creates==before);
-    native::trial=native::New;                 // interrupted process, file survives
-    assert(!begin()); native::clear(); assert(marked && creates==before);
-    marked=false; assert(begin());
-    native::finishTrial(true); assert(!marked && native::startTrial() && creates==before+1);
-    native::clear();
-    assert(begin()); native::clear(); assert(!marked); // clean stop before verification
+    openMark=true; assert(!native::startTrial() && openMark); // another process won
+    failFlush=true; assert(!begin() && !marked && !openMark);
+    failFlush=false; assert(begin() && marked==1 && flushed && openMark);
+    assert(native::startTrial() && marked==1);
+    assert(begin() && marked==2 && flushed && openMark); // one interruption, retry
+    native::finishTrial(true); assert(!marked && !openMark);
+    const unsigned before=opens;
+    native::clear(); // hide and reopen after verification
+    assert(native::startTrial() && native::trial==native::Passed && opens==before);
+    native::finishTrial(false); // a later failure cannot re-arm the trial
+    assert(native::trial==native::Passed);
+    assert(begin() && marked==1); // new app, fresh count
+    assert(begin() && marked==2);
+    assert(!begin() && motion.copyOnly.get() && !openMark);
+    native::clear(); assert(marked==2 && !begin() && marked==2);
+    marked=0; // clear data
+    assert(begin() && begin()); // clean stop during the retry
+    native::clear(); assert(!marked && !openMark);
+    assert(native::startTrial() && marked==1);
+    native::clear(); assert(!marked && !openMark);
 }
 // ---- the source
 struct Unit { std::vector<Byte> d; U w,h; }; static std::deque<Unit> q; static std::mutex qm; static std::atomic<bool> stop{false},present{true}; static std::atomic<int> wants;

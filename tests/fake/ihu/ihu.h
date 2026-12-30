@@ -19,7 +19,7 @@ enum { FALSE=0,TRUE=1 };
 #define INVALID_HANDLE_VALUE ((HANDLE)~(size_t)0)
 #define HKEY_LOCAL_MACHINE ((HANDLE)2)
 enum : unsigned { GENERIC_READ=0x80000000u,GENERIC_WRITE=0x40000000u,FILE_SHARE_READ=1,FILE_SHARE_WRITE=2,CREATE_ALWAYS=2,OPEN_EXISTING=3,FILE_BEGIN=0,FILE_ATTRIBUTE_NORMAL=0x80,FILE_ATTRIBUTE_DIRECTORY=16 };
-enum : unsigned { CREATE_NEW=1,INVALID_FILE_ATTRIBUTES=~0u };
+enum : unsigned { CREATE_NEW=1,OPEN_ALWAYS=4,INVALID_FILE_ATTRIBUTES=~0u };
 struct WIN32_FIND_DATAW { DWORD dwFileAttributes; wchar_t cFileName[260]; DWORD nFileSizeLow; struct { DWORD lo,hi; } ftLastWriteTime; };
 DWORD GetFileAttributesW(const wchar_t*);
 DWORD GetLastError(); void SetLastError(DWORD); DWORD GetTickCount(); void Sleep(DWORD);

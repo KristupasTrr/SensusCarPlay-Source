@@ -20,6 +20,7 @@ static void disable(const wchar_t *why) {
 // RGX alone does not identify the pixmap ABI. Record the module build for
 // comparison between radios and guard the first call into the driver.
 static wchar_t marker[320];
+static HANDLE markerFile;
 static enum { New, Trying, Passed } trial;
 static void begin(const wchar_t *base) {
     check::path(marker,base,L"eglimage-try");
@@ -33,26 +34,35 @@ static void begin(const wchar_t *base) {
     FindClose(h);
     if(file.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) return disable(L"invalid wsegl_usermem");
     ihu_log(L"[video] RGX wsegl_usermem.dll bytes %u modified %x:%x",file.nFileSizeLow,file.ftLastWriteTime.hi,file.ftLastWriteTime.lo);
-    if(GetFileAttributesW(marker)!=INVALID_FILE_ATTRIBUTES) disable(L"previous import interrupted");
 }
 static bool startTrial() {
     if(motion.copyOnly.get()) return false;
     if(trial!=New) return true;
-    // Never overwrite another start's marker. Failure to persist it also means copy.
-    HANDLE h=CreateFileW(marker,GENERIC_WRITE,0,0,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,0);
-    if(h==INVALID_HANDLE_VALUE) { disable(L"cannot create import marker"); return false; }
+    // Keep exclusive access through the probe. Each byte counts one unfinished
+    // trial, including the single byte written by earlier builds.
+    HANDLE h=CreateFileW(marker,GENERIC_READ|GENERIC_WRITE,0,0,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);
+    if(h==INVALID_HANDLE_VALUE) { disable(L"cannot open import marker"); return false; }
+    const DWORD previous=GetFileSize(h,0);
+    if(previous>=2) {
+        CloseHandle(h);
+        disable(previous==2 ? L"two consecutive imports interrupted" : L"invalid import marker");
+        return false;
+    }
+    if(previous) ihu_log(L"[video] retrying EGLImage after interrupted import");
     DWORD n=0;
-    const bool saved=WriteFile(h,"1",1,&n,0) && n==1 && FlushFileBuffers(h);
-    if(!CloseHandle(h) || !saved) {
+    if(!WriteFile(h,"11",previous+1,&n,0) || n!=previous+1 || !FlushFileBuffers(h)) {
+        CloseHandle(h);
         DeleteFileW(marker);
         disable(L"cannot save import marker");
         return false;
     }
+    markerFile=h;
     trial=Trying;
     return true;
 }
 static void finishTrial(bool passed) {
-    if(trial==Trying && !DeleteFileW(marker)) {
+    if(trial!=Trying) return; // A verified import stays passed for the life of the app.
+    if(!CloseHandle(markerFile) || !DeleteFileW(marker)) {
         disable(L"cannot clear import marker");
         passed=false;
     }
