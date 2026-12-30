@@ -19,7 +19,8 @@ for n in voice plane quiet route wheel decoder bluetooth names dns full fourth c
 run voice-lent "$T/voice" lent
 run voice-media "$T/voice" media
 run voice-notice "$T/voice" notice
-for way in programs yes no silent lost; do run receiver-$way "$T/receiver" $way; done
+run voice-end "$T/voice" end
+for way in programs yes no silent lost slow mend; do run receiver-$way "$T/receiver" $way; done
 run phone "$P" tests/phone.py "$T/host" "$T"
 run preview "$P" preview.py --test
 run qml51 "$P" tests/qml51.py
