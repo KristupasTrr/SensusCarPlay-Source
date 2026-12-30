@@ -75,8 +75,9 @@ The CarPlay dock can also ask to expand or go Home. Home may close all four tile
 A closed tile only shows the app's name and icon.
 
 This has only been tried with the test phone and radio. The actual dock button, crop and touch positions still need checking in a parked car.
-If the phone refuses the smaller area, the usual full-screen button stays available. If the receiver cannot tell which area is active
-(error 136), it stops showing the picture and forwarding touches. Stop the receiver, switch the option off and reconnect.
+If the phone refuses the smaller area, the usual full-screen button stays available. If a change times out without a matching
+video configuration, the receiver asks once for the full area and stops resizing for this connection. The full-screen picture
+stays available. Touch pauses until the phone confirms the full area. If needed, stop the receiver, switch the option off and reconnect.
 
 ## How we made it
 
