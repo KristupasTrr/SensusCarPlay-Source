@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "2.0.1 test"
+    property string version: "2.0.2 test"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -126,6 +126,7 @@ Item {
         case 43: return ["The module has not opened the way yet",2];
         case 44: return ["NOW connect the iPhone over Bluetooth. Its Wi-Fi: the car's hotspot",3];
         case 45: return ["The car's internet was changed: CarPlay without a cable needs it on Bluetooth. Press Stop test",2];
+        case 46: return ["The car calls the paired iPhone over Bluetooth, call "+v+". Keep it unlocked",0];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }

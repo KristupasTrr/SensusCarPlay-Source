@@ -29,7 +29,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 2.0.1-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.2-test");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -45,7 +45,7 @@ extern "C" int ihu_main(void) {
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
     lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
     HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
-    unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,opened=0,allSeen=0,waitSeen=0,waitAt=0,waitTold=0; bool openSeen=false,lineSeen=false; unsigned listSeen=0,readyAt=0,setAt=0,switchTold=0,lostAt=0;
+    unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,opened=0,allSeen=0,waitSeen=0,waitAt=0,waitTold=0; bool openSeen=false,lineSeen=false; unsigned callSeen=0,listSeen=0,readyAt=0,setAt=0,switchTold=0,lostAt=0;
     unsigned lookAt=0,begunSeen=0,upSeen=0,told=0; HANDLE pull=0;
     blue::run([&]{ return b.stop!=0 || status.step==check::StepDone; },[&]{
         b.step=blue::best; b.error=blue::code; b.tries=blue::tries_; b.hotspot=hotspot::state(); b.devices=hotspot::devices; b.beat=GetTickCount()-begun+1;
@@ -88,10 +88,11 @@ extern "C" int ihu_main(void) {
         if(list!=listSeen) { listSeen=list; for(unsigned i=0;i<places::count;i++) if(kinds[i]) shared::tellScreen(kinds[i],parts[i]); }
         if(places::all!=allSeen) { allSeen=places::all; shared::tellScreen(31,internet); }
         if(blue::open_!=lineSeen) { lineSeen=blue::open_; shared::tellScreen(32,lineSeen); ihu_log(L"[bluetooth] the phone's line for CarPlay: %u (1 open)",(unsigned)lineSeen); }
+        if(blue::calls!=callSeen) { callSeen=blue::calls; shared::tellScreen(46,callSeen); }
         // What is waited for, when it lasts
         const unsigned wait=!made ? (lever::waiting && !blue::open_ ? 6 : 0) : lever::direct ? 7 : !open ? 1 : !lineSeen && blue::best<blue::Told ? 3 : blue::byName ? 5 : !net.ips ? 4 : 0;
         if(wait!=waitSeen) { waitSeen=wait; waitAt=lookAt; waitTold=0; }
-        if(wait && !waitTold && GetTickCount()-waitAt>=(wait==3 ? 10000u : 2000u)) { waitTold=1; shared::tellScreen(wait==1 ? 43 : wait==3 ? 34 : wait==4 ? 39 : wait==5 ? 40 : wait==6 ? 44 : 41,0); }
+        if(wait && !waitTold && GetTickCount()-waitAt>=(wait==3 ? 10000u : wait==6 && blue::api.connect ? 40000u : 2000u)) { waitTold=1; shared::tellScreen(wait==1 ? 43 : wait==3 ? 34 : wait==4 ? 39 : wait==5 ? 40 : wait==6 ? 44 : 41,0); }
         unsigned half,up;
         places::knocks(net.port,half,up);
         if(half!=begunSeen || up!=upSeen) { begunSeen=half; upSeen=up; ihu_log(L"[places] at our door: %u begun and not finished, %u open",half,up); }

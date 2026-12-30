@@ -12,7 +12,8 @@
 #include "chip.h"
 namespace blue {
 using U=unsigned; using u8=unsigned char;
-enum : U { Ours=0x53435031, Frame=0x7db, Credits=7, Security=0x12, Uuid=0x12, Services=2, Limit=600000 };
+enum : U { Ours=0x53435031, Frame=0x7db, Credits=7, Security=0x12, Uuid=0x12, Services=2, Limit=600000,
+    Call=2, Lines=3, Phones=8, FirstCall=3000, NextCall=15000, MostCalls=16 };      // Call: the line that we open ourselves
 enum Kind { Asks=1, Open=2, Closed=4, Data=5 };           // of the library's events
 enum Step { Starting=1, Waiting, Opened, Answers, Known, Trusted, Wanted, Told, Started };
 static U best,code;                                       // how far a phone came; the car's error
@@ -21,6 +22,9 @@ static struct {
     int (*startup)(),(*cleanup)(); int (*addUser)(int(*)(const u8*),U*),(*endUser)(U);
     int (*addChannel)(U,U,U,U,U*,U*,U,U),(*endService)(U,U);
     int (*addRecord)(U,U,U,const u8*,const wchar_t*,const wchar_t*,const wchar_t*,U,U*);
+    // Not in every radio: without them only the phone can begin
+    int (*first)(void*,void*),(*next)(void*,void*),(*trusted)(U,U*);
+    int (*connect)(U,U,U,const u8*,U,const wchar_t*,const wchar_t*,const wchar_t*,U,U,U,U,U*);
     int (*accept)(U),(*reject)(U),(*close)(U),(*send)(U,const u8*,U,U),(*credit)(U,U),(*byCredit)(U);
 } api;
 static bool library() {
@@ -30,6 +34,8 @@ static bool library() {
         {&api.addChannel,L"BTRF_RegisterServerChannelEx"},{&api.endService,L"BTRF_DeregisterService"},{&api.addRecord,L"BTRF_AddServiceRecord"},{&api.accept,L"BTRF_AcceptChannel"},
         {&api.reject,L"BTRF_RejectChannel"},{&api.close,L"BTRF_CloseChannel"},{&api.send,L"BTRF_SendData"},{&api.credit,L"BTRF_AdvanceCredit"},{&api.byCredit,L"BTRF_CreditFlowEnabled"}};
     for(auto &a:all) { void *p=(void*)GetProcAddressW(d,a.name); if(!p) { ihu_log(L"[bluetooth] btapi4.dll has no %s",a.name); code=127; return false; } memcpy(a.to,&p,sizeof p); }
+    const struct { void *to; const wchar_t *name; } more[]={{&api.first,L"BTDDB_QueryStart"},{&api.next,L"BTDDB_QueryNext"},{&api.trusted,L"BTMON_IsDeviceTrusted"},{&api.connect,L"BTRF_ConnectToProfile"}};
+    for(auto &a:more) { void *p=(void*)GetProcAddressW(d,a.name); memcpy(a.to,&p,sizeof p); if(!p) { ihu_log(L"[bluetooth] btapi4.dll has no %s: the car cannot call the phone",a.name); api.connect=0; break; } }
     return true;
 }
 
@@ -40,7 +46,7 @@ static Event ring[Room];
 static U in,out,lost;
 static int onEvent(const u8 *e) {
     U number,at=in; memcpy(&number,e+8,4);
-    if(number-Ours>=Services) return 0;
+    if(number-Ours>=Lines) return 0;
     if(at-__atomic_load_n(&out,__ATOMIC_ACQUIRE)>=Room) { __atomic_add_fetch(&lost,1,__ATOMIC_RELAXED); return 0; }
     Event &v=ring[at%Room];
     v.kind=e[0]; v.which=number-Ours; v.n=0; memcpy(&v.state,e+4,4);
@@ -53,7 +59,7 @@ static int onEvent(const u8 *e) {
 }
 
 // ---- the line to the phone: iAP2 packets
-static U user,service[Services],channel[Services],current;
+static U user,service[Services],channel[Lines],current;
 static bool up,open_;                                     // the services are there; a phone holds one open
 static struct { bool on,marked,up,synced,known,trusted,dead; U markAt,marks,synAt,syns,variant,most; u8 sent,seen; } link;
 static u8 raw[65536],text[65536];
@@ -282,8 +288,41 @@ static void feed(const u8 *p,U n) {
 // ---- the services
 static const u8 Numbers[Services][16]={{0,0,0,0,0xde,0xca,0xfa,0xde,0xde,0xca,0xde,0xaf,0xde,0xca,0xca,0xff},      // iAP2, which the phone opens
     {0xec,0x88,0x43,0x48,0xcd,0x41,0x40,0xa2,0x97,0x27,0x57,0x5d,0x50,0xbf,0x1f,0xd3}};                             // "CarPlay is to be had here"
+// ---- the car calls the phone. A paired iPhone looks for our service only while it connects by itself, and the car does not answer it then:
+// all our connections came right after a new pairing (the phone's own log, logi58 to logi63). But every iPhone has a service of its own for
+// this, one number below ours, and the car may open that. How it is done was read out of btapi4.dll and of NEventWatcher.exe, which calls
+// phones in the same way: the same size of parts and the same security as for our services, no names, and the answer comes as an event.
+static const u8 Theirs[16]={0,0,0,0,0xde,0xca,0xfa,0xde,0xde,0xca,0xde,0xaf,0xde,0xca,0xca,0xfe};
+static U phones,calls,callAt; static bool calling;
+static U phoneList(U *to) {                               // the paired phones: a kind of device (major class 2) and a trusted one
+    alignas(8) static u8 query[0x40],about[0x400];         // the library copies 0x31c bytes: a handle, at 0x1c the class of device
+    memset(query,0,sizeof query); memset(about,0,sizeof about);
+    U n=0,all=0;
+    for(int e=api.first(query,about);!e && all<64;e=api.next(query,about)) {
+        U h,kind,trust=0; memcpy(&h,about,4); memcpy(&kind,about+0x1c,4); ++all;
+        if(h==~0u || (kind>>8&31)!=2 || api.trusted(h,&trust) || !trust) continue;
+        if(n<Phones) to[n++]=h;
+    }
+    if(n!=phones) ihu_log(L"[bluetooth] the car knows %u devices, %u of them paired phones",all,n);
+    return n;
+}
+static void call() {
+    if(!api.connect || !up || open_ || lived || calls>=MostCalls) return;
+    const U t=GetTickCount();
+    if(!callAt) { callAt=t+FirstCall; return; }
+    if((int)(t-callAt)<0) return;
+    callAt=t+NextCall;
+    if(calling) { api.close(channel[Call]); calling=false; ihu_log(L"[bluetooth] the phone has not answered the call"); return; }
+    U list[Phones]; phones=phoneList(list);
+    if(!phones) return;
+    channel[Call]=0;
+    const int e=api.connect(user,Uuid,0,Theirs,list[calls%phones],L"",L"",L"",Frame,0,Security,Ours+Call,&channel[Call]);
+    ihu_log(L"[bluetooth] the car calls phone %u of %u, call %u: %d (2 is under way)",calls%phones+1,phones,calls+1,e);
+    ++calls; calling=e==2 || !e;
+}
 static void down() {
     if(!up) return;
+    if(calling) { api.close(channel[Call]); calling=false; }
     const int c=open_ ? api.close(channel[current]) : 0;
     int s=0; for(U i=Services;i--;) if(service[i]) s|=api.endService(user,service[i]);
     const int u=api.endUser(user),e=api.cleanup();
@@ -315,14 +354,16 @@ static bool bringUp() {
     return !e;
 }
 static void handle(const Event &v) {
-    if(v.kind!=Data) ihu_log(L"[bluetooth] service %u: %s, state %d, kind %u",v.which,v.kind==Asks ? L"a phone asks" : v.kind==Open ? L"open" : v.kind==Closed ? L"closed" : L"something else",v.state,v.kind);
+    if(v.kind!=Data) ihu_log(L"[bluetooth] service %u (2: our call): %s, state %d, kind %u",v.which,v.kind==Asks ? L"a phone asks" : v.kind==Open ? L"open" : v.kind==Closed ? L"closed" : L"something else",v.state,v.kind);
     if(v.kind==Asks) {
         const int e=open_ && v.which!=current ? api.reject(channel[v.which]) : api.accept(channel[v.which]);
         ihu_log(L"[bluetooth] answered: %d (0 is good, 2 under way)",e);
     } else if(v.kind==Open) {
-        if(open_ && v.which!=current) return;
+        // The phone and the car at the same time: one line is enough
+        if(open_ && v.which!=current) { if(v.which==Call) { api.close(channel[Call]); calling=false; } return; }
+        if(v.which==Call) calling=false; else if(calling) { api.close(channel[Call]); calling=false; }
         open_=true; current=v.which; reach(Opened); begin();
-    } else if(v.kind==Closed) { if(v.which==current) { open_=false; link.on=false; } }
+    } else if(v.kind==Closed) { if(v.which==Call && !(open_ && current==Call)) { calling=false; return; } if(v.which==current) { open_=false; link.on=false; } }
     else if(v.kind==Data && open_ && v.which==current) {
         heardAt=GetTickCount();
         feed(v.d,v.n);
@@ -334,6 +375,7 @@ static void handle(const Event &v) {
 template<class Stop,class Tell,class Ready,class There> static void run(Stop stop,Tell told,Ready ready,There there) {
     static Event v;
     U began=GetTickCount(); const U first=began; U closedAt=0,tries=0,lostSeen=0; bool was=false;
+    phones=~0u; calls=callAt=0; calling=lived=false;
     best=Starting; told();
     if(library()) {
         while(!stop() && GetTickCount()-began<Limit) {
@@ -344,7 +386,7 @@ template<class Stop,class Tell,class Ready,class There> static void run(Stop sto
             if(open_) closedAt=0;
             was=open_;
             const int at=there();
-            pump(); tick(); lead(ready(),at); told();
+            pump(); tick(); lead(ready(),at); if(ready() && !at) call(); told();
             if(at==2) { began=GetTickCount()-Limit+90000; closedAt=0; }    // when it has left, it may come again for so long
             if(open_ && best>=Answers && best<Wanted && (int)(GetTickCount()-heardAt)>45000) { ihu_log(L"[bluetooth] the phone says nothing more"); break; }
             if(closedAt && at!=2 && (int)(GetTickCount()-closedAt)>10000) down();    // made anew: whether it goes on listening is not known
