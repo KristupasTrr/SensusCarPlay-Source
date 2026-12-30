@@ -268,7 +268,11 @@ try:
         sync()
         request({'uuid': uuid, 'viewAreaIndex': 1})
         last = update(1)
-        if scenario in ('timeout', 'silent'):
+        if scenario == 'early':
+            reply(last)
+            reply(update(0))  # cancelled Home returns to the real layout
+            sync()
+        elif scenario in ('timeout', 'silent'):
             s1.sendall(config(484, x=float('nan')) + config(484, x=1))
             restore = update(0)                       # one recovery attempt, even if the radio stays small
             reply()                                   # late success belongs to the shrink
@@ -324,7 +328,10 @@ if tile:
     assert 'status 400 CSeq present value 900' in out and 'CSeq invalid' in out
     assert 'status 400 CSeq absent' in out and 'matched 3 via FIFO' in out
     assert '[view] area 0 accepted: 1' in out and 'VideoConfig canvas 912 x 856' in out
-    if scenario == 'geometry':
+    if scenario == 'early':
+        assert 'ACK before HMI' in out and 'radio did not reach area 1' in out
+        assert out.count('[view] asked for area') == 4
+    elif scenario == 'geometry':
         assert 'area 1 confirmed by VideoConfig' in out and 'area 912 x 485' in out
     else:
         assert f'matched {first} via FIFO' in out and out.count('[view] area 1 accepted: 1') == 1
@@ -336,8 +343,8 @@ if tile:
             assert 'full video only, touch paused' in out and 'full area restored by VideoConfig' in out
         else:
             assert out.count('[view] area 0 accepted: 1') == 2
-    else:
-        assert '[view] area 1 accepted: 0' in out
+    elif scenario != 'early':
+        assert '[view] area 1 accepted: 0' in out and out.count('[view] asked for area') == 3
 st = out.rsplit('status ', 1)[1]
 assert f'main {n1} {canvas}x856 map {n2} 640x480 broken {n2} audio 6 ended 1' in st and 'paired 1 verified 1 chip 1 session 1 offers 1 live 1 events 1' in st, st
 p = struct.unpack('<3520h', open(work+'/data/sound', 'rb').read()[:7040]); music = lambda n: tuple(-300+1000*n+i for i in range(704))

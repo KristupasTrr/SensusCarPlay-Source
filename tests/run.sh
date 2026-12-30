@@ -39,7 +39,7 @@ run receiver-air "$T/receiver" air
 mkdir -p "$T/chosen"; cp -R "$T/data" "$T/chosen/"; rm -f "$T/chosen/data/stop"
 run phone-chosen env CHOSEN=1 "$P" tests/phone.py "$T/host" "$T/chosen"
 finish
-for scenario in four timeout geometry silent; do
+for scenario in four timeout geometry silent early; do
     mkdir -p "$T/$scenario"; cp -R "$T/data" "$T/$scenario/"; rm -f "$T/$scenario/data/stop"
     run phone-$scenario env FOUR=1 LIVE_TILE=$scenario "$P" tests/phone.py "$T/host" "$T/$scenario"
     finish

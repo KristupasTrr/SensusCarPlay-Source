@@ -473,12 +473,13 @@ static void askMap() {
 }
 // One step. The phone hands it to the app that draws the map, and does not say what became of it
 static bool zoomMap(bool out) { w.clear(); Node *p=w.dict(); w.set(p,"uuid",MapId); w.set(p,"zoomDirection",out ? 1u : 0u); return command("changeMapZoomLevel",p); }
-// A dock press asks the radio to move. Only an actual change of layout, by the radio or
-// after that press, tells the phone to resize. Never treat the collapsed title as a tile.
+// A dock press gives us the destination before the radio starts moving.
+// For a swipe we still wait for the final layout.
 static struct {
-    unsigned pending,seq,sent,geometry;
+    unsigned pending,seq,sent,geometry,early,started;
     void reset(unsigned place=shared::Hidden) {
-        pending=0;
+        pending=early=0;
+        if(!place) shared::configuration(0);
         __atomic_store_n(&shared::area->viewRequest,0u,__ATOMIC_RELEASE);
         __atomic_store_n(&shared::area->confirmed,place,__ATOMIC_RELEASE);
     }
@@ -488,7 +489,11 @@ static struct {
         if(!status->now || pending || !a.confirmed || __atomic_load_n(&a.place,__ATOMIC_ACQUIRE)!=a.confirmed ||
            !p.is(p.get(params,"uuid"),MainId) || !p.number(p.get(params,"viewAreaIndex"),index)) return;
         if(index==0 && a.confirmed==shared::Tile) __atomic_store_n(&a.viewRequest,shared::Expand,__ATOMIC_RELEASE);
-        if(index==1 && a.confirmed==shared::Whole) carWanted=1;
+        else if(index==1 && a.confirmed==shared::Whole) carWanted=1;
+        else return;
+        if(events.line!=None && screen[0].wanted && screen[0].line!=None && screen[0].count) {
+            early=(unsigned)index+1; started=GetTickCount();
+        }
     }
     void ask(unsigned place,unsigned now) {
         // A gesture begun on the old surface cannot continue on the new one.
@@ -496,13 +501,19 @@ static struct {
         w.clear();
         Node *p=w.dict();
         w.set(p,"uuid",MainId); w.set(p,"viewAreaIndex",place-1);
-        w.set(p,"animationDurationMillis",10u);           // the radio has already moved
+        w.set(p,"animationDurationMillis",10u);
         w.add(w.set(p,"adjacentViewAreas",w.array()),w.number(2-place));
         if(!command("updateViewArea",p)) { ihu_log(L"[view] send failed"); reset(shared::Unknown); return; }
         pending=place; seq=events.cseq; sent=now; geometry=0;
         ihu_log(L"[view] asked for area %u CSeq %u queue %u",place-1,seq,replies.n);
     }
     void accept() {
+        // A fast reply must not clear the dock request before the window sees it.
+        if(early) {
+            __atomic_store_n(&shared::area->confirmed,pending,__ATOMIC_RELEASE);
+            pending=0;
+            return;
+        }
         // A recovery request ends dynamic resizing even when successful.
         reset(shared::area->confirmed==shared::Unknown ? shared::Hidden : pending);
     }
@@ -510,6 +521,16 @@ static struct {
         if(events.line==None || !status->now) return;
         const unsigned now=GetTickCount();
         const unsigned confirmed=shared::area->confirmed;
+        const unsigned place=__atomic_load_n(&shared::area->place,__ATOMIC_ACQUIRE);
+        if(early && place==early) early=0;
+        if(early && now-started>=1500) {
+            // The move was cancelled or lost. Return to the actual area.
+            ihu_log(L"[view] radio did not reach area %u",early-1);
+            early=0;
+            // The app icon may have requested Settings in the meantime.
+            unsigned request=shared::Expand;
+            __atomic_compare_exchange_n(&shared::area->viewRequest,&request,0u,false,__ATOMIC_ACQ_REL,__ATOMIC_ACQUIRE);
+        }
         if(pending) {
             if(now-sent<2500) return;
             if(geometry==pending) {
@@ -523,10 +544,10 @@ static struct {
             return;
         }
         if(!confirmed || confirmed==shared::Unknown) return;
-        const unsigned place=__atomic_load_n(&shared::area->place,__ATOMIC_ACQUIRE);
-        if(!place || place>shared::Tile || place==confirmed) return;
+        const unsigned target=early ? early : place;
+        if(!target || target>shared::Tile || target==confirmed) return;
         if(!screen[0].wanted || screen[0].line==None || !screen[0].count) return;
-        ask(place,now);
+        ask(target,now);
     }
     void reply(const Request &r) {
         if(!offerTile) return;
@@ -551,6 +572,9 @@ static struct {
         if(matched!=seq) return;
         ihu_log(L"[view] area %u accepted: %u",pending-1,code==200);
         if(code==200) accept();
+        // A refusal before the move leaves the usual layout notification
+        // in charge. If the radio has already moved, do not send it twice.
+        else if(early && __atomic_load_n(&shared::area->place,__ATOMIC_ACQUIRE)!=early) early=pending=0;
         else reset(pending==shared::Tile ? shared::Hidden : shared::Unknown);
     }
 } resize;
@@ -565,7 +589,7 @@ static void viewConfig(const u8 *header) {
     static Rect last;
     if(!valid) {
         if(resize.pending) ihu_log(L"[view] VideoConfig invalid rectangle for CSeq %u",resize.seq);
-        resize.geometry=0; return;
+        resize.geometry=0; shared::configuration(0); return;
     }
     if(!screen[0].count || memcmp(&last,&r,sizeof r) || resize.pending) {
         ihu_log(L"[view] VideoConfig canvas %u x %u origin %u,%u area %u x %u pending CSeq %u",
@@ -578,6 +602,7 @@ static void viewConfig(const u8 *header) {
         if(r.w==shared::Canvas && r.h>shared::TileHeight-2.f && r.h<shared::TileHeight+2.f) resize.geometry=shared::Tile;      // a line more or less: the phone made 481 of 480 (logi64)
         if(r.w==shared::MainWidth && r.h==shared::MainHeight) resize.geometry=shared::Whole;
     }
+    shared::configuration(resize.geometry);
     if(!resize.pending && shared::area->confirmed==shared::Unknown && resize.geometry==shared::Whole) {
         ihu_log(L"[view] full area restored by VideoConfig");
         resize.reset();
@@ -902,7 +927,7 @@ static void step(unsigned ms) {
         default: ihu_log(L"[map] a step %s: %u",what==2 ? L"nearer" : L"further away",zoomMap(what==3));
     }
     if(events.line!=None && status->now) {
-        if(resize.pending || shared::area->confirmed==shared::Unknown) fingersDone=shared::area->fingers;
+        if(resize.pending || resize.early || shared::area->confirmed==shared::Unknown) fingersDone=shared::area->fingers;
         else fingers();
         talks();
         buttons();
@@ -910,7 +935,7 @@ static void step(unsigned ms) {
         sounds[0].speak(door[Sound]);
         unsigned *want[2]={&shared::area->wantMain,&wantMap};
         for(unsigned i=0;i<2;i++) if(screen[i].line!=None && *want[i] && t-keyAt[i]>1000) { *want[i]=0; keyAt[i]=t; wholePicture(i?MapId:MainId); }
-    } else { if(resize.pending) resize.reset(shared::Unknown); fingersDone=shared::area->fingers; keysDone=shared::area->keys; talksDone=shared::talks; takenSeen=shared::area->taken; returnedSeen=shared::area->returned; sound_=Theirs; }
+    } else { if(resize.pending || resize.early) resize.reset(shared::Unknown); fingersDone=shared::area->fingers; keysDone=shared::area->keys; talksDone=shared::talks; takenSeen=shared::area->taken; returnedSeen=shared::area->returned; sound_=Theirs; }
     // A cable that is pulled out says nothing. The phone answers for the clock every second.
     if(owner && (events.stuck || t-heard>5000)) { ihu_log(L"[session] the phone %s",events.stuck ? L"does not read any more" : L"is silent"); owner->end(); }
     for(Line &l:lines) if(l.line!=None && &l!=owner && t-l.heardAt>30000) { ihu_log(L"[control] an idle line is closed"); l.end(); }

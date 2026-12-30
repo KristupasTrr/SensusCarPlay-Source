@@ -53,6 +53,13 @@ struct Area {
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
 };
 static Area *area;
+// Use a spare queue word and the unused time field of each picture. Low
+// bits identify the layout, higher bits distinguish a quick round trip.
+static inline unsigned tag() { return area ? __atomic_load_n(&area->queue[5],__ATOMIC_ACQUIRE) : 0; }
+static inline void configuration(unsigned shape) {
+    unsigned old=tag();
+    if((old&3)!=shape) __atomic_store_n(&area->queue[5],((old&~3u)+4)|shape,__ATOMIC_RELEASE);
+}
 #ifndef TEST
 static bool open() {
     if(area) return true;
@@ -88,7 +95,7 @@ static bool put(const void *data,unsigned n) {
     if(n<5 || n>most/4) return false;
     unsigned at=area->queue[1]%most;
     auto word=[&](unsigned v) { *(Word*)(area->ring+at)=v; at+=4; if(at==most) at=0; };
-    word(8); word(0); word(0); word(n);
+    word(8); word(tag()); word(0); word(n);
     const Word *from=(const Word*)data;
     for(unsigned i=0;i<words;i++) word(from[i]);
     __atomic_store_n(&area->queue[1],at,__ATOMIC_RELEASE);
