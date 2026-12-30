@@ -112,11 +112,17 @@ Item {
         row("Centre picture", mainPictures && !mainError, mainError, mainWidth+" × "+mainHeight+"   •   "+mainPictures, "error "+mainError),
         row("Driver display map", mapDrawn && !mapDecoder && !mapDisplay, mapDecoder || mapDisplay, "drawn   •   "+mapDrawn, mapDisplay ? "display error "+mapDisplay : "decoder error "+(mapDecoder&65535))
     ]
+    // What the driver display shows of the phone's map (cluster.h)
+    property int mapView: 0
+    property int mapSide: 0
+    property int mapEta: 1
+    property int mapSize: 0
+    property int mapZoom: 5
     property int autoStart: 0
     property int oldMusic: 0                             // music goes the way it did before 1.0.7
     property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
     property bool big: !!full || !nativeHost
-    property int page: 0                                 // 0 the first screen, 1 settings, 2 test
+    property int page: 0                                 // 0 the first screen, 1 settings, 2 test, 3 driver display
     property bool settings: big && page>0
     onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
     property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
@@ -261,16 +267,17 @@ Item {
             visible: settings
             x: 32; y: 102; width: parent.width-64; height: 72; radius: 20; color: surface
             Repeater {
-                model: 2
+                model: 3
                 Rectangle {
-                    objectName: "tab"+index
-                    width: (parent.width-12)/2; height: 62; radius: 16; x: 5+index*(width+2); y: 5
-                    color: page===index+1 ? "#444449" : tabTap.pressed ? "#303034" : "transparent"
+                    property int leads: [1,3,2][index]
+                    objectName: "tab"+(leads-1)
+                    width: (parent.width-14)/3; height: 62; radius: 16; x: 5+index*(width+2); y: 5
+                    color: page===leads ? "#444449" : tabTap.pressed ? "#303034" : "transparent"
                     Text {
-                        anchors.centerIn: parent; font.pixelSize: 25; font.bold: page===index+1
-                        color: "white"; text: index ? "Test" : "General"
+                        anchors.centerIn: parent; font.pixelSize: 25; font.bold: page===leads
+                        color: "white"; text: ["General","Driver display","Test"][index]
                     }
-                    MouseArea { id: tabTap; anchors.fill: parent; onClicked: page=index+1 }
+                    MouseArea { id: tabTap; anchors.fill: parent; onClicked: page=leads }
                 }
             }
         }
@@ -316,6 +323,75 @@ Item {
                 x: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-44
                 wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
                 text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
+            }
+        }
+        // ---- the map on the driver display. Every choice is told as 256, 16 for each setting, and its number
+        Item {
+            visible: big && page===3
+            x: 32; y: 194; width: parent.width-64; height: parent.height-194
+            Column {
+                width: parent.width; spacing: 12
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        id: choice
+                        property int setting: [0,1,3][index]
+                        property int chosen: [mapView,mapSide,mapSize][index]
+                        property var words: [["Map + directions","Map only","Directions"],["Auto","Left","Right","Top"],["640 × 480","720 × 540","800 × 600"]][index]
+                        property bool can: libraries!==1 && (index!==1 || mapView===0)
+                        width: parent.width; height: 116; radius: 22; color: surface; opacity: can ? 1 : 0.5
+                        Text { x: 22; y: 10; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
+                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 13; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
+                        Repeater {
+                            model: choice.words.length
+                            Rectangle {
+                                objectName: "map"+choice.setting+index
+                                width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 56; radius: 16
+                                x: 10+index*(width+8); y: 50
+                                color: choice.chosen===index ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
+                                Text { anchors.centerIn: parent; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
+                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(256+choice.setting*16+index) }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    objectName: "mapZoom"
+                    width: parent.width; height: 80; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Map zoom" }
+                    Text {
+                        objectName: "zoomWords"
+                        anchors.right: parent.right; anchors.rightMargin: 104; width: 210; horizontalAlignment: Text.AlignHCenter
+                        anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 23; color: mapZoom===5 ? secondary : "white"
+                        text: mapZoom===5 ? "Standard" : mapZoom<5 ? (5-mapZoom)+" further away" : (mapZoom-5)+" closer"
+                    }
+                    Repeater {
+                        model: 2
+                        Rectangle {
+                            objectName: "zoom"+index
+                            width: 84; height: 60; radius: 18; y: 10; x: index ? parent.width-width-10 : parent.width-408
+                            color: zoomTap.pressed ? "#39393d" : "#2c2c30"
+                            Text { anchors.centerIn: parent; font.pixelSize: 36; color: zoomTap.enabled ? "white" : "#85858f"; text: index ? "+" : "−" }
+                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(256+4*16+mapZoom+(index ? 1 : -1)) }
+                        }
+                    }
+                }
+                Rectangle {
+                    objectName: "mapEta"
+                    width: parent.width; height: 80; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Arrival time" }
+                    Rectangle {
+                        anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                        color: mapEta ? positive : "#525257"
+                        Rectangle { x: mapEta ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                    }
+                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(256+2*16+(mapEta ? 0 : 1)) }
+                }
+                Text {
+                    objectName: "mapWords"
+                    x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
+                    text: "Used the next time the iPhone connects. The iPhone draws this map, and not every navigation app follows each setting: Waze ignores the zoom."
+                }
             }
         }
         // ---- the test: how far it has come, and the reports
