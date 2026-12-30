@@ -60,15 +60,28 @@ int main() {
     // The radio says yes and does nothing: asked three times, and the mark stays for the next start
     fresh(); shown.clear(); deaf=true; go(9000); assert(!toldOn && asks==4 && disk.size()==1 && shown.back()==14<<8 && addresses.empty() && table.empty()); deaf=false;
     // The order of the wireless test (src/steps.h)
-    { unsigned t=5000; volatile unsigned done=1; std::vector<unsigned> news; bool line=false; unsigned toldAt=0; int online=0; bool waiting=false;
-      auto on=[&](unsigned ms) { for(unsigned i=0;i<ms;i+=250) { t+=250; if(unsigned n=steps::step(t,waiting,online,line,toldAt,done)) news.push_back(n); } };
-      steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(60000); assert(news==std::vector<unsigned>{47} && !steps::open() && !done);      // offline: a button pressed too early does not count
-      online=1; line=true; toldAt=t; on(60000); assert(news.back()==48 && news.size()==2 && steps::open() && steps::now==steps::Wifi);                                  // it waits for the driver, however long
-      done=1; on(11000); assert(news.back()==49 && steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go && news.size()==3);
-      online=0; on(9000); assert(steps::now==steps::Go);                                                                                                              // the switch itself takes the car offline
-      steps::begin(); done=0; news.clear(); line=false; online=1; on(1000); done=1; on(60000); assert(steps::now==steps::Phone); line=true; toldAt=t; on(11000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);      // paired only afterwards
-      steps::begin(); done=0; news.clear(); online=1; on(500); done=1; on(500); online=0; on(5000); assert(steps::now==steps::Online && !steps::open() && news.back()==47 && !done); online=1; on(500); assert(news.back()==48 && steps::now==steps::Wifi);
-      steps::begin(); online=-1; on(19000); assert(steps::now==steps::Online); on(2000); assert(steps::now==steps::Wifi); }
+    { unsigned t=5000; volatile unsigned done=1,again=0; std::vector<unsigned> news; bool line=false; unsigned toldAt=0,devices=1; int online=0; bool waiting=false;
+      auto on=[&](unsigned ms) { for(unsigned i=0;i<ms;i+=250) { t+=250; if(unsigned n=steps::step(t,waiting,online,again,devices,line,toldAt,done)) news.push_back(n); } };
+      auto fresh=[&](int o) { steps::begin(); done=again=0; news.clear(); line=false; devices=1; online=o; waiting=true; };
+      using V=std::vector<unsigned>;
+      // The car switches its hotspot, and tells who is in it
+      steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(60000); assert(news==V{47} && !steps::open() && !again);
+      online=1; on(500); assert(again==1 && news.back()==50 && !steps::open()); online=0; devices=0; again=2; on(9000); assert(steps::now==steps::Again && again==2); online=1;      // offline while it is off is no matter
+      again=4; on(500); assert(news.back()==51 && steps::open()); line=true; toldAt=t; on(40000); assert(steps::now==steps::Phone); devices=1; on(11000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
+      online=0; on(9000); assert(steps::now==steps::Go && news==(V{47,50,51}));                          // the switch itself takes the car offline
+      // It always says one device: half a minute. The phone connects only later: 12 s from then
+      fresh(1); on(500); again=4; on(500); line=true; toldAt=t; on(29000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
+      fresh(1); on(500); again=4; on(60000); assert(steps::now==steps::Phone); line=true; toldAt=t; on(11000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
+      fresh(1); on(500); devices=0; again=4; line=true; toldAt=t; on(59000); assert(steps::now==steps::Phone); on(3000); assert(steps::now==steps::Go);
+      // Offline again after it: once more, and then the driver
+      fresh(1); on(500); again=4; on(500); online=0; on(5000); assert(steps::now==steps::Online && news.back()==47); online=1; on(500); assert(again==1 && steps::now==steps::Again); again=4; on(500); online=0; on(500); online=1; on(500); assert(steps::now==steps::Wifi && news.back()==48);
+      // It does not go off: the driver, however long that takes. A button pressed too early does not count
+      fresh(1); done=1; on(500); again=5; done=1; on(60000); assert(steps::now==steps::Wifi && steps::open() && news==(V{50,48})); done=1; line=true; toldAt=t; on(11000); assert(news.back()==49 && steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
+      // For the driver, and when pairing anew is advised: only while the phone is waited for and has not come
+      steps::begin(); assert(!steps::stage(false,false) && steps::stage(true,false)==1 && steps::stage(false,true)==4);
+      steps::now=steps::Phone; assert(steps::stage(true,false)==4); steps::now=steps::Go; assert(steps::stage(false,false)==5);
+      assert(!steps::pair(1000,4,false) && !steps::pair(45000,4,false) && steps::pair(47000,4,false) && !steps::pair(48000,4,true) && !steps::pair(49000,4,false) && !steps::pair(93000,4,false) && steps::pair(95000,4,false) && !steps::pair(96000,5,false));
+      fresh(-1); on(19000); assert(steps::now==steps::Online); on(2000); assert(steps::now==steps::Again); }
     for(const char *s:{"10.77","192.168"}) assert(said.find(s)==said.npos);
     puts("OK");
 }

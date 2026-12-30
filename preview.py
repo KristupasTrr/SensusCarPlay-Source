@@ -97,7 +97,7 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 if step == 1: calls.clear(); [press(f'button{i}') for i in range(6)]; assert not calls, (name, calls)
             root.setProperty('libraries', 0)
             for blue, step in [(1, 1), (1, 2), (1, 4)]+[(1, i) for i in (7, 8, 9)]+[(2, i) for i in range(1, 10)]+[(3, 2)] if name == 'start' else []:
-                root.setProperty('blue', blue); root.setProperty('blueStep', step); root.setProperty('far', 0 if blue == 2 and step < 9 else (0, 2, 7)[step % 3]); QTest.qWait(20)
+                root.setProperty('details', 1); root.setProperty('blue', blue); root.setProperty('blueStep', step); root.setProperty('far', 0 if blue == 2 and step < 9 else (0, 2, 7)[step % 3]); QTest.qWait(20)
                 check_layout()
                 calls.clear(); press('button0'); press('button1'); press('button3'); assert calls == ([5] if blue == 1 else [1, 2, 5]), (blue, step, calls)
                 if step in (2, 7, 8, 9): view.grabWindow().save(str(base/f'out/bluetooth-{blue}-{step}.png'))
@@ -147,6 +147,36 @@ calls.clear(); assert root.property('playing') == 1; QTest.mouseClick(view, Qt.L
 assert asked == [1] and not calls, (asked, calls)
 asked.clear(); QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(400, 398)); assert asked == [1] and not calls; asked.clear()
 b, w, t = (find(root, n) for n in ('wide', 'tileWords', 'wideText'))
+# "Wireless CarPlay": the switch, and what Connect shows then
+kept = {k: root.property(k) for k in ('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 'running', 'playing', 'joined', 'live', 'now', 'mainPictures', 'blueStep')}
+for key, value in dict(kept, full=1, placeX=10, placeY=56, placeWidth=748, placeHeight=856, running=0, playing=0, joined=0, live=0, now=0, mainPictures=0, page=1, blue=0, details=0).items(): root.setProperty(key, value)
+def inside(name, low):                                    # above the next thing below it
+    o = find(root, name); assert o.y()+o.height() <= low, (name, o.property('text'), o.y()+o.height())
+for on in (0, 1):
+    for auto in (0, 1):
+        root.setProperty('wireless', on); root.setProperty('autoStart', auto); QTest.qWait(20); inside('airExplain', 230); inside('explain', 540)
+        view.grabWindow().save(str(base/f'out/air-settings-{on}{auto}.png'))
+    calls.clear(); press('airSwitch'); assert calls == [13 if on else 12], calls
+root.setProperty('autoStart', 0); root.setProperty('running', 1); root.setProperty('joined', 1); calls.clear(); press('airSwitch'); assert not calls
+for key, value in dict(running=0, joined=0, page=0).items(): root.setProperty(key, value)
+QTest.qWait(20); check_layout(); view.grabWindow().save(str(base/'out/air-0-idle.png')); calls.clear(); press('connect'); assert calls == [1]
+base_ = dict(running=1, step=2, blue=1, blueStep=2, stage=0, lineUp=0, pairAgain=0, joined=0, live=0, now=0, asksWifi=0, waited=0, mainPictures=0, hotspot=0)
+shows = [('1-ready', {}, 0), ('1-hotspot', dict(hotspot=3), 0), ('2-internet', dict(stage=1), 0), ('2-long', dict(stage=1, waited=100), 0), ('3-hotspot', dict(stage=2), 1), ('3-wifi', dict(stage=3, asksWifi=1), 1), ('4-phone', dict(stage=4), 2),
+         ('5-pair', dict(stage=4, pairAgain=1), 2), ('6-found', dict(stage=4, lineUp=1), 3), ('6-long', dict(stage=5, lineUp=1, waited=70), 3), ('7-joined', dict(stage=5, lineUp=1, joined=1), 4), ('8-on', dict(stage=5, lineUp=1, joined=1, now=1, live=1), 5), ('9-gone', dict(stage=5, joined=1, live=1), 4),
+         ('end-nobody', dict(running=2, blue=2), None), ('end-failed', dict(running=2, blue=2, blueStep=9), None), ('end-good', dict(running=2, blue=2, blueStep=9, live=1, mainPictures=5), None), ('end-crash', dict(running=2, blue=3), None)]
+for name, change, at in shows:
+    state = dict(base_, **change); late = state.pop('waited')
+    for key, value in state.items(): root.setProperty(key, value)
+    root.setProperty('waited', late); root.setProperty('lineCount', 1); QTest.qWait(30)
+    assert not find(root, 'terminal').isVisible() and (at is None or root.property('airNow') == at), (name, root.property('airNow'))
+    check_layout(); words = find(root, 'words'); listed = find(root, 'airSteps'); assert not listed.isVisible() or words.y()+words.height() <= listed.y()-10, (name, words.y()+words.height())
+    assert listed.y()+listed.height() <= find(root, 'connect').y()-10
+    view.grabWindow().save(str(base/f'out/air-{name}.png'))
+    calls.clear()
+    if name == '3-wifi': press('airWifi'); assert calls == [11]; calls.clear()
+    press('connect'); assert calls == ([5] if state['blue'] == 1 else [1]), (name, calls)
+    if state['blue'] == 1: assert root.property('stopping') == 1; press('connect'); assert calls == [5]; root.setProperty('stopping', 0)
+for key, value in dict(kept, wireless=0, blue=0, lineCount=0, stage=0, lineUp=0, pairAgain=0, hotspot=0, page=0, details=1).items(): root.setProperty(key, value)
 # The wireless test, line by line
 places = {k: root.property(k) for k in ('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 'running')}
 for key, value in zip(('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 'running', 'page', 'libraries', 'blue', 'blueStep', 'lineCount'), (1, 10, 56, 748, 856, 1, 2, 0, 1, 9, 0)):
@@ -154,7 +184,7 @@ for key, value in zip(('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 
 was = {k: root.property(k) for k in ('playing', 'blueStep')}; root.setProperty('playing', 0)
 terminal = find(root, 'terminal')
 assert not terminal.isVisible()
-lines = [(1, 0), (24, 0), (2, 2), (4, 0), (2, 3), (2, 4), (2, 6), (2, 7), (5, 1), (6, 0), (7, 1), (10, 1), (25, 0x1080), (20, 0x801), (21, 0x800), (22, 0x1008), (2, 9), (8, 1), (8, 2), (29, 0), (12, 1), (8, 3), (8, 4), (26, 0), (28, 0), (28, 2), (30, 1), (35, 77 << 16 | 55 << 8 | 1), (36, 20 << 16 | 10 << 8 | 2), (38, 18 << 16 | 34 << 8 | 1), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 2), (47, 0), (48, 0), (49, 0), (31, 1), (32, 0), (33, 0), (34, 0), (27, 0), (11, 1), (10, 0), (11, 0), (13, 0), (14, 1), (14, 0), (15, 0), (23, 0), (16, 0)]
+lines = [(1, 0), (24, 0), (2, 2), (4, 0), (2, 3), (2, 4), (2, 6), (2, 7), (5, 1), (6, 0), (7, 1), (10, 1), (25, 0x1080), (20, 0x801), (21, 0x800), (22, 0x1008), (2, 9), (8, 1), (8, 2), (29, 0), (12, 1), (8, 3), (8, 4), (26, 0), (28, 0), (28, 2), (30, 1), (35, 77 << 16 | 55 << 8 | 1), (36, 20 << 16 | 10 << 8 | 2), (38, 18 << 16 | 34 << 8 | 1), (39, 0), (40, 0), (41, 0), (42, 0), (43, 0), (44, 0), (45, 0), (46, 2), (47, 0), (48, 0), (49, 0), (50, 0), (51, 0), (31, 1), (32, 0), (33, 0), (34, 0), (27, 0), (11, 1), (10, 0), (11, 0), (13, 0), (14, 1), (14, 0), (15, 0), (23, 0), (16, 0)]
 def show(rows):
     for at, (what, more) in rows:
         for key, value in (('lineAt', at*7), ('line', what << 24 | more), ('testSeconds', at*7), ('lineCount', at+1)): root.setProperty(key, value)

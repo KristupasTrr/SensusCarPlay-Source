@@ -9,7 +9,7 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "2.0.4 test"
+    property string version: "2.0.6 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -76,6 +76,39 @@ Item {
          blueStep===6 ? "the iPhone accepted us, but did not ask for CarPlay." : blueStep===7 ? "the car did not give us its hotspot." :
          knocks===1 ? "the iPhone called us over Wi-Fi, but our answer did not get back." : far>=4 ? "the iPhone agreed to connect, but did not reach us." : far>=2 ? "the iPhone was found on the hotspot, but did not agree to connect." : far===1 ? "a device on the hotspot answered, but no iPhone with CarPlay." : "nothing on the hotspot answered the radio.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test)."))
     // The wireless test, line by line: lineCount goes up when another one is there. line: what <<24 | a number (bluetooth.cpp, lever.h, watch.h)
+    // CarPlay without a cable for the driver: what is done now and what to do. Each single step is in the report, and on the screen of the test
+    property int wireless: 0                             // the switch in the settings
+    property int details: 0                              // the test was started, not Connect
+    property int stage: 0                                // steps.h
+    property int lineUp: 0
+    property int pairAgain: 0
+    property int waited: 0                               // seconds in this stage
+    property int trouble: 0                              // a line of the test that the driver has to hear of
+    property bool air: !!blue && !details
+    property bool ready: !!wireless && !blue && running!==1
+    onStageChanged: waited=0
+    Timer { running: blue===1; repeat: true; interval: 1000; onTriggered: waited+=1 }
+    property var airSays: blue===1 ?
+        (stopping ? ["Disconnecting", "The car gets its internet back. This takes a few seconds."] :
+         now ? (mainError ? ["Display unavailable", "The iPhone is connected, but its picture cannot be shown. Tap Disconnect and try again."] : ["Connected", "CarPlay runs without a cable."]) :
+         trouble===41 || trouble===45 ? ["Check the car’s internet", "Someone changed the source of the car’s internet. Tap Cancel, set it to the SIM card and connect again."] :
+         live ? ["Disconnected", "The iPhone may come back by itself. If not, tap Disconnect and connect again."] :
+         joined ? ["Almost there", "Unlock the iPhone and allow CarPlay if it asks."] :
+         !stage ? (hotspot>1 ? ["Turn on the hotspot", "Open the car’s Wi-Fi hotspot settings and turn the hotspot on."] : ["Getting ready", "This takes a few seconds."]) :
+         stage===1 ? ["Waiting for the internet", waited>90 ? "The car still has no internet. Check in its settings that it uses the SIM card." : "The car goes online first. After starting the car this can take a minute."] :
+         stage===2 ? ["Preparing the hotspot", "The iPhone leaves the car’s Wi-Fi for a moment and comes back by itself."] :
+         stage===3 ? ["Restart the iPhone’s Wi-Fi", "On the iPhone open Settings > Wi-Fi. Turn it off, wait 5 seconds and turn it on. Then tap the button below."] :
+         stage===4 && !lineUp ? (pairAgain ? ["Pair the iPhone again", "The iPhone did not answer. On it open Settings > Bluetooth, choose the car’s details and Forget This Device. Then pair it with the car again."] :
+             ["Connect the iPhone", "On the iPhone open Settings > Bluetooth and tap the car. If it is connected already, disconnect it and tap it again."]) :
+         waited>60 ? ["Still connecting", "Check that the iPhone is on the car’s Wi-Fi hotspot, and unlock it."] : ["iPhone found", "Connecting now. Keep the iPhone unlocked with Wi-Fi on."]) :
+        stopping || mainPictures ? ["Disconnected", "Tap Connect to use CarPlay again."] :
+        blue===3 ? ["Connection failed", "The app stopped unexpectedly. Tap Try again."] :
+        blueStep<2 ? ["Connection failed", "Bluetooth in the car did not start. Try again, or restart the radio."] :
+        blueStep===2 ? ["Pair the iPhone again", "The iPhone did not answer. Forget the car in its Bluetooth settings, pair it again and tap Try again."] :
+        ["Connection failed", "The iPhone did not finish connecting. Check that its Wi-Fi is on and it uses the car’s hotspot. Then tap Try again."]
+    // Name and whether it is done. The first one that is not is what goes on now
+    property var airSteps: [["Car internet", stage>1], ["Car hotspot", stage>3], ["iPhone on Bluetooth", !!lineUp || stage===5 || !!joined], ["iPhone on Wi-Fi", !!joined], ["CarPlay", !!now]]
+    property int airNow: { for(var i=0;i<5;i++) if(!airSteps[i][1]) return i; return 5 }
     property int lineAt: 0
     property int line: 0
     property int lineCount: 0
@@ -83,7 +116,7 @@ Item {
     property int stopping: 0
     property int asksWifi: 0                             // the driver is to switch the phone's Wi-Fi off and on, and to say so
     property int lineShut: 0
-    property bool terminal: big && !!blue && lineCount>0 && !lineShut
+    property bool terminal: big && !!blue && !!details && lineCount>0 && !lineShut
     function clock(s) { return Math.floor(s/60)+":"+(s%60<10 ? "0" : "")+s%60 }
     function way(v) { return ["none","the radio","the car's Wi-Fi","the SIM card"][v&3] }
     // text, and its colour: 0 plain, 1 good, 2 bad, 3 the car's own words
@@ -125,12 +158,14 @@ Item {
         case 41: return ["SET THE CAR'S INTERNET BACK TO ITS SIM CARD, then start the test again",2];
         case 42: return ["iPhone has the hotspot's name, 12 seconds for it to join",0];
         case 43: return ["The module has not opened the way yet",2];
-        case 44: return ["NOW connect the iPhone over Bluetooth. Its Wi-Fi: the car's hotspot",3];
+        case 44: return ["NOW, on the iPhone: Settings > Bluetooth, tap the car. There is no need to forget it",3];
         case 45: return ["The car's internet was changed: CarPlay without a cable needs it on Bluetooth. Press Stop test",2];
         case 46: return ["The car calls the paired iPhone over Bluetooth, call "+v+". Keep it unlocked",0];
         case 47: return ["Waiting until the car has internet from its SIM card, about a minute. Do not connect the iPhone yet",3];
         case 48: return ["The car has internet. ON THE IPHONE: Settings > Wi-Fi, turn it OFF, wait 5 seconds, turn it ON. Then press the button below",3];
         case 49: return ["Thank you. The iPhone gets 12 seconds to join the hotspot",0];
+        case 50: return ["The car has internet. Its hotspot is switched off and on, so that the iPhone joins it anew",0];
+        case 51: return ["The hotspot is on again, the iPhone should join it by itself",1];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
         }
@@ -138,8 +173,9 @@ Item {
     }
     property var lines: []
     onLineCountChanged: {
-        if(!lineCount) { lines=[]; stopping=0; lineShut=0; return }
+        if(!lineCount) { lines=[]; stopping=0; lineShut=0; trouble=0; return }
         var s=sentence(line>>24&127,line&0xffffff);
+        if((line>>24&127)===41 || (line>>24&127)===45) trouble=line>>24&127;
         lines=lines.concat([[clock(lineAt),s[0],s[1]]]);
         log.positionViewAtEnd();
     }
@@ -179,17 +215,18 @@ Item {
     property int page: 0                                 // 0 the first screen, 1 settings, 2 test
     property bool settings: big && page>0
     onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
-    property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
+    property string words: libraries && running!==1 && blue!==1 ? libraryGuide : air ? airSays[1] : blue ? blueGuide : ready ? "Keep Bluetooth and Wi-Fi on in the iPhone, then tap Connect. No cable is needed." : guide
     // Keep graphics static and use the system font on the head unit.
     property color surface: "#1c1c1e"
     property color secondary: "#b1b1ba"
     property color accent: "#64b2ff"
     property color warning: "#ffb340"
     property color positive: "#42df80"
-    property bool failed: running===3 || running===4 || (running===2 && !live) ||
-                          !!mainError || blue===3 || libraries>=3
+    property bool failed: libraries>=3 || !!mainError || (air ? blue===3 || !!trouble || !!pairAgain || (blue===2 && !stopping && !mainPictures) :
+                          !ready && (running===3 || running===4 || (running===2 && !live) || blue===3))
     property string headline: libraries && running!==1 && blue!==1 ?
                                   ["", "Saving files", "Files saved", "USB drive needed", "Copy failed"][libraries] :
+                              air ? airSays[0] : ready ? "Connect wirelessly" :
                               blue ? (blue===1 ? "Wireless test" : "Test complete") :
                               running===1 ? (saving ? "Saving report" : step<2 ? "Getting ready" :
                                   now ? (mainError ? "Display unavailable" : "Connected") :
@@ -266,7 +303,7 @@ Item {
             visible: big && page===0
             anchors.fill: parent
             Image {
-                id: illustration
+                id: illustration; visible: !air || blue!==1
                 anchors.horizontalCenter: parent.horizontalCenter
                 // Leave room for multiline diagnostics without moving the button.
                 y: Math.min(Math.round(parent.height*0.19), connectButton.y-illustration.height-heading.height-instructions.height-84)
@@ -274,7 +311,7 @@ Item {
             }
             Text {
                 id: heading
-                anchors.horizontalCenter: parent.horizontalCenter; y: illustration.y+illustration.height+42
+                anchors.horizontalCenter: parent.horizontalCenter; y: air && blue===1 ? 140 : illustration.y+illustration.height+42
                 color: "white"; font.pixelSize: 46; font.bold: true; text: headline
             }
             Text {
@@ -285,20 +322,51 @@ Item {
                 color: failed ? warning : secondary; text: words
             }
             Rectangle {
+                objectName: "airSteps"; visible: air && blue===1 && !asksWifi && !stopping
+                x: 64; y: 366; width: parent.width-128; height: 272; radius: 24; color: surface
+                Repeater {
+                    model: 5
+                    Item {
+                        x: 28; y: 11+index*50; width: parent.width-56; height: 50
+                        Rectangle { width: parent.width; height: 1; visible: index>0; color: "#35353a" }
+                        Rectangle {
+                            anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; radius: 9
+                            color: airSteps[index][1] ? positive : "transparent"; border.width: airSteps[index][1] ? 0 : 3; border.color: index===airNow ? accent : "#5b5b63"
+                        }
+                        Text { x: 40; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 25; font.bold: index===airNow; color: index>airNow && !airSteps[index][1] ? secondary : "white"; text: airSteps[index][0] }
+                        Text {
+                            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 22
+                            color: airSteps[index][1] ? positive : accent; text: airSteps[index][1] ? "Ready" : index===airNow ? "In progress" : ""
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                objectName: "airWifi"; visible: air && blue===1 && !stopping && !!asksWifi
+                x: 64; y: 450; width: parent.width-128; height: 96; radius: 48; color: airWifiTap.pressed ? "#0055b7" : "#076bdf"
+                Text { anchors.centerIn: parent; font.pixelSize: 32; font.bold: true; color: "white"; text: "iPhone Wi-Fi is on again" }
+                MouseArea { id: airWifiTap; anchors.fill: parent; onClicked: { asksWifi=0; root.probe(11) } }
+            }
+            Rectangle {
                 id: connectButton; objectName: "connect"
+                property bool red: running===1 || (air && blue===1)
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.bottom: parent.bottom; anchors.bottomMargin: 102
                 width: parent.width-128; height: 96; radius: 48
-                color: !start.enabled ? surface : running===1 ? (start.pressed ? "#652527" : "#3e1a1e") :
+                color: !start.enabled ? surface : connectButton.red ? (start.pressed ? "#652527" : "#3e1a1e") :
                        start.pressed ? "#0055b7" : "#076bdf"
                 Text {
                     anchors.centerIn: parent; font.pixelSize: 32; font.bold: true
-                    color: !start.enabled ? secondary : running===1 ? "#ff7572" : "white"
-                    text: actionText
+                    color: !start.enabled ? secondary : connectButton.red ? "#ff7572" : "white"
+                    text: air ? (blue===1 ? (stopping ? "Please wait…" : now || live ? "Disconnect" : "Cancel") : stopping || mainPictures ? "Connect" : "Try again") : ready ? "Connect" : actionText
                 }
                 MouseArea {
                     id: start
-                    anchors.fill: parent; enabled: canConnect
-                    onClicked: { libraries=0; root.probe(running===1 ? 3 : 1) }
+                    anchors.fill: parent; enabled: air && blue===1 ? !stopping : canConnect
+                    onClicked: {
+                        libraries=0;
+                        if(air && blue===1) { stopping=1; root.probe(5); return }
+                        details=0; stopping=0; root.probe(running===1 ? 3 : 1)
+                    }
                 }
             }
             Row {
@@ -310,7 +378,7 @@ Item {
                 }
                 Text {
                     font.pixelSize: 22; color: secondary
-                    text: (blue===1 ? "Wireless" : "USB") + (now ? " connected" : running===1 || blue===1 ? " active" : " idle") +
+                    text: (blue===1 || ready || air ? "Wireless" : "USB") + (now ? " connected" : running===1 || blue===1 ? " active" : " idle") +
                           (autoStart ? "   •   Auto-start on" : "")
                 }
             }
@@ -337,6 +405,25 @@ Item {
             x: 32; y: 212; width: parent.width-64; height: parent.height-212
             Rectangle {
                 width: parent.width; height: 100; radius: 24; color: surface
+                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 28; color: "white"; text: "Wireless CarPlay" }
+                Rectangle {
+                    objectName: "airSwitch"
+                    property bool may: libraries!==1 && blue!==1 && !(running===1 && joined)
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
+                    color: wireless ? "#30c85a" : "#525257"; opacity: may ? 1 : 0.5
+                    Rectangle { x: wireless ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: parent.may; onClicked: root.probe(wireless ? 13 : 12) }
+                }
+            }
+            Text {
+                objectName: "airExplain"
+                x: 22; y: 114; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 22; color: secondary
+                text: blue===1 || (running===1 && joined) ? "Disconnect CarPlay first to change this." :
+                      wireless ? "On. Connect uses Bluetooth and the car’s Wi-Fi hotspot, and the app does not look for a cable. While CarPlay runs, the car’s own internet comes from the iPhone." :
+                                 "Off. CarPlay uses the cable. Turn it on to connect over Bluetooth and the car’s Wi-Fi hotspot."
+            }
+            Rectangle {
+                y: 236; width: parent.width; height: 100; radius: 24; color: surface
                 Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 28; color: "white"; text: "Start with the car" }
                 Rectangle {
                     objectName: "switch"
@@ -347,10 +434,11 @@ Item {
                 }
             }
             Text {
-                objectName: "explain"
-                x: 22; y: 120; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 24; color: autoFailed ? warning : secondary
+                id: explain; objectName: "explain"
+                x: 22; y: 356; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 22; color: autoFailed ? warning : secondary
                 text: autoFailed===2 ? "It went off by itself: the app did not open the last two times it was started with the car. You can turn it on again." :
                           autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
+                          wireless ? (autoStart ? "On (experimental)." : "Off.")+" It works with the cable only. Without a cable tap Connect each time." :
                           autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
                                       "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
             }
@@ -428,8 +516,8 @@ Item {
                             enabled: libraries!==1 && (index===3 ? running!==1 || blue===1 : blue!==1 && (index===2 ? running!==1 : index ? over || blue>1 : canConnect))
                             onClicked: {
                                 if(index!==1) libraries=0;
-                                if(index===3) root.probe(5);
-                                else if(index!==2) root.probe(index ? 2 : running===1 ? 3 : 1);
+                                if(index===3) { if(blue===1) stopping=1; else { details=1; stopping=0 } root.probe(5) }
+                                else if(index!==2) { if(!index) { details=0; stopping=0 } root.probe(index ? 2 : running===1 ? 3 : 1) }
                                 else if(sure) { sure=0; root.probe(4) }
                                 else sure=1;
                             }

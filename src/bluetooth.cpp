@@ -30,7 +30,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 2.0.4-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.6-beta");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -73,9 +73,12 @@ extern "C" int ihu_main(void) {
             if(!switchTold) { switchTold=1; shared::tellScreen(42,0); }
         }
         hotspot::keep=lever::waiting && !lever::go;
-        if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
+        if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,hotspot::again,hotspot::devices,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
         b.asks=lever::waiting && steps::now==steps::Wifi;
         if(lever::waiting && steps::now==steps::Go) lever::go=1;
+        const unsigned stage=steps::stage(lever::waiting,lever::direct || lever::state==lever::Not); const bool line=blue::open_ && blue::told_,late=!status.joined && steps::pair(GetTickCount(),stage,line);
+        if(stage!=b.stage || line!=(b.line!=0) || late!=(b.pair!=0)) ihu_log(L"[screen] stage %u, the phone's line %u, pair it again: %u",stage,(unsigned)line,(unsigned)late);
+        b.stage=stage; b.line=line; b.pair=late;
         if(made && !setAt) setAt=lookAt;
         lever::opened=opened!=0;                          // from then on the module is told nothing more
         // The way closes when the driver takes another source for the car's internet, and CarPlay ends with it (logi63)
@@ -115,7 +118,7 @@ extern "C" int ihu_main(void) {
     watch::over=1; if(eye) { WaitForSingleObject(eye,3000); CloseHandle(eye); }
     shared::tellScreen(16,0);
     hotspot::over=1;
-    if(side) { WaitForSingleObject(side,3000); CloseHandle(side); }
+    if(side) { for(int i=0;i<80 && WaitForSingleObject(side,100);i++) b.beat=GetTickCount()-begun+1; CloseHandle(side); }
     shared::area->stop=1;                                 // the receiver has nobody to wait for now
     b.step=blue::best; b.error=blue::code;
     __atomic_store_n(&b.done,1u,__ATOMIC_RELEASE);

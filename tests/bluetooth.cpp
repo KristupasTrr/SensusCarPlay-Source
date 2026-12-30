@@ -6,7 +6,7 @@
 #include "../src/traces.h"
 #include <algorithm>
 using Bytes=std::vector<unsigned char>;
-static int net30a=-1; static unsigned clock_=1000; DWORD GetTickCount() { return clock_; } static void phone(); void Sleep(DWORD ms) { clock_+=ms; phone(); } static DWORD lastError; DWORD GetLastError() { return lastError ? lastError : 126; } void SetLastError(DWORD e) { lastError=e; } BOOL CloseHandle(HANDLE) { return 1; }
+static int net30a=-1; static unsigned toldOff; static unsigned clock_=1000; DWORD GetTickCount() { return clock_; } static void phone(); void Sleep(DWORD ms) { clock_+=ms; phone(); } static DWORD lastError; DWORD GetLastError() { return lastError ? lastError : 126; } void SetLastError(DWORD e) { lastError=e; } BOOL CloseHandle(HANDLE) { return 1; }
 static std::string said; void ihu_log(const wchar_t *f,...) { wchar_t b[400]; std::wstring s(f); for(size_t i=0;(i=s.find(L"%s",i))!=s.npos;i+=3) s.replace(i,2,L"%ls"); va_list v; va_start(v,f); vswprintf(b,400,s.c_str(),v); va_end(v); for(wchar_t *p=b;*p;p++) said+=(char)*p; said+='\n'; }
 static bool there=true; HANDLE LoadLibraryW(const wchar_t *n) { return std::wstring(n)==L"btapi4.dll" && !there ? 0 : (HANDLE)1; }
 // The chip: a register is chosen and then read or written
@@ -18,7 +18,7 @@ BOOL WriteFile(HANDLE,const void *p,DWORD n,DWORD *g,void*) { if(reg==0x20) aske
 static int wifi=2,refuses,mute; static std::vector<int> extra; static unsigned toldOn; static std::vector<Bytes> post; static unsigned process[64]={0,0x3c}; static bool made; static wchar_t queueName[40];
 static void *i_get() { return made ? process : 0; } static void i_make(void*) { made=true; } static void *q_new(void *p) { return p; } static int q_open(void*,const wchar_t *n,unsigned size,unsigned count) { wcscpy(queueName,n); assert(size==0x2000 && count==1); return 1; }
 static void put32(Bytes &b,size_t at,unsigned v) { for(int i=0;i<4;i++) b[at+i]=(unsigned char)(v>>8*i); }
-static int i_ask(const void *to,int c,unsigned,unsigned,unsigned kind,unsigned n,const unsigned char *d) { assert(to==(void*)0x77); if(mute) return 0; if(kind==2) { assert(c==0x400 && n==4 && *d==2); ++toldOn; if(!refuses) wifi=2; return 0; }
+static int i_ask(const void *to,int c,unsigned,unsigned,unsigned kind,unsigned n,const unsigned char *d) { assert(to==(void*)0x77); if(mute) return 0; if(kind==2) { assert(c==0x400 && n==4 && (*d==2 || *d==0) && !d[1] && !d[2] && !d[3]); if(!*d) { ++toldOff; if(!refuses) wifi=0; return 0; } ++toldOn; if(!refuses) wifi=2; return 0; }
     Bytes b(34+(c==0x40b ? 0x70 : 4)); put32(b,0,0x100a); put32(b,14,c); put32(b,26,0x20); put32(b,30,(unsigned)b.size()-34); if(c==0x400) put32(b,34,wifi); else if(c!=0x40b) { assert(!kind && !n && !d); extra.push_back(c); put32(b,34,6); if(c==0x30a) { if(net30a<0) put32(b,26,0xe0); else put32(b,34,(unsigned)net30a); } } else { put32(b,34,1); strcpy((char*)&b[38],"My Car"); strcpy((char*)&b[34+0x25],"secret-key"); put32(b,34+0x68,1); } post.push_back(b); return 0; }
 static int q_get(void*,unsigned char *to,unsigned cap,unsigned *got,unsigned ms) { if(post.empty()) { clock_+=ms; return 3; } assert(post[0].size()<=cap); memcpy(to,post[0].data(),post[0].size()); *got=post[0].size(); post.erase(post.begin()); return 0; }
 HANDLE CreateThread(void*,DWORD,DWORD(*f)(void*),void *a,DWORD,DWORD*) { f(a); return (HANDLE)3; }
@@ -133,6 +133,11 @@ int main() {
     net30a=0; hotspot::keep=true; wait(8000); assert(extra.size()>=5 && extra.back()==0x30a && hotspot::online==0); net30a=1; wait(6000); assert(hotspot::online==1); hotspot::keep=false; { const size_t n=extra.size(); wait(9000); assert(extra.size()<=n+1); }
     fresh(0,0); wait(1500); assert(toldOn==1 && !hotspot::ready()); wait(8000); assert(hotspot::ready() && toldOn==1 && hotspot::state()==1);
     fresh(1,1); wait(40000); assert(toldOn==2 && !hotspot::ready() && hotspot::state()==3); wifi=2; wait(8000); assert(hotspot::ready());      // by hand, later
+    // Off and on for steps.h: off for some 4 s, and never left off, also when the test is stopped meanwhile. One that does not go off is told to go on all the same
+    fresh(2,0); toldOff=0; wait(9000); hotspot::again=1; wait(3000); assert(toldOff==1 && !toldOn && wifi==0 && hotspot::again==2 && !hotspot::ready()); wait(9000); assert(toldOff==1 && toldOn==1 && wifi==2 && hotspot::again==4 && hotspot::ready());
+    fresh(2,1); toldOff=0; hotspot::again=0; wait(9000); hotspot::again=1; wait(20000); assert(toldOff==1 && toldOn==1 && hotspot::again==5);
+    fresh(2,0); toldOff=0; hotspot::again=0; wait(9000); hotspot::again=1; wait(1000); assert(wifi==0); hotspot::over=1; hotspot::run(0); assert(wifi==2 && toldOn==1 && hotspot::again==3);
+    hotspot::again=1; hotspot::run(0); assert(toldOff==1 && wifi==2); hotspot::over=0; hotspot::again=0;
     fresh(2,0); mute=1; wait(25000); assert(!hotspot::ready() && hotspot::state()==2);
     // The car's own page: program 2 is WLAN
     { unsigned *l=pageMemory[0]+1; l[0x80/4]=3; auto *w=(WORD*)l+(0x88+256)/2; const char *n="WLAN"; for(int i=0;i<5;i++) w[i]=(WORD)n[i];

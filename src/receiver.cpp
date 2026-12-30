@@ -112,7 +112,7 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 2.0.4-test%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 2.0.6-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
@@ -216,7 +216,9 @@ static wchar_t app[260];
 static bool may; static volatile unsigned worked;
 static DWORD serve(void*) {
     for(int i=0;i<100 && !service::state;i++) Sleep(100);
-    if(may) work(true);
+    // With "Connect without a cable" the phone is not looked for on the cable, and the hotspot is left alone until the driver taps Connect
+    if(may && boot::there(boot::in(base,L"wireless"))) ihu_log(L"[service] without a cable: waits for the app");
+    else if(may) work(true);
     ihu_log_end();                                        // the next receiver puts the report aside
     worked=1;
     return 0;

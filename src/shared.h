@@ -23,7 +23,7 @@ struct Area {
     unsigned opened,reloaded,regain;                     // when the window was opened anew after a choice, when the radio was told to read its tiles anew (reopen.h), 0 never; how often the source is to be asked back (voice.h)
     unsigned moved;                                      // when the window last came to a place on the screen (main.cpp)
     unsigned calls;                                      // that went to another output (voice.h)
-    struct { unsigned stop,step,error,beat,done,hotspot,devices,knocks,tries,way,far,asks,said; } blue; // CarPlay without a cable (bluetooth.h, hotspot.h). asks: the phone's Wi-Fi is to be switched off and on, said: it was (steps.h)
+    struct { unsigned stop,step,error,beat,done,hotspot,devices,knocks,tries,way,far,asks,said,stage,line,pair; } blue; // CarPlay without a cable (bluetooth.h, hotspot.h). asks: the phone's Wi-Fi is to be switched off and on, said: it was (steps.h). stage: 0 getting ready, then steps::now+1; line: the phone has its line for CarPlay open; pair: it did not come, pairing anew may help
     // on: the app wants it without a cable. The rest is what the phone is told of the receiver; known: it is there
     struct { unsigned on,known,port; char id[40],mac[18]; unsigned char number[6]; } air;
     struct { unsigned n,at[128],what[128],phone; } screen;     // the wireless test, for the screen: when, and what (main.qml) <<24 | a number
@@ -38,7 +38,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea28");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea30");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
