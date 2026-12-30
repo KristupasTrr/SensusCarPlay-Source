@@ -201,5 +201,5 @@ does not get back.
 ## What the program writes
 
 Into its own folder `data` on the radio, and the reports also to a USB stick if one is plugged in ([live.h](../src/live.h), since 1.0.15: from the first line on, read from the file in the radio every two seconds): the report, its own key, the keys of paired phones, and notes for putting the driver display back. **Clear
-data** deletes them. **Copy programs to USB** copies the programs that speak with the car's connectivity module to your USB stick, for looking at them at home; they may hold the name and password of your hotspot. If the driver display could not be used, the report may come with copies of the radio's libraries and of the
-navigation's memory, to find out why. **These belong to Volvo and may contain where you were: keep them to yourself.**
+data** deletes them. **Copy programs to USB** copies the programs that speak with the car's connectivity module to your USB stick, for looking at them at home; they may hold the name and password of your hotspot.
+**These belong to Volvo: keep them to yourself.** Nothing of them is copied without that button.

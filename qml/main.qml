@@ -50,7 +50,6 @@ Item {
     property int mapDisplay: 0
     property int soundKind: 0
     property int sounded: 0
-    property int saving: 0
     property int soundError: 0
     property int wiped: 0
     property int sure: 0
@@ -92,7 +91,7 @@ Item {
     property string guide: running===4 ? "The receiver did not start." :
         running===3 ? "The receiver stopped unexpectedly. Save the report to a USB stick (Settings, Test)." :
         running===2 ? (problem ? "The receiver could not begin." : live ? "Disconnected." : joined ? "The iPhone joined but did not finish connecting." : phone ? "The iPhone was found but did not connect." : "The car did not see the iPhone.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test).") :
-        running===1 ? (saving ? "Saving the report and files for analysis. Do not remove the USB stick." : step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
+        running===1 ? (step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
                        now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : soundError ? "iPhone connected, but the car's sound output does not work. Trying again." : "iPhone connected.") :
                        live ? "The iPhone disconnected. Plug it in again or stop the receiver." :
                        joined ? "The iPhone is connecting. Unlock it and allow CarPlay." :
@@ -132,7 +131,7 @@ Item {
     property string headline: libraries && running!==1 && blue!==1 ?
                                   ["", "Saving files", "Files saved", "USB drive needed", "Copy failed"][libraries] :
                               blue ? (blue===1 ? "Wireless test" : "Test complete") :
-                              running===1 ? (saving ? "Saving report" : step<2 ? "Getting ready" :
+                              running===1 ? (step<2 ? "Getting ready" :
                                   now ? (mainError ? "Display unavailable" : "Connected") :
                                   live ? "Disconnected" : joined || phone ? "Connecting" : "Plug in your iPhone") :
                               failed ? "Connection failed" : running ? "Disconnected" : "Connect your iPhone"
