@@ -9,7 +9,11 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "1.0.17 beta"
+    property int resizeEnabled: 0
+    property int tileVideo: 0
+    property int videoWidth: 0
+    property int videoHeight: 0
+    property string version: "1.0.18 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -172,7 +176,7 @@ Item {
             }
         }
         Column {
-            visible: !big
+            visible: !big && !tileVideo
             anchors.centerIn: parent; width: parent.width-72; spacing: 22
             Text {
                 visible: pane.height>300
@@ -286,6 +290,22 @@ Item {
                           autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
                                       "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
             }
+            Rectangle {
+                objectName: "resizeSwitch"
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 128
+                width: parent.width; height: 80; radius: 22; color: surface
+                opacity: resizeTap.enabled ? 1 : 0.5
+                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "Live CarPlay tile (experimental)" }
+                Rectangle {
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                    color: resizeEnabled ? positive : "#525257"
+                    Rectangle { x: resizeEnabled ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                }
+                MouseArea {
+                    id: resizeTap; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1
+                    onClicked: root.probe(resizeEnabled ? 12 : 11)
+                }
+            }
             Text {
                 x: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-44
                 wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
@@ -373,13 +393,15 @@ Item {
         // The host draws the phone's picture over this.
         Rectangle {
             objectName: "carplay"
-            anchors.fill: parent; visible: !!playing && big; z: 1; color: "black"
+            x: Math.floor((parent.width-width)/2); y: Math.floor((parent.height-height)/2)
+            width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
+            visible: !!playing && (big || !!tileVideo); z: 1; color: "black"
             Text { anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
             // As Qt 5.1 has it. It says nothing of a finger that leaves while there are more than maximumTouchPoints,
             // so all of them are let in and the third is left out here.
             MultiPointTouchArea {
                 id: finger; objectName: "fingers"
-                anchors.fill: parent; enabled: !!full
+                anchors.fill: parent; enabled: !!full || !!tileVideo
                 minimumTouchPoints: 1; maximumTouchPoints: 10
                 property var slots: ({})                 // which of the two a touch is
                 // One number for one finger: x, y, 1 down and 3 moves, and which of the two it is.
@@ -392,7 +414,8 @@ Item {
                             if(!bits || used===3) continue;
                             slots[id]=used&1;
                         }
-                        var x=Math.max(0,Math.min(747,Math.floor(p.x*748/width))), y=Math.max(0,Math.min(855,Math.floor(p.y*856/height)));
+                        var rows=tileVideo ? 480 : 856;
+                        var x=Math.max(0,Math.min(747,Math.floor(p.x*748/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
                         root.probe(0x1000000+x+y*1024+bits*0x100000+slots[id]*0x800000);
                         if(!bits) delete slots[id];
                     }
@@ -403,7 +426,7 @@ Item {
                 onCanceled: tell(touchPoints,0)
             }
         }
-        // A touch anywhere in the tile opens the whole screen, nothing else.
-        MouseArea { id: larger; anchors.fill: parent; z: 3; enabled: !full && !!nativeHost; onClicked: root.wantsFullScreen() }
+        // A touch outside live video still opens the whole screen.
+        MouseArea { id: larger; anchors.fill: parent; z: tileVideo ? 0 : 3; enabled: !full && !!nativeHost; onClicked: root.wantsFullScreen() }
     }
 }
