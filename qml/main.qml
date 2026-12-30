@@ -274,7 +274,7 @@ Item {
                     width: (parent.width-14)/3; height: 62; radius: 16; x: 5+index*(width+2); y: 5
                     color: page===leads ? "#444449" : tabTap.pressed ? "#303034" : "transparent"
                     Text {
-                        anchors.centerIn: parent; font.pixelSize: 25; font.bold: page===leads
+                        anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 25; font.bold: page===leads
                         color: "white"; text: ["General","Driver display","Test"][index]
                     }
                     MouseArea { id: tabTap; anchors.fill: parent; onClicked: page=leads }
@@ -341,7 +341,7 @@ Item {
                         property bool can: libraries!==1 && (index!==1 || mapView===0)
                         width: parent.width; height: 116; radius: 22; color: surface; opacity: can ? 1 : 0.5
                         Text { x: 22; y: 10; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
-                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 13; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
+                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 13; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
                         Repeater {
                             model: choice.words.length
                             Rectangle {
@@ -349,7 +349,7 @@ Item {
                                 width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 56; radius: 16
                                 x: 10+index*(width+8); y: 50
                                 color: choice.chosen===index ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
-                                Text { anchors.centerIn: parent; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
+                                Text { anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
                                 MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(256+choice.setting*16+index) }
                             }
                         }
@@ -361,7 +361,7 @@ Item {
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Map zoom" }
                     Text {
                         objectName: "zoomWords"
-                        anchors.right: parent.right; anchors.rightMargin: 104; width: 210; horizontalAlignment: Text.AlignHCenter
+                        anchors.right: parent.right; anchors.rightMargin: 104; width: 200; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14
                         anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 23; color: mapZoom===5 ? secondary : "white"
                         text: mapZoom===5 ? "Standard" : mapZoom<5 ? (5-mapZoom)+" further away" : (mapZoom-5)+" closer"
                     }

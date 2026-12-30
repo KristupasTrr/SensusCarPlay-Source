@@ -92,7 +92,7 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             calls.clear()
             for setting, many in ((0, 3), (1, 4), (3, 3)):
                 for k in range(many):
-                    b = find(root, f'map{setting}{k}'); assert b.childItems()[0].width() < b.width()-8, (setting, k); press(f'map{setting}{k}')
+                    b = find(root, f'map{setting}{k}'); assert b.childItems()[0].property('paintedWidth') < b.width()-8, (setting, k); press(f'map{setting}{k}')
             press('zoom0'); press('zoom1'); press('mapEta')
             assert calls == [256, 257, 258, 272, 273, 274, 275, 304, 305, 306, 324, 326, 288], calls
             for key, value in dict(mapView=1, mapSide=3, mapEta=0, mapSize=2, mapZoom=0).items(): root.setProperty(key, value)
