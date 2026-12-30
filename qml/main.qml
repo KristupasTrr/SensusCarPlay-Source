@@ -17,7 +17,7 @@ Item {
     property int videoY: 0
     // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
     // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
-    property string version: "2.0.7 beta"
+    property string version: "2.0.10 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -90,6 +90,7 @@ Item {
     property int stage: 0                                // steps.h
     property int lineUp: 0
     property int pairAgain: 0
+    property int calls: 0                                // the car calls an iPhone that has been here before
     property int waited: 0                               // seconds in this stage
     property int trouble: 0                              // a line of the test that the driver has to hear of
     property bool air: !!blue && !details
@@ -107,6 +108,7 @@ Item {
          stage===2 ? ["Preparing the hotspot", "The iPhone leaves the car’s Wi-Fi for a moment and comes back by itself."] :
          stage===3 ? ["Restart the iPhone’s Wi-Fi", "On the iPhone open Settings > Wi-Fi. Turn it off, wait 5 seconds and turn it on. Then tap the button below."] :
          stage===4 && !lineUp ? (pairAgain ? ["Pair the iPhone again", "The iPhone did not answer. On it open Settings > Bluetooth, choose the car’s details and Forget This Device. Then pair it with the car again."] :
+             calls ? ["Looking for your iPhone", "The car calls it by itself. Keep Bluetooth and Wi-Fi on. If nothing happens, tap the car in the iPhone’s Bluetooth settings."] :
              ["Connect the iPhone", "On the iPhone open Settings > Bluetooth and tap the car. If it is connected already, disconnect it and tap it again."]) :
          waited>60 ? ["Still connecting", "Check that the iPhone is on the car’s Wi-Fi hotspot, and unlock it."] : ["iPhone found", "Connecting now. Keep the iPhone unlocked with Wi-Fi on."]) :
         stopping || mainPictures ? ["Disconnected", "Tap Connect to use CarPlay again."] :
@@ -448,7 +450,8 @@ Item {
                 x: 22; y: 270; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: autoFailed ? warning : secondary
                 text: autoFailed===2 ? "It went off by itself: the app did not open the last two times it was started with the car. You can turn it on again." :
                           autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
-                          wireless ? (autoStart ? "On (experimental)." : "Off.")+" It works with the cable only. Without a cable tap Connect each time." :
+                          wireless && autoStart ? "On (experimental). The app looks for your iPhone by itself about a minute after the car is started. Connect once by hand first. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car." :
+                          wireless ? "Off. Experimental: turn it on to have the car look for your iPhone by itself when you get in." :
                           autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
                                       "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
             }

@@ -37,12 +37,12 @@ static int set(U value) { const u8 v[4]={(u8)value,0,0,0}; return load() ? api.r
 static int tellBluetooth(U on) { const u8 v[4]={(u8)on,0,0,0}; return load() ? api.notify(api.telematics,(int)Bluetooth,0,0,5,4,v) : -1; }
 static wchar_t *mark(const wchar_t *base) { static wchar_t file[320]; check::path(file,base,L"internet-source"); return file; }
 // For the length of the test (lever.h). The mark comes first, so that a test cut short is seen.
-static int take(const wchar_t *base) {
+static int take(const wchar_t *base,bool again=false) {     // again: it is switched already, and the mark stays whatever is answered
     HANDLE f=CreateFileW(mark(base),GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);
     if(f==INVALID_HANDLE_VALUE) return -2;
     CloseHandle(f);
     const int e=set(Phone);
-    if(e) DeleteFileW(mark(base));
+    if(e && !again) DeleteFileW(mark(base));
     return e;
 }
 static int giveBack(const wchar_t *base,bool sure=true) { const int e=set(SIM); if(!e && sure) DeleteFileW(mark(base)); return e; }      // sure: the mark can go

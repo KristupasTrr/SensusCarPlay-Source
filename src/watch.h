@@ -13,6 +13,7 @@ enum : U { From=0x850000, To=0xb00000, Page=4096, Links=0xe3bb4, Space=0x1800, L
 static BOOL (*readOf)(HANDLE,const void*,void*,DWORD,DWORD*);
 static void (*say)(U,U);                                  // for the screen: a number for what it is, and one more
 static volatile U over,able,gate;                         // able: gate can be read. gate: whom the module has told the radio to take for the internet, 0 to 3 as below; 1: the radio itself
+static volatile U refusedAt;                              // when the module said no to a source for the internet (30f)
 static volatile U baseline;                          // baseline: what was there before the test is known
 static HANDLE program[2];                                 // Telematics, CommManager
 static U lines;
@@ -45,6 +46,7 @@ static void message(const u8 *m) {
     if((m[7]!=8 && m[7]!=9) || !(kind<=6 || kind==0x70 || kind==0xe0)) return;
     for(U i=0;i<seenCount && i<128;i++) if(seen[i][0]==command && seen[i][1]==key) return;
     seen[seenCount%128][0]=command; seen[seenCount++%128][1]=key;
+    if(baseline && command==15 && kind==0xe0) refusedAt=GetTickCount()|1;
     if(lines++<Lines) ihu_log(L"[watch] %s3%s%x number %x, kind %x, data %x%s",L"message ",command<16 ? L"0" : L"",command,number,kind,data,baseline ? L"" : L" (from before)");
     if(say && baseline && (command==8 || command==15 || command==16 || command==17) && (kind==2 || (kind>=4 && kind<=6) || kind==0xe0)) say(kind==2 ? 20 : kind==4 ? 21 : kind==0xe0 ? 22 : 25,command<<8|(command==8 ? data>>6 : data));
 }

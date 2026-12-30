@@ -23,6 +23,7 @@ static struct {
 alignas(8) static U face[512],box[64];                    // objects of the radio's, with more room than they take
 static char name[34],key[66];
 static volatile U known,asking,over,devices,band;
+static volatile U confirmed;                              // 0x30f: the module has told since this was cleared that the car's internet comes over Bluetooth (3)
 static volatile int online=-1;                            // 0x30a: 1 the car has internet, 0 not, -1 not known
 static volatile bool keep;                                // it is asked for again and again
 static volatile U again;                                  // switched off and on for steps.h: 1 to be done, 2 told to go off, 3 told to go on, 4 on again, 5 it did not go off
@@ -101,6 +102,7 @@ static void answered(const u8 *m,U n) {
         U v[4]={};
         if(size<=16 && size<=n-34) memcpy(v,m+34,size);
         if(command==0x30a) { static int before=-2; const int is=good && size>=4 ? (v[0] ? 1 : 0) : -1; if(is>=0) online=is; if(is==before) continue; before=is; }
+        if(command==0x30f && good && size>=4) confirmed=v[0]==3;
         ihu_log(L"[hotspot] %x says: result %d, kind %x, %u bytes: %x %x %x %x",command,(int)word(m+10),word(m+26),size,v[0],v[1],v[2],v[3]);
     }
 }
@@ -182,7 +184,7 @@ static void step() {
         }
         else if(again!=2 && (mode==0 || mode==1) && switches<2 && (!switches || t-switchAt>15000)) { q=2; ++switches; switchAt=t; modeAt=t-1000; }
         else if(!modeAt || (int)(t-modeAt)>(again==2 ? 1000 : mode==2 ? 10000 : 2000)) { q=1; modeAt=t|1; }
-        else if(!nameAt || (int)(t-nameAt)>(again>2 ? 2000 : 5000)) { q=0; nameAt=t|1; }
+        else if(!nameAt || (int)(t-nameAt)>(again>2 || keep ? 2000 : 5000)) { q=0; nameAt=t|1; }
         // Last, when all that is needed is there: a question that is never answered would hold up the others
         if(q<0 && known && mode==2 && reads<Mores && (!readAt || (int)(t-readAt)>1000)) { q=(int)(Read+reads++); readAt=t|1; }
         if(q<0 && keep && reads==Mores && (int)(t-readAt)>2500) { q=(int)(Read+1); readAt=t|1; }

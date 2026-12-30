@@ -29,7 +29,7 @@ static int i_tell(const void*,int c,unsigned a,unsigned b,unsigned kind,unsigned
 void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::map<std::wstring,void*> f={{L"CreateIpForwardEntry",(void*)n_add},{L"DeleteIpForwardEntry",(void*)n_drop},{L"AddIPAddress",(void*)n_address},{L"DeleteIPAddress",(void*)n_unaddress},{L"IcmpCreateFile",(void*)e_open},{L"IcmpSendEcho",(void*)e_echo},{L"IcmpCloseHandle",(void*)e_close},
     {L"GetIpForwardTable",(void*)n_routes},{L"GetIpStatistics",(void*)n_none},{L"GetTcpStatistics",(void*)n_none},{L"GetAdaptersInfo",(void*)n_cards},{L"GetTcpTable",(void*)n_links},{L"?GetInstance@IPI_ExternalInterface@@KAPAV1@XZ",(void*)i_get},{L"??_FIPI_ExternalInterface@@QAAXXZ",(void*)i_make},{L"?RequestTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z",(void*)i_ask},{L"?RequestCancelDataProfileConnect@IPI_BT@@SA?AW4IPI_RESULT@@XZ",(void*)i_cancel},{L"?NotifyTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z",(void*)i_tell},{L"?IPI_APLNAME_TELEMATICS@@3VNString@@B",(void*)2}}; auto i=f.find(n); assert(i!=f.end()); return i->second; }
 static wchar_t base[]=L"\\q\\"; static bool blueToo;
-static void fresh() { using namespace lever; state=over=0; context=0; routed=switched=direct=false; said.clear(); disk.clear(); addresses.clear(); table={usual()}; source_=2; asks=0; claims=0; toldOn=0; lever::go=1; lever::waiting=false; lever::claimed=false; lever::opened=0; first="198.18.34.1"; refused=noAddress=0; wantCost=21; good=net(198,18,32,1); places::extra[0]=0; }
+static void fresh() { using namespace lever; state=over=0; context=0; routed=switched=direct=false; said.clear(); disk.clear(); addresses.clear(); table={usual()}; source_=2; asks=0; claims=0; toldOn=0; lever::go=1; lever::waiting=false; lever::claimed=false; lever::opened=0; lever::confirmed=1; lever::moved=lever::anew=false; lever::refusedAt=0; first="198.18.34.1"; refused=noAddress=0; wantCost=21; good=net(198,18,32,1); places::extra[0]=0; }
 static void clean() { assert(!toldOn); assert(source_==2 && addresses.empty() && table.size()==1 && !table[0].to && disk.empty() && !places::extra[0]); }
 int main() {
     const unsigned box=net(198,18,32,1),out=net(198,18,48,17); static std::vector<unsigned> by; unsigned began=0;
@@ -50,6 +50,12 @@ int main() {
     blueToo=false;
     fresh(); lever::opened=1; go(9000); clean(); assert(claims==2);                                                    // the way is open: told once, and taken back
     cancels_=0; fresh(); go(30000); clean(); assert(cancels_>40 && cancels_<=81);                                     // the car does not get to ask the phone: twelve seconds, not longer
+    // The module does not take the switch: told again, three times at most, and not once it has taken it
+    fresh(); lever::confirmed=0; go(60000); clean(); assert(asks==5 && lever::moved); fresh(); { const unsigned b=clock_; tick=[&]{ lever::confirmed=clock_-b<5000; if(clock_-b>60000) lever::over=1; }; lever::run(base); tick=nullptr; clean(); assert(asks==2); } fresh(); lever::confirmed=0; go(12000); clean(); assert(asks==3);
+    // It says no: told again soon, and not each time it is seen
+    fresh(); lever::confirmed=0; { const unsigned b=clock_; tick=[&]{ if(clock_-b>4000 && !lever::refusedAt) lever::refusedAt=clock_; if(asks==2 && !lever::confirmed) { assert(clock_-b<7500); lever::confirmed=1; } if(clock_-b>40000) lever::over=1; }; lever::run(base); tick=nullptr; clean(); assert(asks==3); }
+    // The phone has not come: all is put back, made once more when it is told so, and put back at the end
+    fresh(); { const unsigned b=clock_; bool again=false,waits=false; tick=[&]{ const unsigned t=clock_-b; if(t>20000 && !again) { again=true; assert(lever::state==lever::Set && source_==3); lever::anew=true; } if(again && lever::waiting && !lever::go) { clean(); if(t>60000) { waits=true; lever::confirmed=1; lever::go=1; } } if(t>90000 && !lever::over) { assert(lever::state==lever::Set && source_==3 && addresses.size()==1); lever::over=1; } }; lever::run(base); tick=nullptr; assert(waits && !lever::anew); clean(); assert(asks==4); }
     // It waits for the phone, and nothing is changed until then
     fresh(); lever::go=0; { const unsigned b=clock_; tick=[&]{ if(!lever::go) assert(source_==2 && !asks && !claims && addresses.empty() && table.size()==1); if(clock_-b>20000) { assert(lever::waiting || lever::go); lever::go=1; } if(clock_-b>30000) lever::over=1; }; lever::run(base); tick=nullptr; assert(asks==2); clean(); }
     fresh(); lever::go=0; { tick=[&]{ lever::over=1; }; lever::run(base); tick=nullptr; assert(!asks); clean(); }
@@ -67,12 +73,16 @@ int main() {
       // The car switches its hotspot, and tells who is in it
       steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(60000); assert(news==V{47} && !steps::open() && !again);
       online=1; on(500); assert(again==1 && news.back()==50 && !steps::open()); online=0; devices=0; again=2; on(9000); assert(steps::now==steps::Again && again==2); online=1;      // offline while it is off is no matter
-      again=4; on(500); assert(news.back()==51 && steps::open()); line=true; toldAt=t; on(40000); assert(steps::now==steps::Phone); devices=1; on(11000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
+      again=4; on(500); assert(news.back()==51 && steps::open()); line=true; toldAt=t; on(40000); assert(steps::now==steps::Phone); devices=1; on(4000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
       online=0; on(9000); assert(steps::now==steps::Go && news==(V{47,50,51}));                          // the switch itself takes the car offline
-      // It always says one device: half a minute. The phone connects only later: 12 s from then
+      // It always says one device: half a minute. The phone connects only later: 5 s from then
       fresh(1); on(500); again=4; on(500); line=true; toldAt=t; on(29000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
-      fresh(1); on(500); again=4; on(60000); assert(steps::now==steps::Phone); line=true; toldAt=t; on(11000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
+      fresh(1); on(500); again=4; on(60000); assert(steps::now==steps::Phone); line=true; toldAt=t; on(4000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
       fresh(1); on(500); devices=0; again=4; line=true; toldAt=t; on(59000); assert(steps::now==steps::Phone); on(3000); assert(steps::now==steps::Go);
+      // It left and came again while the hotspot went off and on (logi71): 5 s after it was told
+      fresh(1); on(500); again=2; devices=0; on(1000); again=3; devices=1; on(1000); again=4; on(60000); line=true; toldAt=t; on(4500); assert(steps::now==steps::Phone); on(1000); assert(steps::now==steps::Go);
+      // An empty hotspot goes off and on too: it may be off the air (logi72)
+      fresh(1); devices=0; on(500); assert(again==1);
       // Offline again after it: once more, and then the driver
       fresh(1); on(500); again=4; on(500); online=0; on(5000); assert(steps::now==steps::Online && news.back()==47); online=1; on(500); assert(again==1 && steps::now==steps::Again); again=4; on(500); online=0; on(500); online=1; on(500); assert(steps::now==steps::Wifi && news.back()==48);
       // It does not go off: the driver, however long that takes. A button pressed too early does not count
@@ -81,6 +91,9 @@ int main() {
       steps::begin(); assert(!steps::stage(false,false) && steps::stage(true,false)==1 && steps::stage(false,true)==4);
       steps::now=steps::Phone; assert(steps::stage(true,false)==4); steps::now=steps::Go; assert(steps::stage(false,false)==5);
       assert(!steps::pair(1000,4,false) && !steps::pair(45000,4,false) && steps::pair(47000,4,false) && !steps::pair(48000,4,true) && !steps::pair(49000,4,false) && !steps::pair(93000,4,false) && steps::pair(95000,4,false) && !steps::pair(96000,5,false));
+      // A phone that is known does not wait for the internet; when it does not come, that is seen once
+      fresh(0); steps::quick=true; on(500); assert(again==1 && news==V{50}); devices=0; again=2; on(4000); again=4; on(500); assert(steps::open()); on(1000); devices=1; on(500); line=true; toldAt=t; on(2000); assert(steps::now==steps::Phone); on(1000); assert(steps::now==steps::Go && news==(V{50,51}));
+      assert(!steps::failed(t,0,false) && !steps::failed(t+11000,t,false) && steps::failed(t+13000,t,false) && !steps::failed(t+13000,t,true)); steps::quick=false; assert(!steps::failed(t+13000,t,false));
       fresh(-1); on(19000); assert(steps::now==steps::Online); on(2000); assert(steps::now==steps::Again); }
     for(const char *s:{"10.77","192.168"}) assert(said.find(s)==said.npos);
     puts("OK");

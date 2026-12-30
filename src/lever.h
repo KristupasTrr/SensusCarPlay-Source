@@ -25,6 +25,11 @@ using u8=unsigned char; using U=unsigned;
 enum : U { Net=192u<<24|168u<<16|55u<<8, NetMask=0xffffff00u, Box=198u<<24|18u<<16|32u<<8|1, Ours=10u<<24|77u<<16|55u<<8|1 };
 enum : U { Idle=0, Working=1, Set=2, Not=3 };
 struct Row { U to,mask,policy,by,card,type,from,age,as,cost[5]; };       // MIB_IPFORWARDROW
+static volatile U confirmed;                                     // the module has told that the internet comes over Bluetooth now (hotspot.h)
+static volatile bool anew;                                      // all is to be put back and made once more (steps.h, failed)
+static volatile U refusedAt;                                    // when the module last said no to a source (watch.h)
+static volatile bool moved;                                     // the source was switched, and the hotspot goes off the air when it is put back
+enum : U { Retry=8000, Soon=2500, Retries=3 };                              // ms: after which the module is told once more
 static volatile U state,over,opened,go;                          // go: the phone is in the hotspot, the source may be switched
 static struct {
     U (*add)(const Row*),(*drop)(const Row*),(*address)(U,U,U,U*,U*),(*unaddress)(U);
@@ -147,7 +152,7 @@ static bool make(const wchar_t *base,Row &way) {
     ihu_log(L"[lever] the car's internet is to come over Bluetooth: %d (0 is good)",e);
     show(5,(U)!e);
     if(e) return false;
-    switched=true; switchedAt=GetTickCount(); askedAt=switchedAt-1000;
+    switched=moved=true; switchedAt=GetTickCount(); askedAt=switchedAt-1000;
     claim();
     noPhone();
     // The radio takes its default route away by itself. Ours come after that.
@@ -157,11 +162,10 @@ static bool make(const wchar_t *base,Row &way) {
     Sleep(200);
     return address(way) && (there || route(way,traces::turned(Box)) || route(way,way.by));      // by the hotspot's box first: so it was when a guest came through (logi51)
 }
-static DWORD run(void *b) {
-    const wchar_t *base=(const wchar_t*)b;
+static void once(const wchar_t *base) {
     Row way={};
     state=Working;
-    if(!library() || !make(base,way)) { if(!over) show(15); undo(base); state=Not; return 0; }
+    if(!library() || !make(base,way)) { if(!over) show(15); undo(base); state=Not; return; }
     show(6);
     memcpy(places::extra,"10.77.55.1",11);
     state=Set;
@@ -170,10 +174,21 @@ static DWORD run(void *b) {
     if(!yes && !direct && routed && row.by!=way.by) { if(!route(way,way.by)) route(way,traces::turned(Box)); yes=answers(); ihu_log(L"[lever] the hotspot answers the other way: %u",(U)yes); }
     show(7,(U)yes);
     traces::tell(L"with the lever");
-    // Again, if that was too early for the module
-    for(U t=GetTickCount(),n=0;!over;) { Sleep(50); noPhone(); if(switched && !opened && n<2 && GetTickCount()-t>(n ? 4000u : 1000u)) { ++n; claim(); } }
+    // Again, if that was too early for the module. When it says no, it takes it at the next asking (logi73: at once)
+    // It opens the way and gives up half a minute later when it does not take the switch: no phone got through then (logi72). In logi69 it took it a little later
+    U triedAt=GetTickCount(),tries=0; bool taken=false;             // once taken, the driver may choose another source
+    for(U t=GetTickCount(),n=0;!over && !anew;) { Sleep(50); noPhone(); if(confirmed) taken=true;
+        if(switched && !taken && tries<Retries && (GetTickCount()-triedAt>Retry || (GetTickCount()-triedAt>Soon && refusedAt && (int)(refusedAt-triedAt)>0))) { ++tries; triedAt=switchedAt=GetTickCount(); ihu_log(L"[lever] the module has not taken the switch, told again (%u): %d (0 is good)",tries,source::take(base,true)); claim(); }
+        if(switched && !opened && n<2 && GetTickCount()-t>(n ? 4000u : 1000u)) { ++n; claim(); } }
     undo(base);
-    return 0;
+}
+static DWORD run(void *b) {
+    for(;;) {
+        once((const wchar_t*)b);
+        if(over || !anew || state==Not) { anew=false; return 0; }
+        ihu_log(L"[lever] all is put back, and made once more");
+        go=0; confirmed=0; refusedAt=0; state=Working; anew=false;
+    }
 }
 // At a start, before anything else: what a test cut short has left
 static void repair() { if(library()) inside(0,true); }

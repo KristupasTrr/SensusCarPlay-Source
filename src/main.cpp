@@ -190,7 +190,7 @@ public:
     if(b.beat!=blueBeat) { blueBeat=b.beat; blueAt=GetTickCount(); }
     if(__atomic_load_n(&b.done,__ATOMIC_ACQUIRE)) blue=2; else if(GetTickCount()-blueAt>15000) { blue=3; shared::area->stop=1; }
     if(blue==1 && running>1) b.stop=1;
-    set("hotspot",(int)b.hotspot); set("knocks",(int)b.knocks); set("far",(int)b.far); set("asksWifi",b.asks && !b.said); set("stage",(int)b.stage); set("lineUp",(int)b.line); set("pairAgain",(int)b.pair);
+    set("hotspot",(int)b.hotspot); set("knocks",(int)b.knocks); set("far",(int)b.far); set("asksWifi",b.asks && !b.said); set("stage",(int)b.stage); set("lineUp",(int)b.line); set("pairAgain",(int)b.pair); set("calls",(int)b.calls);
     set("blueStep",(int)b.step); set("blueError",(int)b.error); set("blue",blue);
   }
   unsigned currentArea() const { return shared::area ? __atomic_load_n(&shared::area->confirmed,__ATOMIC_ACQUIRE) : 0; }
@@ -239,7 +239,7 @@ public:
       const bool serving=shared::area && shared::area->serving && (int)(now-shared::area->serving)<5000;
       const int how=boot::opened(g_base,g_dir,serving);
       set("autoStart",how==1); set("autoFailed",how==2 ? 2 : 0);
-      if(how==1 && !running && blue!=1 && !wireless) { ihu_log(L"[host] start with the car: listening for the phone"); onProbe(1); }
+      if(how==1 && !running && blue!=1) { ihu_log(L"[host] start with the car: listening for the phone"); onProbe(1); }
     }
     if(!shared::area) return;
     const bool with=running==1 && shared::area->status.now;
@@ -266,7 +266,7 @@ public:
       const bool done=boot::set(g_base,g_dir,what==7),now=boot::wanted(g_base);
       ihu_log(L"[host] start with the car: %s%s",now ? L"on" : L"off",done ? L"" : L", it could not be changed");
       set("autoStart",now); set("autoFailed",!done); autoAt=0;
-      if(what==7 && done && running!=1 && blue!=1 && !wireless) onProbe(1);      // from now on, not only from the next start
+      if(what==7 && done && running!=1 && blue!=1) onProbe(1);      // from now on, not only from the next start
       return;
     }
     if(what==12 || what==13) {
@@ -335,7 +335,7 @@ public:
     changedAt=GetTickCount();
     state(1);
     if(!air) return;
-    set("blueStep",0); set("blueError",0); set("hotspot",0); set("knocks",0); set("far",0); set("asksWifi",0); set("stage",0); set("lineUp",0); set("pairAgain",0);
+    set("blueStep",0); set("blueError",0); set("hotspot",0); set("knocks",0); set("far",0); set("asksWifi",0); set("stage",0); set("lineUp",0); set("pairAgain",0); set("calls",0);
     wsprintfW(path,L"%sSensusCarPlayBluetooth.exe",g_dir);
     if(ihu_spawn(path,0)) { blue=1; blueAt=GetTickCount(); }
     else { ihu_log(L"[host] the wireless test did not start, error %u",GetLastError()); blue=3; shared::area->stop=1; }

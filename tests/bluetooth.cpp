@@ -36,18 +36,18 @@ static int f_user(int (*f)(const unsigned char*),unsigned *u) { cb=f; ++users; *
 static int f_chan(unsigned u,unsigned most,unsigned z,unsigned ours,unsigned *s,unsigned *c,unsigned sec,unsigned cr) { assert(u==0x51 && most==0x7db && !z && sec==0x12 && cr==7 && !*s); *s=9+ours-blue::Ours; *c=0x1c+ours-blue::Ours; ++services; return 0; }
 static int f_end(unsigned u,unsigned s) { assert(u==0x51 && (s==9 || s==10)); --services; return 0; }
 static int f_rec(unsigned k,unsigned z,unsigned s,const unsigned char *n,const wchar_t *name,const wchar_t*,const wchar_t*,unsigned,unsigned *r) { assert(k==0x12 && !z && *name && (s==9 ? n[15]==0xff && n[4]==0xde : n[0]==0xec)); ++records; *r=1; return 0; }
-// The car's list of devices: a paired phone, headphones, a phone that is not paired, another paired one. And the call to one of them
-static int at_=-1; static unsigned answers_=0; static std::vector<unsigned> called; static bool list_=false;
-static int f_next(void *q,void *a) { assert(q && a); const unsigned d[][3]={{0x11,0x7a020c,1},{0x22,0x240404,1},{0x33,0x5a020c,0},{0x44,0x5a0204,1}}; if(!list_ || ++at_>=4) return 0x13; auto *o=(unsigned char*)a; memset(o,0,0x31c); memcpy(o,&d[at_][0],4); memcpy(o+0x1c,&d[at_][1],4); return 0; }
-static int f_first(void *q,void *a) { for(int i=0;i<0x14;i++) assert(!((unsigned char*)q)[i]); at_=-1; return f_next(q,a); }
-static int f_trust(unsigned h,unsigned *t) { *t=h!=0x33; return 0; }
+// The phone that opened a line, as the library tells it; its address made known, which gives a handle; and the call to it
+static std::vector<unsigned> called; static bool turnedBy; static unsigned handles=0x44; static int knows=0x81; static const unsigned char Mac[6]={1,2,3,4,5,6};
+static const unsigned char *f_device(unsigned line) { static unsigned char o[0x31c]; assert(line==0x1c || line==0x1d); memset(o,0,sizeof o); for(int i=0;i<6;i++) o[0x2b+i]=Mac[turnedBy?5-i:i]; return o; }
+static int f_know(const unsigned char *m,unsigned z,unsigned *h) { assert(!memcmp(m,Mac,6) && !z); *h=handles; return knows; }
+static std::vector<int> risks; static int kept;
 static int f_call(unsigned u,unsigned k,unsigned z,const unsigned char *n,unsigned h,const wchar_t *a,const wchar_t *b,const wchar_t *c,unsigned most,unsigned z2,unsigned sec,unsigned ours,unsigned *out) { assert(u==0x51 && k==0x12 && !z && n[15]==0xfe && n[4]==0xde && !*a && !*b && !*c && most==0x7db && !z2 && sec==0x12 && ours==blue::Ours+2); called.push_back(h); *out=0x40; return 2; }
 static int f_acc(unsigned c) { chan=c; line=true; return 2; } static int f_rej(unsigned) { return 0; } static int hung; static int f_close(unsigned c) { if(c==0x40 && chan!=0x40) { ++hung; return 0; } assert(c==chan); line=false; return 0; }
 static unsigned largest=2000,room=1u<<30,turn_; static int f_send(unsigned c,const unsigned char *p,unsigned n,unsigned) { assert(c==chan && line && n && n<=0x7db); static unsigned used; if(turn_!=clock_) { turn_=clock_; used=0; } if(n>largest || used+n>room) return 18; used+=n; heard.insert(heard.end(),p,p+n); return 2; }
 static int f_cred(unsigned,unsigned n) { credits+=n; return 0; } static int f_by(unsigned) { return 1; }
 void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::pair<std::wstring,void*> f[]={{L"DeviceIoControl",(void*)ctl},{L"??0NProcMsgReceiver@@QAA@XZ",(void*)q_new},{L"?Create@NProcMsgReceiver@@QAAHPB_WKG@Z",(void*)q_open},{L"?ReceiveMsg@NProcMsgReceiver@@QAA?AW4NPROC_MSG_RESULT@@PAEKPAKK@Z",(void*)q_get},
     {L"?GetInstance@IPI_ExternalInterface@@KAPAV1@XZ",(void*)i_get},{L"??_FIPI_ExternalInterface@@QAAXXZ",(void*)i_make},{L"?RequestTelematicsCommand@IPI_Unknown@@SA?AW4IPI_RESULT@@ABVNString@@HKKKKPAE@Z",(void*)i_ask},{L"?IPI_APLNAME_TELEMATICS@@3VNString@@B",(void*)0x77},
-    {L"CreateFileMappingW",(void*)c_make},{L"MapViewOfFile",(void*)c_map},{L"GetAdaptersInfo",(void*)n_cards},{L"GetTcpTable",(void*)n_links},{L"GetIpForwardTable",(void*)n_routes},{L"GetIpStatistics",(void*)n_ip},{L"GetTcpStatistics",(void*)n_tcp},{L"BTDDB_QueryStart",(void*)f_first},{L"BTDDB_QueryNext",(void*)f_next},{L"BTMON_IsDeviceTrusted",(void*)f_trust},{L"BTRF_ConnectToProfile",(void*)f_call},{L"BT_Startup",(void*)f_start},{L"BT_Cleanup",(void*)f_clean},{L"BTRF_RegisterUser",(void*)f_user},{L"BTRF_DeregisterUser",(void*)f_unuser},{L"BTRF_RegisterServerChannelEx",(void*)f_chan},{L"BTRF_DeregisterService",(void*)f_end},{L"BTRF_AddServiceRecord",(void*)f_rec},{L"BTRF_AcceptChannel",(void*)f_acc},{L"BTRF_RejectChannel",(void*)f_rej},{L"BTRF_CloseChannel",(void*)f_close},{L"BTRF_SendData",(void*)f_send},{L"BTRF_AdvanceCredit",(void*)f_cred},{L"BTRF_CreditFlowEnabled",(void*)f_by}}; for(auto &x:f) if(x.first==n) return x.second; assert(!"a name"); return 0; }
+    {L"CreateFileMappingW",(void*)c_make},{L"MapViewOfFile",(void*)c_map},{L"GetAdaptersInfo",(void*)n_cards},{L"GetTcpTable",(void*)n_links},{L"GetIpForwardTable",(void*)n_routes},{L"GetIpStatistics",(void*)n_ip},{L"GetTcpStatistics",(void*)n_tcp},{L"BTRF_GetRemoteDevice",(void*)f_device},{L"BTDDB_AddDevice",(void*)f_know},{L"BTRF_ConnectToProfile",(void*)f_call},{L"BT_Startup",(void*)f_start},{L"BT_Cleanup",(void*)f_clean},{L"BTRF_RegisterUser",(void*)f_user},{L"BTRF_DeregisterUser",(void*)f_unuser},{L"BTRF_RegisterServerChannelEx",(void*)f_chan},{L"BTRF_DeregisterService",(void*)f_end},{L"BTRF_AddServiceRecord",(void*)f_rec},{L"BTRF_AcceptChannel",(void*)f_acc},{L"BTRF_RejectChannel",(void*)f_rej},{L"BTRF_CloseChannel",(void*)f_close},{L"BTRF_SendData",(void*)f_send},{L"BTRF_AdvanceCredit",(void*)f_cred},{L"BTRF_CreditFlowEnabled",(void*)f_by}}; for(auto &x:f) if(x.first==n) return x.second; assert(!"a name"); return 0; }
 // The phone, written from the packets of LIVI
 static unsigned char mine,theirs; static int story,refuse; static unsigned stage,visits; static Bytes texts; static bool marked,synced; static std::vector<unsigned> got; static unsigned receipts,starts; static Bytes wifiText,startText,channels;
 static unsigned char sum(const unsigned char *p,size_t n) { unsigned char s=0; while(n--) s=(unsigned char)(s-*p++); return s; }
@@ -55,18 +55,19 @@ static Bytes pack(unsigned control,unsigned session,const Bytes &d) { const size
 static unsigned over_; static void give(const Bytes &b,size_t piece=7) { for(size_t i=0;i<b.size();i+=piece) event(5,over_,Bytes(b.begin()+i,b.begin()+std::min(b.size(),i+piece))); }
 static void say(unsigned id,const Bytes &d={}) { Bytes b={0x40,0x40,0,(unsigned char)(6+d.size()),(unsigned char)(id>>8),(unsigned char)id}; b.insert(b.end(),d.begin(),d.end()); ++mine; give(pack(0x40,10,b),200); }
 static bool has(const Bytes &b,unsigned id) { for(size_t i=6;i+4<=b.size();) { const unsigned n=b[i]<<8|b[i+1]; assert(n>=4 && i+n<=b.size()); if((unsigned)(b[i+2]<<8|b[i+3])==id) return true; i+=n; } return false; }
+static const char *tells="01:02:03:04:05:06";
 static void answer(const Bytes &b) {
     const unsigned id=b[4]<<8|b[5]; got.push_back(id);
     if(id==0x1d01) { assert(has(b,17) && has(b,0) && has(b,13)); if(refuse) { assert(has(b,24)==(std::count(got.begin(),got.end(),0x1d01u)==1)); --refuse; say(0x1d03,{0,4,0,24}); return; } say(0x1d02); say(0xaa00); }
     if(id==0xaa01) { assert(b.size()==6+4+908 && b[10]==0x30); Bytes q={0,24,0,0}; for(int i=0;i<20;i++) q.push_back((unsigned char)(i+1)); say(0xaa02,q); }
     if(id==0xaa03) { assert(b.size()==6+4+128 && b[10]==0x77 && asked.size()==20 && asked[19]==20); say(0xaa05); if(story!=3) { say(0x5702); say(0x4e0d,{0,5,0,0,1}); } }
-    if(id==0x5703) { wifiText=b; channels.push_back(b.back()); if(story!=6 && channels.size()==1) say(0x4300,{0,9,0,1,0,5,0,0,1}); }
+    if(id==0x5703) { wifiText=b; channels.push_back(b.back()); if(story!=6 && channels.size()==1) { Bytes a={0,31,0,1,0,5,0,0,1,0,22,0,1}; for(char c:std::string(tells)) a.push_back((unsigned char)c); a.push_back(0); say(0x4300,a); } }
     if(id==0x4301) { startText=b; ++starts; }
 }
 static void phone() {
     if(!started || story==2) return;
-    // 7: paired already, it never comes by itself; the second phone answers the car's call. 8: the first call is refused at once
-    if(story==7 || story==8) { static size_t seen; if(called.empty()) seen=0; if(!line && called.size()>seen) { seen=called.size(); if(story==8 && seen==1) { event(4,2); return; } if(called.back()==0x44) { chan=0x40; line=true; over_=2; mine=40; theirs=0; marked=synced=false; heard.clear(); texts.clear(); event(2,2); } } if(!line) return; } else over_=0;
+    // 7: paired already, it never comes by itself; it answers the car's second call. 8: the first call is refused at once
+    if(story==7 || story==8) { static size_t seen; if(called.empty()) seen=0; if(!line && called.size()>seen) { seen=called.size(); if(story==8 && seen==1) { event(4,2); return; } if(seen>1) { chan=0x40; line=true; over_=2; mine=40; theirs=0; marked=synced=false; heard.clear(); texts.clear(); event(2,2); } } if(!line) return; } else over_=0;
     if(!line) { if(stage) { stage=0; } if(visits<2 && clock_%1000<60) { ++visits; stage=1; mine=40; theirs=0; marked=synced=false; heard.clear(); texts.clear(); event(1,0); event(2,0); } return; }
     if(story==4 && visits==1 && marked) { line=false; event(4,0); stage=0; return; }       // it goes away in the middle and comes again
     const unsigned char M[]={0xff,0x55,2,0,0xee,0x10};
@@ -110,11 +111,17 @@ int main() {
     t=go(2); assert(best==Waiting && t>=Limit && t<Limit+1000);          // nobody comes
     t=go(3); assert(best==Trusted && t>45000 && t<60000);                // it does not want CarPlay
     go(4); assert(best==Started && visits==2 && records>=2);
-    assert(!blue::mayCall); blue::mayCall=true;           // off in the app
-    // The car calls: only paired phones, one after the other, and all goes on over that line. Nobody answers: not for ever, and nothing stays open
-    list_=true; called.clear(); hung=0; t=go(7); assert(best==Started && called==(std::vector<unsigned>{0x11,0x44}) && hung==1 && starts==1 && holds(wifiText,"My Car") && said.find("4 devices, 2 of them paired phones")!=said.npos);
-    called.clear(); hung=0; chan=0; t=go(8); assert(best==Started && called==(std::vector<unsigned>{0x11,0x44}) && !hung);
-    called.clear(); hung=0; chan=0; t=go(2); assert(best==Waiting && called.size()==MostCalls && hung==(int)MostCalls && t>=Limit); called.clear(); chan=0; go(1); assert(best==Started && !users && !services); list_=false;
+    // The car calls. The phone that came is remembered, once; anything else is not, and nobody is called who was not there
+    keep=[](const u8 *a) { assert(a[0]==(turnedBy?6:1) && a[5]==(turnedBy?1:6)); ++kept; }; risky=[](bool b) { risks.push_back(b); };
+    known=false; called.clear(); go(2); assert(called.empty() && risks.empty());
+    tells="01:02:03:04:05:07"; go(1); assert(!known && !kept); tells="01:02:03:04:05:0"; go(1); assert(!known); tells="01:02:03:04:05:06"; turnedBy=true; go(1); assert(known && kept==1 && whose[0]==6 && said.find("at 2b, from the end")!=said.npos); known=false; kept=0; turnedBy=false; go(1); assert(known && kept==1 && !memcmp(whose,Mac,6)); go(1); assert(kept==1 && called.empty());
+    // All goes on over the line of the call. The first one is not answered and closed, or refused at once: then the next comes sooner
+    hung=0; chan=0; t=go(7); assert(best==Started && called==(std::vector<unsigned>{0x44,0x44}) && hung==1 && starts==1 && holds(wifiText,"My Car") && risks==(std::vector<int>{1,0,0}));
+    called.clear(); hung=0; chan=0; t=go(8); assert(best==Started && called.size()==2 && !hung);
+    // Nobody answers: less often after a while, and nothing stays open
+    called.clear(); hung=0; chan=0; t=go(2); assert(best==Waiting && called.size()>=ManyCalls && called.size()<40 && hung==(int)called.size() && t>=Limit);
+    called.clear(); knows=5; go(2); assert(called.empty()); knows=0; handles=~0u; go(2); assert(called.empty()); handles=0x44; chan=0; go(1); assert(best==Started && !users && !services);
+    known=false;
     t=go(5); assert(t<4000 && best>=Waiting);                            // stopped
     go(1,0,2); assert(best==Started);                                    // busy at first
     go(1,0,99); assert(best==Starting && code==1); there=false; go(1); assert(best==Starting && code==126);
@@ -124,7 +131,7 @@ int main() {
     for(const char *s:{"before: route to any .0/0 by inside the car .1, card 3","before: route to hotspot .0/24 by hotspot .1, card 4","3 routes, 2 shown","came 102, for others 104, sent on 105, thrown away 107, taken 108, no route 112","from here 204, to here 205, failed 206, open 208"}) assert(said.find(s)!=said.npos);
     assert(said.find("at our door: another .0, state 4")!=said.npos && said.find("at our door")==said.rfind("at our door"));
     // ---- the hotspot: on already, off, one that does not go on, one that says nothing
-    lastError=0; auto fresh=[](int w,int r) { using namespace hotspot; known=0; mode=-1; onSince=began=refused=nameAt=modeAt=switchAt=switches=devices=0; memset(name,0,sizeof name); wifi=w; refuses=r; toldOn=0; post.clear(); };
+    lastError=0; auto fresh=[](int w,int r) { using namespace hotspot; hotspot::known=0; mode=-1; onSince=began=refused=nameAt=modeAt=switchAt=switches=devices=0; memset(name,0,sizeof name); wifi=w; refuses=r; toldOn=0; post.clear(); };
     auto wait=[](unsigned ms) { const unsigned from=clock_; while(clock_-from<ms) hotspot::step(); };
     fresh(2,0); wait(1000); assert(hotspot::ready() && !toldOn && !strcmp(hotspot::name,"My Car") && !strcmp(hotspot::key,"secret-key") && hotspot::devices==1 && !wcscmp(queueName,L"ipi_server_3C"));
     // Then the values for the report: read once each, after all that is needed

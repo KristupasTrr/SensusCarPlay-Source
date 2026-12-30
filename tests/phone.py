@@ -1,6 +1,6 @@
 """A pretended iPhone for tests/host.cpp, with the 'cryptography' package and plistlib as the second opinion.
 usage: phone.py <host program> <work folder>"""
-import hashlib, os, plistlib, socket, struct, subprocess, sys, time
+import hashlib, os, plistlib, select, socket, struct, subprocess, sys, time
 from cryptography.hazmat.primitives.asymmetric import x25519, ed25519, padding
 from cryptography.hazmat.primitives.asymmetric.utils import Prehashed
 from cryptography.hazmat.primitives import hashes, serialization
@@ -157,8 +157,11 @@ try:
                 assert (rect['originXPixels'], rect['originYPixels'], rect['widthPixels'], rect['heightPixels']) == (0, y, 912 if i else 748, height-y)
     a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == (88, 42, 464, 370), a
     assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (912 if tile else 748, 856, 640, 480) and d[111]['initialURL'].startswith('maps:')
-    assert all(x['audioOutputFormats'] == 0x800 for x in info['audioFormats'] if x['type'] == 101)    # of several the phone takes the lowest
-    assert info['features'] == 0x6144540380 and info['modes']['appStates'][1]['speechMode'] == -1.0 and len(info['audioFormats']) == 8 and all(x['type'] < 102 and x['audioOutputFormats'] < 0x1000 for x in info['audioFormats']) and len(info['hidDevices'][0]['hidDescriptor']) == 109
+    air = bool(os.environ.get('FOUR')); offered = {(x['type'], x['audioType']): (x['audioOutputFormats'], x.get('audioInputFormats', 0)) for x in info['audioFormats']}
+    if air:                                               # over Wi-Fi the phone wants Opus for a call
+        assert offered[100, 'telephony'] == offered[100, 'speechRecognition'] == (0x70000554, 0x70000554) and offered[100, 'media'] == (0x800, 0) and offered[101, 'default'] == (0x70000800, 0) and offered[102, 'media'] == (0x400000, 0), offered
+    else: assert all(x['audioOutputFormats'] == 0x800 for x in info['audioFormats'] if x['type'] == 101)    # of several the phone takes the lowest
+    assert info['features'] == 0x6144540380 and info['modes']['appStates'][1]['speechMode'] == -1.0 and len(info['audioFormats']) == 8+air and all(x['audioOutputFormats'] & ~(0x70000000 if air else 0) < 0x1000 for x in info['audioFormats'] if x['type'] < 102) and len(info['hidDevices'][0]['hidDescriptor']) == 109
     icon = info['oemIcons'][0]; assert info['oemIconVisible'] is True and info['oemIconLabel'] == 'SensusCarPlay' and icon['imageData'][:4] == b'\x89PNG' and struct.unpack('>II', icon['imageData'][16:24]) == (120, 120) == (icon['widthPixels'], icon['heightPixels'])
     l.ask('SETUP', 'rtsp://x/1', b'nope', 400); l.ask('SETUP', '/1', b'bplist00'+b'\xff'*60, 400)
     t = socket.socket(KIND, socket.SOCK_DGRAM); t.bind((HOME, 0)); t.settimeout(5)
@@ -262,6 +265,22 @@ try:
     for n in range(2):
         b = u.recv(3000); assert b[0] == 128 and b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*441) and struct.unpack('<Q', b[-8:])[0] == n, b[:12]
         assert struct.unpack('>441h', key.decrypt(bytes(4)+b[-8:], b[12:-8], b[4:12])) == tuple(range(n*441, n*441+441)) and len(b) < 1300
+    if air:
+        # The same in Opus: packets that tests/speech.cpp has made. The third is lost. The microphone comes back every 20 ms, on a clock of 48 kHz
+        l.ask('TEARDOWN', '/1', {'streams': [{'type': 100}]}); time.sleep(.1)
+        while select.select([u], [], [], .2)[0]: u.recv(3000)
+        c = l.ask('SETUP', '/1', {'streams': [{'type': 100, 'audioType': 'telephony', 'audioFormat': 0x20000000, 'framesPerPacket': 480, 'streamConnectionID': 78, 'dataPort': u.getsockname()[1]}]})['streams'][0]
+        data = open(work+'/data/voice', 'rb').read(); packets = []
+        while data: n = struct.unpack('<H', data[:2])[0]; packets.append(data[2:2+n]); data = data[2+n:]
+        key = ChaCha20Poly1305(hkdf(z, 'DataStream-Salt78', 'DataStream-Output-Encryption-Key'))
+        for n, body in enumerate(packets):
+            if n == 2: continue
+            h = struct.pack('>BBHI4s', 128, 100, n, n*960, b'ssrc'); k = struct.pack('<Q', n); u.sendto(h+key.encrypt(bytes(4)+k, body, h[4:])+k, (HOME, c['dataPort']))
+        key = ChaCha20Poly1305(hkdf(z, 'DataStream-Salt78', 'DataStream-Input-Encryption-Key'))
+        for n in range(2):
+            b = u.recv(3000); assert b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*960), b[:12]
+            assert 2 < len(key.decrypt(bytes(4)+b[-8:], b[12:-8], b[4:12])) < 400
+        time.sleep(.3); assert l.ask('POST', '/feedback')['streams'][0]['sampleRate'] == 48000
     l.ask('POST', '/command', {'type': 'requestUI'}); l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'x'*3000}})
     l.ask('POST', '/command', {'type': 'disableBluetooth', 'params': {'deviceID': 'AA:BB:CC:DD:EE:FF'}})
     owner = []
@@ -269,6 +288,19 @@ try:
     owner = [x['params']['resources'][0] if x['type'] == 'changeModes' else x['params']['hidReport'] if 'params' in x and 'hidReport' in x['params'] else x.get('hidReport') for x in owner if x['type'] != 'forceKeyFrame']
     assert [(x['resourceID'], x['transferType']) for x in owner if isinstance(x, dict)] == [(2, 3), (2, 4), (2, 3), (2, 1), (2, 2)], owner
     assert owner[0]['unborrowConstraint'] == 500 and owner[3]['takeConstraint'] == 500 and owner[3]['borrowConstraint'] == 100 and owner[5:] == [b'\1', b'\0'], owner
+    if air:
+        # Music in AAC on 102, while the call is there: it began last, so it is heard. The fourth packet is lost. Then it ends, and the call is heard again
+        c2 = l.ask('SETUP', '/1', {'streams': [{'type': 102, 'audioType': 'media', 'audioFormat': 0x400000, 'audioLatencyMs': 1000, 'streamConnectionID': 79, 'controlPort': u.getsockname()[1]}]})['streams'][0]
+        assert c2['type'] == 102 and c2['streamConnectionID'] == 79 and len({c['dataPort'], c2['dataPort'], c2['controlPort']}) == 3
+        data = open(work+'/data/music', 'rb').read(); packets = []
+        while data: n = struct.unpack('<H', data[:2])[0]; packets.append(data[2:2+n]); data = data[2+n:]
+        assert len(packets) == 12
+        key = ChaCha20Poly1305(hkdf(z, 'DataStream-Salt79', 'DataStream-Output-Encryption-Key'))
+        for n, body in enumerate(packets):
+            if n == 3: continue
+            h = struct.pack('>BBHI4s', 128, 102, n, n*1024, b'ssrc'); k = struct.pack('<Q', n); u.sendto(h+key.encrypt(bytes(4)+k, body, h[4:])+k, (HOME, c2['dataPort']))
+        time.sleep(.3); assert [(x['type'], x['sampleRate']) for x in l.ask('POST', '/feedback')['streams']] == [(100, 48000), (102, 44100)]
+        l.ask('TEARDOWN', '/1', {'streams': [{'type': 102}]}); assert [x['type'] for x in l.ask('POST', '/feedback')['streams']] == [100]
     l.ask('POST', '/command', {'type': 'modesChanged', 'params': {'resources': [{'resourceID': 1, 'entity': 1}, {'resourceID': 2, 'entity': 2, 'permanentEntity': 1}]}})
     l.ask('POST', '/command', {'type': 'duckAudio', 'params': {'durationMs': 250, 'volume': -14.5}}); l.ask('POST', '/command', {'type': 'unduckAudio', 'params': {'durationMs': 250}}); l.ask('POST', '/command', {'type': 'duckAudio', 'params': {'durationMs': -3, 'volume': -900}}); l.ask('POST', '/command', {'type': 'duckAudio'})
     l.ask('POST', '/command', {'type': 'modesChanged', 'params': {'long': 'y'*40000}}); l.ask('TEARDOWN', '/1', {'streams': [{'type': 100}]}); assert l.ask('POST', '/feedback') == b''
@@ -302,7 +334,8 @@ if tile:
     else:
         assert '[view] area 1 accepted: 0' in out
 st = out.rsplit('status ', 1)[1]
-assert f'main {n1} {canvas}x856 map {n2} 640x480 broken {n2} audio 6 ended 1' in st and 'paired 1 verified 1 chip 1 session 1 offers 1 live 1 events 1' in st, st
+if os.environ.get('FOUR'): loud = [int(x) for x in re.findall(r'(?:10|9) packets, 1 lost, the loudest (\d+)', out)]; aac = re.findall(r'stream 102: 11 packets, 1 lost, the loudest (\d+)', out); assert len(loud) == 1 and 6000 < loud[0] < 10000 and len(aac) == 1 and 6500 < int(aac[0]) < 14000 and '[sound] AAC: 0' in out and 'cannot' not in out.split('[sound] AAC: 0')[1].split('ends stream 102')[0] and '[sound] Opus: 0' in out and '[mic] Opus: 0' in out, (loud, out[-3000:])
+assert f'main {n1} {canvas}x856 map {n2} 640x480 broken {n2} audio {26 if os.environ.get('FOUR') else 6} ended 1' in st and 'paired 1 verified 1 chip 1 session 1 offers 1 live 1 events 1' in st, st
 p = struct.unpack('<3520h', open(work+'/data/sound', 'rb').read()[:7040]); music = lambda n: tuple(-300+1000*n+i for i in range(704))
 assert p[:1408] == music(0)+music(1) and p[1408:2112] == (0,)*704 and p[2112:3520] == music(3)+music(4) and all(x in out for x in ('borrowed from the phone: 1', 'gets its sound back: 1', 'taken from the phone: 1', 'way 2: 1', 'of the sound: 2, for good 1'))
 assert 'Private' not in out and my_id.decode() not in out

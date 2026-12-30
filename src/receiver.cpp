@@ -99,23 +99,23 @@ static unsigned openWall() {
 static bool early() { return GetTickCount()<180000; }
 static int work(bool byRadio) {
     static wchar_t file[320];
-    touchStack(10);
+    touchStack(16);                                       // Opus alone takes some 20 KB (speech.h)
     SetLastError(0);
     HANDLE only=CreateMutexW(0,FALSE,L"SensusCarPlayReceiverRun");
     if(GetLastError()==183) { if(only) CloseHandle(only); return 1; }
     ihu_log_end();
     path(file,base,L"odbiornik.txt");
-    // The reports of the last three runs stay, or the next start would wipe out what went wrong.
-    { static const wchar_t *const names[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"}; static wchar_t from[320],to[320];
+    // The reports of the last seven runs stay, or the next start would wipe out what went wrong.
+    { static const wchar_t *const names[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt",L"odbiornik-4.txt",L"odbiornik-5.txt",L"odbiornik-6.txt",L"odbiornik-7.txt"}; static wchar_t from[320],to[320];
       auto move=(BOOL(*)(const wchar_t*,const wchar_t*))GetProcAddressW(LoadLibraryW(L"coredll.dll"),L"MoveFileW");
-      path(to,base,names[3]); DeleteFileW(to);
-      for(int i=2;i>=0;i--) { path(from,base,names[i]); path(to,base,names[i+1]); if(move) move(from,to); }
+      path(to,base,names[7]); DeleteFileW(to);
+      for(int i=6;i>=0;i--) { path(from,base,names[i]); path(to,base,names[i+1]); if(move) move(from,to); }
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 2.0.7-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
-    static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"};
-    live::begin(base,reports,4,0);
+    ihu_log(L"[receiver] SensusCarPlay 2.0.10-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt",L"odbiornik-4.txt",L"odbiornik-5.txt",L"odbiornik-6.txt",L"odbiornik-7.txt"};
+    live::begin(base,reports,8,0);
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
@@ -217,9 +217,18 @@ static wchar_t app[260];
 static bool may; static volatile unsigned worked;
 static DWORD serve(void*) {
     for(int i=0;i<100 && !service::state;i++) Sleep(100);
-    // With "Connect without a cable" the phone is not looked for on the cable, and the hotspot is left alone until the driver taps Connect
-    if(may && boot::there(boot::in(base,L"wireless"))) ihu_log(L"[service] without a cable: waits for the app");
-    else if(may) work(true);
+    // Without a cable the other program is needed as well, as when the driver taps Connect (main.cpp). It waits for this one
+    if(may && boot::there(boot::in(base,L"wireless"))) {
+        static wchar_t path[320];
+        if(!shared::open()) ihu_log(L"[service] no memory to share");
+        else if(shared::area->blue.beat && !shared::area->blue.done) ihu_log(L"[service] the app connects already");
+        else {
+            memset(&shared::area->blue,0,sizeof shared::area->blue); memset(&shared::area->air,0,sizeof shared::area->air); memset(&shared::area->screen,0,sizeof shared::area->screen);
+            shared::area->status=Status{}; shared::area->air.on=1;
+            wsprintfW(path,L"%sSensusCarPlayBluetooth.exe",app);
+            if(ihu_spawn(path,0)) work(true); else ihu_log(L"[service] CarPlay without a cable did not start, error %u",GetLastError());
+        }
+    } else if(may) work(true);
     ihu_log_end();                                        // the next receiver puts the report aside
     worked=1;
     return 0;

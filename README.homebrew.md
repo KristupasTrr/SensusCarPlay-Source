@@ -16,6 +16,26 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+## 2.0.10-beta • Sound over Wi-Fi
+
+- **Music without a cable:** the iPhone sends music over Wi-Fi as AAC and gives the car no sound at all without it. The app can play it now, together with calls and Siri.
+- **No waiting for the car's internet:** an iPhone that has connected before is called right away, also while the car is still offline. Only if it does not come, the app waits for the internet once, as before.
+- **Quicker connection:** the car is asked again at once when it refuses to open the way to the app.
+
+## 2.0.9-beta • The hotspot comes back
+
+- **The car's hotspot is put back on the air** when wireless CarPlay ends. It could disappear until it was switched off and on by hand.
+- **Connecting** always starts with a fresh hotspot again, and the car is asked once more when it does not open the way to the app.
+- **The car calls your iPhone:** the iPhone is now remembered by the address it tells itself.
+- **Reports** of the last eight connections are kept.
+
+## 2.0.8-beta • The iPhone connects by itself
+
+- **The car calls your iPhone.** After the first connection the app remembers the iPhone and calls it over Bluetooth, so nobody has to tap the car on the phone each time.
+- **Start with the car** works with **Wireless CarPlay** as well: get in, and the app looks for your iPhone by itself. The car has to be online first, which can take a minute.
+- **Shorter waiting:** the app goes on as soon as the iPhone is seen on the car's Wi-Fi.
+- **Sound over Wi-Fi:** the app offers Opus for calls, Siri and directions, which the iPhone asks for without a cable. Music comes uncompressed.
+
 ## 2.0.7-beta • CarPlay without a cable
 
 - **Wireless CarPlay** over Bluetooth and the car's Wi-Fi hotspot, experimental and off by default: turn on **Settings > General > Wireless CarPlay** and tap **Connect**. The screen shows how far it is and what to do. [Step by step, with pictures](docs/wireless.md).
