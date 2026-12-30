@@ -23,7 +23,9 @@ for way in programs yes no silent lost; do run receiver-$way "$T/receiver" $way;
 run phone "$P" tests/phone.py "$T/host" "$T"
 run preview "$P" preview.py --test
 run qml51 "$P" tests/qml51.py
-run paint "$P" tests/paint.py
+# It needs OpenGL, which a computer without a screen only has with a pretended one
+screen=(); if [ "$(uname)" = Linux ] && [ -z "$DISPLAY" ] && command -v xvfb-run >/dev/null; then screen=(env QT_QPA_PLATFORM=offscreen xvfb-run -a); fi
+run paint ${screen[@]+"${screen[@]}"} "$P" tests/paint.py
 bad=0
 finish() {
 for i in "${!ids[@]}"; do if wait "${ids[$i]}"; then echo "ok   ${names[$i]}"; else echo "BAD  ${names[$i]}: $T/${names[$i]}.out"; bad=1; fi; done
