@@ -18,10 +18,12 @@ This is a workaround and may not help in every car. If it does not, please [open
 
 ## 1.0.18-beta • CarPlay in the open tile
 
-- **CarPlay can stay visible in the open tile on the home screen**, not only on the whole screen. The iPhone redraws its picture for the smaller space, as wide as the tile, and touch works there too. The map and the background fill the tile up to its title; the uppermost part belongs to the radio, so the iPhone puts its buttons below it. The button at the top of the CarPlay dock opens the whole screen.
-- **New look of the tile:** the title is as low as those of the radio's own tiles, with the same letters and in line with them. The space below it is one panel, where the picture appears later.
+- **CarPlay can stay visible in the open tile on the home screen**, not only on the whole screen. The iPhone redraws its picture for the smaller space, and it fills the tile below the title. Every touch there goes to the iPhone. The button at the top of the CarPlay dock opens the whole screen.
+- **New look of the tile:** the title covers the whole part of the tile that belongs to the radio, and its icon and letters are in line with those of the radio's own tiles. It is the same while the app waits for the iPhone.
+- **With the live tile on, the whole screen looks the same as with it off:** as sharp, with icons and bar of the same size, and with round corners, in the tile as well.
 - The live picture is an experiment and off by default: stop the receiver, open **Settings > General > Live CarPlay tile**, turn it on and connect as usual. With the switch off CarPlay stays on the whole screen, as before.
 - **With the automatic start of Apple CarPlay turned off in the car's settings**, the app now asks the radio by itself to change the iPhone over to CarPlay, about five seconds after it is plugged in. The car's own CarPlay does not have to be opened.
+- **For cars where the iPhone is found but does not connect:** the app now also accepts an IPv4 address from the iPhone, asks again when no address comes, and announces itself anew if the iPhone's connection does not show it. The report says more about each of these steps.
 - The live tile was made by Egor Blinov ([escaton](https://github.com/escaton)). Thank you!
 
 ## 1.0.17-beta • Clearer directions, softer music

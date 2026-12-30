@@ -127,16 +127,17 @@ for key, value in dict(placeX=8, placeY=499, placeWidth=748, placeHeight=397, ba
     root.setProperty(key, value)
 QTest.qWait(60)
 header, logo = find(root, 'header'), find(root, 'logo')
-assert header.isVisible() and (header.y(), header.height()) == (320, 66) and logo.width() == 74
+assert header.isVisible() and (header.y(), header.height()) == (320, 173) and logo.width() == 106 and find(root, 'logoField').width() == 160
+assert abs(logo.y()+logo.height()/2-173/2) < 1
 view.grabWindow().save(str(base/'out/header-tile.png'))
-# With live video: a title as low as the radio's own, and the picture as wide as the tile. What can be touched begins at line 107 of it
-for key, value in dict(videoWidth=748, videoHeight=504, videoY=-107, tileVideo=1, playing=1).items():
+# With live video: the same title, and the picture in all of the rest
+for key, value in dict(videoWidth=748, videoHeight=397, videoY=0, touchWide=912, tileVideo=1, playing=1).items():
     root.setProperty(key, value)
 QTest.qWait(40); video, name_ = find(root, 'carplay'), find(root, 'headerText')
-assert (header.y(), header.height()) == (320, 66) and name_.mapToItem(root, QPointF(0, 0)).x() == 198 and abs(logo.mapToItem(root, QPointF(logo.width()/2, logo.height()/2)).x()-95) < 1
-assert (video.mapToItem(root, QPointF(0, 0)).x(), video.mapToItem(root, QPointF(0, 0)).y(), video.width(), video.height()) == (8, 392, 748, 504)
+assert (header.y(), header.height()) == (320, 173) and name_.mapToItem(root, QPointF(0, 0)).x() == 180 and abs(name_.y()+name_.height()/2-173/2) < 1 and abs(logo.mapToItem(root, QPointF(logo.width()/2, logo.height()/2)).x()-88) < 1
+assert (video.mapToItem(root, QPointF(0, 0)).x(), video.mapToItem(root, QPointF(0, 0)).y(), video.width(), video.height()) == (8, 499, 748, 397)
 calls.clear(); QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(708, 500)); QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(8, 895))
-assert [(c & 1023, c >> 10 & 1023) for c in calls] == [(700, 108)]*2 + [(0, 503)]*2, calls
+assert [(c & 1023, c >> 10 & 1023) for c in calls] == [(853, 1)]*2 + [(0, 482)]*2, calls
 view.grabWindow().save(str(base/'out/header-live.png')); calls.clear()
 for key in ('tileVideo', 'playing'): root.setProperty(key, 0)
 QTest.qWait(20)
@@ -176,7 +177,7 @@ calls.clear()
 QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(89, 200))
 QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(677, 596))
 points = [(c & 1023, c >> 10 & 1023) for c in calls]
-assert points == [(0, 0)]*2 + [(746, 502)]*2 and not asked, (points, asked)
+assert points == [(0, 0)]*2 + [(910, 482)]*2 and not asked, (points, asked)
 QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(30, 240))
 assert asked == [1] and len(calls) == 4
 asked.clear(); calls.clear()
@@ -184,7 +185,7 @@ QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, QPoint(384, 399))
 QTest.mouseMove(view, QPoint(550, 500)); QTest.qWait(30)
 QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, QPoint(550, 500))
 gesture = [(c & 1023, c >> 10 & 1023, c >> 20) for c in calls]
-assert gesture[0] == (374, 252, 17) and (585, 380, 19) in gesture and gesture[-1] == (585, 380, 16) and not asked, gesture
+assert gesture[0] == (456, 242, 17) and (713, 365, 19) in gesture and gesture[-1] == (713, 365, 16) and not asked, gesture
 root.setProperty('tileVideo', 0)
 root.setProperty('playing', 0)
 QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(300, 240))
