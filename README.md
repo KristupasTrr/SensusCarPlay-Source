@@ -81,7 +81,7 @@ This is a workaround and may not help in every car. If it does not, please [open
 
 With the receiver stopped, open **Settings → General → Live CarPlay tile**, then connect as usual.
 The app offers the iPhone two sizes on the centre display, 748 × 856 and 748 × 504. The map on the driver display keeps its own stream.
-The smaller picture is as wide as the tile. The radio keeps the touches in the upper part of the tile, so the iPhone puts its buttons below that.
+The smaller picture is as wide as the tile. The radio keeps the touches in the upper part of the tile, so the iPhone puts its buttons below that; the map and the background go on up to the title.
 To open the whole screen, use the button at the top of the CarPlay dock.
 
 When the radio moves the app between its open tile and the whole screen, the receiver asks the phone to redraw in the new space.

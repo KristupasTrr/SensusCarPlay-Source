@@ -233,7 +233,8 @@ static void display(Node *to,bool map) {
         const unsigned h=i ? (unsigned)shared::TileHeight : high;
         Node *v=w.add(areas,area(0,0,wide,h));
         Node *safe=w.set(v,"safeArea",map ? area(88,42,464,370) : i ? area(0,shared::TileTop,wide,h-shared::TileTop) : area(0,0,wide,h));
-        w.set(safe,"drawUIOutsideSafeArea",w.truth(false));
+        // In the tile the radio keeps the touches of the uppermost part: the map and the background go on there, what can be touched does not
+        w.set(safe,"drawUIOutsideSafeArea",w.truth(i!=0));
         w.set(v,"viewAreaTransitionControl",w.truth(multiple)); w.set(v,"viewAreaSupportsFocusTransfer",w.truth(false));
     }
     w.set(d,"initialViewArea",0u);
