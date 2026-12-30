@@ -9,7 +9,15 @@ Item {
     property int placeHeight: 0
     property int banner: 0
     property int full: 0
-    property string version: "2.0.6 beta"
+    property int resizeEnabled: 0
+    property int tileVideo: 0
+    property int touchWide: 748                          // what the right edge of the picture is for the phone
+    property int videoWidth: 0
+    property int videoHeight: 0
+    property int videoY: 0
+    // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
+    // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
+    property string version: "2.0.7 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -239,22 +247,23 @@ Item {
     Rectangle {
         objectName: "header"
         visible: !!activePane && banner>0
-        x: placeX; y: placeY-banner; width: placeWidth; height: banner
-        color: "#09090b"; clip: true
-        Image { objectName: "logo"; x: 16; anchors.verticalCenter: parent.verticalCenter; source: "logo.png" }
+        // All of the part where the touches are the radio's. Icon and words stand in line with those of the radio's tiles above
+        x: placeX; y: placeY-banner; width: placeWidth; height: Math.max(0,banner-6)
+        color: "#17171d"; clip: true
+        Rectangle { objectName: "logoField"; width: 160; height: parent.height; color: "#2a2c34" }
+        Image { objectName: "logo"; x: 80-width/2; anchors.verticalCenter: parent.verticalCenter; width: Math.min(106,parent.height-8); height: width; smooth: true; source: "logo.png" }
         Text {
             objectName: "headerText"
-            x: 126; anchors.verticalCenter: parent.verticalCenter
-            font.pixelSize: 36; font.bold: true; color: "white"; text: "SensusCarPlay"
+            x: 172; anchors.verticalCenter: parent.verticalCenter
+            font.pixelSize: 40; color: "white"; text: "SensusCarPlay"
         }
-        Rectangle { x: 36; width: parent.width-72; height: 1; anchors.bottom: parent.bottom; color: "#36363b" }
     }
     Rectangle {
         id: pane
         visible: activePane || !nativeHost
         x: placeX; y: placeY
         width: placeWidth || root.width; height: placeHeight || root.height
-        color: "#09090b"; clip: true
+        color: !big && banner && !tileVideo ? "#17171d" : "#09090b"; radius: !big && banner ? 26 : 0; clip: true
         Item {
             visible: big
             width: parent.width; height: 100
@@ -277,18 +286,19 @@ Item {
             }
         }
         Column {
-            visible: !big
-            anchors.centerIn: parent; width: parent.width-72; spacing: 22
+            visible: !big && !tileVideo
+            anchors.centerIn: parent; width: parent.width-72; spacing: pane.height>440 ? 18 : 22
+            Image { visible: pane.height>440; anchors.horizontalCenter: parent.horizontalCenter; height: 150; width: Math.round(150*sourceSize.width/sourceSize.height); smooth: true; source: "devices.png" }
             Text {
                 visible: pane.height>300
-                width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 36
+                width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: pane.height>440 ? 40 : 36
                 font.bold: true; color: "white"; text: banner ? headline : "SensusCarPlay"
             }
             Text {
                 objectName: "tileWords"
                 width: parent.width; horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
-                font.pixelSize: 26; color: failed ? warning : secondary
+                font.pixelSize: pane.height>440 ? 28 : 26; color: failed ? warning : secondary
                 text: banner && now && !mainError && !blue ? "Open CarPlay on the centre display." :
                       running || blue || libraries ? words : "Open full screen to get started."
             }
@@ -404,12 +414,12 @@ Item {
             visible: big && page===1
             x: 32; y: 212; width: parent.width-64; height: parent.height-212
             Rectangle {
-                width: parent.width; height: 100; radius: 24; color: surface
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 28; color: "white"; text: "Wireless CarPlay" }
+                width: parent.width; height: 80; radius: 22; color: surface
+                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "Wireless CarPlay" }
                 Rectangle {
                     objectName: "airSwitch"
                     property bool may: libraries!==1 && blue!==1 && !(running===1 && joined)
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
                     color: wireless ? "#30c85a" : "#525257"; opacity: may ? 1 : 0.5
                     Rectangle { x: wireless ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
                     MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: parent.may; onClicked: root.probe(wireless ? 13 : 12) }
@@ -417,17 +427,17 @@ Item {
             }
             Text {
                 objectName: "airExplain"
-                x: 22; y: 114; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 22; color: secondary
+                x: 22; y: 90; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
                 text: blue===1 || (running===1 && joined) ? "Disconnect CarPlay first to change this." :
                       wireless ? "On. Connect uses Bluetooth and the car’s Wi-Fi hotspot, and the app does not look for a cable. While CarPlay runs, the car’s own internet comes from the iPhone." :
                                  "Off. CarPlay uses the cable. Turn it on to connect over Bluetooth and the car’s Wi-Fi hotspot."
             }
             Rectangle {
-                y: 236; width: parent.width; height: 100; radius: 24; color: surface
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 28; color: "white"; text: "Start with the car" }
+                y: 180; width: parent.width; height: 80; radius: 22; color: surface
+                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "Start with the car" }
                 Rectangle {
                     objectName: "switch"
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
                     color: autoStart ? "#30c85a" : "#525257"; opacity: libraries===1 ? 0.5 : 1
                     Rectangle { x: autoStart ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
                     MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? 8 : 7) }
@@ -435,16 +445,32 @@ Item {
             }
             Text {
                 id: explain; objectName: "explain"
-                x: 22; y: 356; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 22; color: autoFailed ? warning : secondary
+                x: 22; y: 270; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: autoFailed ? warning : secondary
                 text: autoFailed===2 ? "It went off by itself: the app did not open the last two times it was started with the car. You can turn it on again." :
                           autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
                           wireless ? (autoStart ? "On (experimental)." : "Off.")+" It works with the cable only. Without a cable tap Connect each time." :
                           autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
                                       "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
             }
+            Rectangle {
+                objectName: "resizeSwitch"
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 120
+                width: parent.width; height: 80; radius: 22; color: surface
+                opacity: resizeTap.enabled ? 1 : 0.5
+                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "Live CarPlay tile (experimental)" }
+                Rectangle {
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                    color: resizeEnabled ? positive : "#525257"
+                    Rectangle { x: resizeEnabled ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                }
+                MouseArea {
+                    id: resizeTap; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1
+                    onClicked: root.probe(resizeEnabled ? 15 : 14)
+                }
+            }
             Text {
-                x: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-44
-                wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
+                x: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 24; width: parent.width-44
+                wrapMode: Text.WordWrap; font.pixelSize: 18; color: secondary
                 text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
             }
         }
@@ -566,13 +592,15 @@ Item {
         // The host draws the phone's picture over this.
         Rectangle {
             objectName: "carplay"
-            anchors.fill: parent; visible: !!playing && big; z: 1; color: "black"
+            x: Math.floor((parent.width-width)/2); y: tileVideo ? videoY : 0
+            width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
+            visible: !!playing && (big || !!tileVideo); z: 1; color: "black"
             Text { anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
             // As Qt 5.1 has it. It says nothing of a finger that leaves while there are more than maximumTouchPoints,
             // so all of them are let in and the third is left out here.
             MultiPointTouchArea {
                 id: finger; objectName: "fingers"
-                anchors.fill: parent; enabled: !!full
+                anchors.fill: parent; enabled: !!full || !!tileVideo
                 minimumTouchPoints: 1; maximumTouchPoints: 10
                 property var slots: ({})                 // which of the two a touch is
                 // One number for one finger: x, y, 1 down and 3 moves, and which of the two it is.
@@ -585,7 +613,8 @@ Item {
                             if(!bits || used===3) continue;
                             slots[id]=used&1;
                         }
-                        var x=Math.max(0,Math.min(747,Math.floor(p.x*748/width))), y=Math.max(0,Math.min(855,Math.floor(p.y*856/height)));
+                        var rows=tileVideo ? 484 : 856;
+                        var x=Math.max(0,Math.min(touchWide-1,Math.floor(p.x*touchWide/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
                         root.probe(0x1000000+x+y*1024+bits*0x100000+slots[id]*0x800000);
                         if(!bits) delete slots[id];
                     }
@@ -596,7 +625,7 @@ Item {
                 onCanceled: tell(touchPoints,0)
             }
         }
-        // A touch anywhere in the tile opens the whole screen, nothing else.
-        MouseArea { id: larger; anchors.fill: parent; z: 3; enabled: !full && !!nativeHost; onClicked: root.wantsFullScreen() }
+        // A touch outside live video still opens the whole screen.
+        MouseArea { id: larger; anchors.fill: parent; z: tileVideo ? 0 : 3; enabled: !full && !!nativeHost; onClicked: root.wantsFullScreen() }
     }
 }

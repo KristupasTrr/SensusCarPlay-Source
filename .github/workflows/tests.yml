@@ -24,7 +24,7 @@ jobs:
           cache: pip
           cache-dependency-path: tests/requirements.txt
       - run: python -m pip install -r tests/requirements.txt
-      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 fonts-dejavu-core
+      - run: sudo apt-get update -q && sudo apt-get install -qy ffmpeg libegl1 libgl1 libxkbcommon0 libfontconfig1 libdbus-1-3 fonts-dejavu-core xvfb
       - run: PYTHON=python bash tests/run.sh out/test
         env:
           ASAN_OPTIONS: detect_leaks=0                   # the programs end without tidying up, as they do in the radio

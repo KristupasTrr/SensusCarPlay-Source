@@ -4,6 +4,34 @@ An independent CarPlay receiver for Volvo Sensus IHU 3.2: CarPlay on the centre 
 
 Based on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI)
 
+## If the iPhone does not connect
+
+If the app stays on "iPhone: waiting", or the car shows a CarPlay connection error, the car's own CarPlay may be taking the iPhone first. These steps helped a user with a V60 (MY2020, IHU 3.2):
+
+1. In the car's settings, turn off the automatic start of Apple CarPlay.
+2. Plug the iPhone in and open the car's own CarPlay by hand once.
+3. Unplug the iPhone.
+4. Open SensusCarPlay and tap **Connect**.
+5. Only now plug the iPhone in again.
+
+This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
+## 1.0.18-beta • CarPlay in the open tile
+
+- **CarPlay can stay visible in the open tile on the home screen**, not only on the whole screen. The iPhone redraws its picture for the smaller space, and it fills the tile below the title. Every touch there goes to the iPhone. The button at the top of the CarPlay dock opens the whole screen.
+- **New look of the tile:** the title covers the whole part of the tile that belongs to the radio, and its icon and letters are in line with those of the radio's own tiles. It is the same while the app waits for the iPhone.
+- **With the live tile on, the whole screen looks the same as with it off:** as sharp, with icons and bar of the same size, and with round corners, in the tile as well.
+- The live picture is an experiment and off by default: stop the receiver, open **Settings > General > Live CarPlay tile**, turn it on and connect as usual. With the switch off CarPlay stays on the whole screen, as before. [How to turn it on, with a picture](docs/live-tile.md).
+- **With the automatic start of Apple CarPlay turned off in the car's settings**, the app now asks the radio by itself to change the iPhone over to CarPlay, about five seconds after it is plugged in. The car's own CarPlay does not have to be opened.
+- **For cars where the iPhone is found but does not connect:** the app now also accepts an IPv4 address from the iPhone, asks again when no address comes, and announces itself anew if the iPhone's connection does not show it. The report says more about each of these steps.
+- The live tile was made by Egor Blinov ([escaton](https://github.com/escaton)). Thank you!
+
+## 1.0.17-beta • Clearer directions, softer music
+
+- **The voice of the navigation is clearer.** The iPhone sent it in the quality of a telephone call (8 kHz), because it takes the lowest one it is offered. It is now offered only the quality of music (44.1 kHz), as the factory CarPlay does.
+- **Music from the iPhone is turned down for as long as somebody speaks**, and comes back right after that. Until now it stayed low for about two seconds more.
+- **Over the radio or another source of the car**, directions now ask for the car's sound the way the factory CarPlay does, and pass on how much the iPhone wants it turned down, so that the radio is not muted. If the car does not allow it, the app goes back to the way it did it before.
+
 ## 1.0.16-beta • Tidying up touch and the wireless test
 
 - **Two fingers on the map work in the car.** A finger that is on the screen while the iPhone disconnects is no longer still down for the next connection.

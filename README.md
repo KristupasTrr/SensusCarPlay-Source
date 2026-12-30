@@ -40,7 +40,9 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Map with route information on the driver display | works, without flicker since 0.7.0 |
 | Apple Maps and Google Maps on the driver display | both work |
 | Music, Siri with its answers | works |
+| Navigation prompts, with music or the radio turned down | works since 1.0.17 |
 | No "Apple CarPlay connection error" from the car's own CarPlay | works since 0.8.1 |
+| Live CarPlay in the open tile (switch in the settings) | works since 1.0.18 |
 | Phone calls | work since 0.21.0 |
 | Siri while the radio plays, music that goes on after an interruption | new in 0.15.0, not confirmed |
 | Changing between CarPlay and the radio | works since 0.16.0; CarPlay is in the list of sources on the driver display since 0.20.0 |
@@ -63,6 +65,23 @@ The gear at the top right, there while no iPhone is connected, opens the setting
 
 The tab **Test** shows how far the connection came. **Save to USB** writes the report (`odbiornik.txt`, Polish for "receiver") to a stick. **Clear data** deletes everything the app has
 stored, also the keys of paired phones.
+
+### If the iPhone does not connect
+
+If the app stays on "iPhone: waiting", or the car shows a CarPlay connection error, the car's own CarPlay may be taking the iPhone first. These steps helped a user with a V60 (MY2020, IHU 3.2):
+
+1. In the car's settings, turn off the automatic start of Apple CarPlay.
+2. Plug the iPhone in and open the car's own CarPlay by hand once.
+3. Unplug the iPhone.
+4. Open SensusCarPlay and tap **Connect**.
+5. Only now plug the iPhone in again.
+
+This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
+
+### Live CarPlay tile (experimental, off by default)
+
+CarPlay stays visible and usable in the open tile on the home screen, and not only on the whole screen. Turn it on in
+**Settings → General → Live CarPlay tile**. [How to turn it on, with a picture](docs/live-tile.md).
 
 ## How we made it
 
