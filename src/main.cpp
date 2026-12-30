@@ -93,7 +93,7 @@ static const hw::Byte *mainPeek(hw::U &n,hw::U &w,hw::U &h,bool) {
 static void mainPop() { input.prepared=false; }
 static void startDecoder() {
   hw::ended.put(0); hw::broken.put(0); resumed=true;
-  hw::source={never,mainPaused,mainPeek,mainPop,mainWant};
+  hw::source={never,mainPaused,mainPeek,mainPop,mainWant,hw::native::clear};
   HANDLE h=CreateThread(0,0,hw::run,0,0,0);
   if(h) CloseHandle(h); else { ihu_log(L"[host] no thread for the decoder, error %u",GetLastError()); hw::ended.put(0x10000|116); }
 }
@@ -222,7 +222,7 @@ public:
       set("playing",video.show);
       view->as<QQuickWindow>()->update();
       ihu_log(video.show ? L"[host] CarPlay on the screen" : L"[host] CarPlay off the screen, %u pictures drawn",hw::motion.drawn.get());
-    } else if(video.decode && hw::motion.ready.get()) view->as<QQuickWindow>()->update();
+    } else if(video.decode && hw::motion.ready.get()==hw::Motion::Fresh) view->as<QQuickWindow>()->update();
     const int bad=(int)(hw::broken.get() ? hw::broken.get() : hw::ended.get()&0xffff);
     if(bad!=mainError) { mainError=bad; set("mainError",bad); }
   }

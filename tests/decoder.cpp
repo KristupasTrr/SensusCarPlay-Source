@@ -1,6 +1,7 @@
 // src/decoder.h against a pretended decoder: pictures in, pictures out, a slow screen, another size, a pause.
 #include <ihu/ihu.h>
 #include "../src/decoder.h"
+#include "../src/eglimage.h"
 #include "../src/shared.h"
 #include <deque>
 using namespace hw;
@@ -31,21 +32,51 @@ static const Byte *s_peek(U &n,U &w,U &h,bool) { std::lock_guard<std::mutex> l(q
 static void s_pop() { std::lock_guard<std::mutex> l(qm); q.pop_front(); }
 static void put(Byte n,U size,U w=0,U h=0) { std::lock_guard<std::mutex> l(qm); q.push_back({std::vector<Byte>(size,n),w,h}); }
 static std::atomic<int> shown{-1},uploaded{-1},count; static std::atomic<U> shownW,delay{1};
+static std::atomic<bool> hold{false},reading{false};
 static void screen() {
     while(alive) {
-        if(!motion.takes.get() || !motion.ready.get()) { Sleep(1); continue; }
+        if(!motion.takes.get() || !motion.claim(Motion::Fresh,Motion::Drawing)) { Sleep(1); continue; }
         const U w=motion.vw,h=motion.vh;
-        const Byte n=motion.pixels[0];
-        for(U i=0;i<w*h*3/2;i++) assert(motion.pixels[i]==(i<w*h?n:(Byte)(n^0x80)));
+        const auto f=motion.frame;
+        const Byte n=f.y ? f.y[0] : motion.pixels[0];
+        reading=true;
+        while(hold) Sleep(1);
         Sleep(delay);
+        if(f.y) {
+            assert(f.pitch==((w+31)&~31u) && f.uv==f.y+f.pitch*((h+31)&~31u));
+            motion.pack(); // the very same frame is needed if the import fails
+        }
+        for(U i=0;i<w*h*3/2;i++) assert(motion.pixels[i]==(i<w*h?n:(Byte)(n^0x80)));
+        reading=false;
+        motion.ready.put(f.y ? Motion::Retained : Motion::Empty);
         if(present) { shownW=w; ++count; shown=n; }
-        motion.ready.put(0);
         uploaded=n;
     }
 }
 static void until(int n) { for(int i=0;i<4000 && shown!=n;i++) Sleep(1); assert(shown==n); }
 int main() {
-    source={s_over,s_pause,s_peek,s_pop,s_want}; motion.takes.put(1);
+    // Check both byte orders, ambiguous pixels and a bad sample in the UV plane.
+    motion.vw=748; motion.vh=856;
+    alignas(16) static Byte data[16+768*864*3/2];
+    memset(data,0xEE,sizeof data);
+    Buffer b={}; b.data=data; b.capacity=sizeof data; b.offset=16; b.length=b.capacity-b.offset;
+    assert(motion.publish(&b,768,864,true));
+    assert(motion.frame.y==data+16 && motion.frame.uv==data+16+768*864);
+    Byte sample[32*8*4]; memset(sample,0xEE,sizeof sample);
+    assert(native::compare(motion.frame,748,856,sample)==0);
+    data[16+768*(856/8)+4*((748/4)/64)]=23; sample[0]=23;
+    assert(native::compare(motion.frame,748,856,sample)==1);
+    sample[0]=0xEE; sample[2]=23;
+    assert(native::compare(motion.frame,748,856,sample)==2);
+    sample[600]=44;
+    assert(native::compare(motion.frame,748,856,sample)==-1);
+    motion.drain();
+    b.length=768*(864+856/2); b.capacity=b.length+b.offset;
+    assert(motion.publish(&b,768,864,true) && !motion.frame.y); // no padding for a full pixmap
+    motion.drain();
+    --b.length;
+    assert(!motion.publish(&b,768,864,true) && !motion.ready.get());
+    source={s_over,s_pause,s_peek,s_pop,s_want,native::clear}; motion.takes.put(1);
     std::thread e(engine),s(screen),d([]{ run(0); });
     put(9,40); for(int i=0;i<200 && !wants;i++) Sleep(1); Sleep(30); assert(wants && !opened);            // no beginning: left out, a whole picture asked for
     put(1,12000,64,48); for(Byte i=2;i<=40;i++) put(i,(U)i*301); until(40); assert(opened==1 && shownW==64);
@@ -73,8 +104,15 @@ int main() {
     assert(!shared::mainVideo(shared::Tile,shared::Hidden).decode);
     assert(!shared::mainVideo(shared::Tile,shared::Unknown).decode);
     assert(shared::mainVideo(shared::Whole,shared::Unknown).show);
-    assert(!move(shared::Hidden,shared::Tile)); Sleep(120); assert(closed==2 && !buffers);
-    assert(move(shared::Whole,shared::Whole)); put(92,30); put(93,77,shared::Canvas,shared::MainHeight); until(93); assert(opened==3);
+    // A redraw can borrow the last picture again. Pausing must wait for a draw to finish.
+    assert(motion.claim(Motion::Retained,Motion::Drawing));
+    motion.ready.put(Motion::Retained);
+    hold=true; put(92,5001);
+    for(int i=0;i<1000 && !reading;i++) Sleep(1);
+    assert(reading && motion.frame.y);
+    assert(!move(shared::Hidden,shared::Tile)); Sleep(250); assert(motion.ready.get()==Motion::Drawing && closed==1);
+    motion.copyOnly.put(1); hold=false; Sleep(120); assert(closed==2 && !buffers);
+    assert(move(shared::Whole,shared::Whole)); put(92,30); put(93,77,shared::Canvas,shared::MainHeight); until(93); assert(opened==3 && !motion.frame.y);
     fault.put(5); Sleep(400); put(94,77,shared::Canvas,shared::MainHeight); until(94); assert(opened==4 && !ended.get());              // it goes on after an error
     put(95,77,2000,856); Sleep(100); fault.put(5); Sleep(600);
     stop=true; d.join(); alive=false; e.join(); s.join(); assert(!buffers && opened==closed); puts("OK");
