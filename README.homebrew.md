@@ -16,6 +16,12 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+## 2.0.7-beta • CarPlay without a cable
+
+- **Wireless CarPlay** over Bluetooth and the car's Wi-Fi hotspot, experimental and off by default: turn on **Settings > General > Wireless CarPlay** and tap **Connect**. The screen shows how far it is and what to do. [Step by step, with pictures](docs/wireless.md).
+- Over Wi-Fi there is no sound from the car's loudspeakers yet. For CarPlay with sound use the cable, which works as in 1.0.18.
+- The [live CarPlay tile](docs/live-tile.md) and everything else from 1.0.18 is in it.
+
 ## 1.0.18-beta • CarPlay in the open tile
 
 - **CarPlay can stay visible in the open tile on the home screen**, not only on the whole screen. The iPhone redraws its picture for the smaller space, and it fills the tile below the title. Every touch there goes to the iPhone. The button at the top of the CarPlay dock opens the whole screen.
