@@ -1,4 +1,5 @@
 #pragma once
+#include "status.h"
 // IHU 3.2 native pixmap ABI documented in nis057489's Sensus-CarPlay-Core,
 // core/shared.c. Keep OMX allocation and ownership, import only the main picture.
 namespace hw { namespace native {
@@ -15,6 +16,48 @@ static void disable(const wchar_t *why) {
     if(!motion.copyOnly.get()) ihu_log(L"[video] EGLImage unavailable (%s), copying frames",why);
     motion.copyOnly.put(1);
 }
+// Homebrew distinguishes SGX and RGX by the display driver in the ROM.
+// RGX alone does not identify the pixmap ABI. Record the module build for
+// comparison between radios and guard the first call into the driver.
+static wchar_t marker[320];
+static enum { New, Trying, Passed } trial;
+static void begin(const wchar_t *base) {
+    check::path(marker,base,L"eglimage-try");
+    const DWORD rgx=GetFileAttributesW(L"\\Windows\\DDI_RGX.dll");
+    if(rgx==INVALID_FILE_ATTRIBUTES || (rgx&FILE_ATTRIBUTE_DIRECTORY) ||
+       GetFileAttributesW(L"\\Windows\\DDI_SGX.dll")!=INVALID_FILE_ATTRIBUTES || GetLastError()!=2 /* file not found */)
+        return disable(L"unknown or SGX display driver");
+    WIN32_FIND_DATAW file;
+    HANDLE h=FindFirstFileW(L"\\Windows\\wsegl_usermem.dll",&file);
+    if(h==INVALID_HANDLE_VALUE) return disable(L"no wsegl_usermem");
+    FindClose(h);
+    if(file.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY) return disable(L"invalid wsegl_usermem");
+    ihu_log(L"[video] RGX wsegl_usermem.dll bytes %u modified %x:%x",file.nFileSizeLow,file.ftLastWriteTime.hi,file.ftLastWriteTime.lo);
+    if(GetFileAttributesW(marker)!=INVALID_FILE_ATTRIBUTES) disable(L"previous import interrupted");
+}
+static bool startTrial() {
+    if(motion.copyOnly.get()) return false;
+    if(trial!=New) return true;
+    // Never overwrite another start's marker. Failure to persist it also means copy.
+    HANDLE h=CreateFileW(marker,GENERIC_WRITE,0,0,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,0);
+    if(h==INVALID_HANDLE_VALUE) { disable(L"cannot create import marker"); return false; }
+    DWORD n=0;
+    const bool saved=WriteFile(h,"1",1,&n,0) && n==1 && FlushFileBuffers(h);
+    if(!CloseHandle(h) || !saved) {
+        DeleteFileW(marker);
+        disable(L"cannot save import marker");
+        return false;
+    }
+    trial=Trying;
+    return true;
+}
+static void finishTrial(bool passed) {
+    if(trial==Trying && !DeleteFileW(marker)) {
+        disable(L"cannot clear import marker");
+        passed=false;
+    }
+    trial=passed ? Passed : New;
+}
 // The decoder calls this only after drain(), with no GL texture still bound to an image.
 static void clear() {
     for(auto &i:images) if(i.handle) {
@@ -22,6 +65,7 @@ static void clear() {
         i={};
     }
     display=0; order=0;
+    finishTrial(false); // clean stop, including an inconclusive probe
 }
 static Image *acquire(HANDLE gl,const Motion::Frame &f) {
     static HANDLE egl=LoadLibraryW(L"libEGL.dll");
@@ -44,6 +88,7 @@ static Image *acquire(HANDLE gl,const Motion::Frame &f) {
             // Four consecutive NV12 bytes per texel, including the padded luma slice.
             const U pixmap[]={f.pitch/4,f.rows*3/2,2,(U)(size_t)f.y};
             const int preserve[]={0x30D2,1,0x3038};
+            if(!startTrial()) return nullptr;
             i.handle=make(d,nullptr,0x30B0,pixmap,preserve);
             if(!i.handle) return nullptr;
             i.address=f.y;

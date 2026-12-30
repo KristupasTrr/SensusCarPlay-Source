@@ -25,6 +25,57 @@ static void engine() { while(alive) { Buffer *i=0,*o=0; { std::lock_guard<std::m
 static U o_init() { return 0; } static U o_open(Component **c,const char *n,void*,void*) { assert(!strcmp(n,"OMX.RENESAS.VIDEO.DECODER.H264")); comp.command=o_command; comp.get=o_get; comp.set=o_set; comp.alloc=o_alloc; comp.release=o_free; comp.submit=o_submit; comp.receive=o_receive; *c=&comp; ++opened; std::lock_guard<std::mutex> l(m); st=1; whole.clear(); return 0; } static U o_close(Component*) { ++closed; return 0; }
 HANDLE LoadLibraryW(const wchar_t*) { return (HANDLE)1; }
 void *GetProcAddressW(HANDLE,const wchar_t *n) { std::wstring s=n; return s==L"OMX_GetHandle"?(void*)o_open:s==L"OMX_FreeHandle"?(void*)o_close:(void*)o_init; }
+// ---- first import, with a pretended ROM and data folder
+static bool rgx,sgx,pixmap,marked,flushed,openMark,failFlush;
+static unsigned creates,lookupError=2;
+DWORD GetLastError() { return lookupError; }
+int wsprintfW(wchar_t *out,const wchar_t *fmt,...) {
+    va_list ap; va_start(ap,fmt);
+    auto base=va_arg(ap,const wchar_t*),name=va_arg(ap,const wchar_t*);
+    va_end(ap);
+    return swprintf(out,320,L"%lsdata\\%ls",base,name);
+}
+DWORD GetFileAttributesW(const wchar_t *path) {
+    const std::wstring s=path;
+    if(s==L"\\Windows\\DDI_RGX.dll") return rgx ? 0 : INVALID_FILE_ATTRIBUTES;
+    if(s==L"\\Windows\\DDI_SGX.dll") return sgx ? 0 : INVALID_FILE_ATTRIBUTES;
+    assert(s==L"\\q\\data\\eglimage-try");
+    return marked ? 0 : INVALID_FILE_ATTRIBUTES;
+}
+HANDLE FindFirstFileW(const wchar_t *path,WIN32_FIND_DATAW *f) {
+    assert(!wcscmp(path,L"\\Windows\\wsegl_usermem.dll")); *f={};
+    return pixmap ? (HANDLE)1 : INVALID_HANDLE_VALUE;
+}
+BOOL FindClose(HANDLE) { return 1; }
+HANDLE CreateFileW(const wchar_t *path,DWORD access,DWORD,void*,DWORD how,DWORD,HANDLE) {
+    assert(!wcscmp(path,native::marker) && access==GENERIC_WRITE && how==CREATE_NEW);
+    if(marked) return INVALID_HANDLE_VALUE;
+    ++creates; marked=openMark=true; flushed=false; return (HANDLE)1;
+}
+BOOL WriteFile(HANDLE,const void*,DWORD n,DWORD *put,void*) { assert(openMark); *put=n; return 1; }
+BOOL FlushFileBuffers(HANDLE) { assert(openMark); return flushed=!failFlush; }
+BOOL CloseHandle(HANDLE) { assert(openMark); openMark=false; return 1; }
+BOOL DeleteFileW(const wchar_t *path) { assert(!wcscmp(path,native::marker) && marked && !openMark); marked=false; return 1; }
+static void trials() {
+    auto begin=[] { motion.copyOnly.put(0); native::begin(L"\\q\\"); return native::startTrial(); };
+    pixmap=true; assert(!begin());             // unknown
+    sgx=true; assert(!begin());
+    rgx=true; assert(!begin());                // ambiguous
+    sgx=false; pixmap=false; assert(!begin() && !creates);
+    pixmap=true; lookupError=5; assert(!begin()); lookupError=2; // unreadable SGX entry
+    motion.copyOnly.put(0); native::begin(L"\\q\\");
+    marked=true; assert(!native::startTrial() && marked); marked=false; // another process won
+    failFlush=true; assert(!begin() && !marked);
+    failFlush=false; assert(begin() && marked && flushed && !openMark);
+    const unsigned before=creates;
+    assert(native::startTrial() && creates==before);
+    native::trial=native::New;                 // interrupted process, file survives
+    assert(!begin()); native::clear(); assert(marked && creates==before);
+    marked=false; assert(begin());
+    native::finishTrial(true); assert(!marked && native::startTrial() && creates==before+1);
+    native::clear();
+    assert(begin()); native::clear(); assert(!marked); // clean stop before verification
+}
 // ---- the source
 struct Unit { std::vector<Byte> d; U w,h; }; static std::deque<Unit> q; static std::mutex qm; static std::atomic<bool> stop{false},present{true}; static std::atomic<int> wants;
 static bool s_over() { return stop; } static bool s_pause() { return !motion.takes.get(); } static void s_want() { ++wants; }
@@ -55,6 +106,7 @@ static void screen() {
 }
 static void until(int n) { for(int i=0;i<4000 && shown!=n;i++) Sleep(1); assert(shown==n); }
 int main() {
+    trials();
     // Check both byte orders, ambiguous pixels and a bad sample in the UV plane.
     motion.vw=748; motion.vh=856;
     alignas(16) static Byte data[16+768*864*3/2];

@@ -340,6 +340,7 @@ public:
     set("resizeEnabled",boot::there(boot::in(g_base,L"tile-video")));
     voice::old=boot::there(boot::in(g_base,L"music-old")); set("oldMusic",voice::old);
     cluster::home=g_base; cluster::read(); showMap();
+    hw::native::begin(g_base);
     if(shared::open()) { startDecoder(); voice::begin(); }
     readStatus();
     if(shared::area) fullSeen=shared::area->wantFull;

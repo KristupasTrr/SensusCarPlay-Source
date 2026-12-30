@@ -174,7 +174,6 @@ static U paint(bool show) {
                 const int match=native::compare(f,vw,vh,sample);
                 ok=!GetError() && match>=0 && (!match || !native::order || match==native::order);
                 if(ok && match) {
-                    if(!native::order) ihu_log(L"[video] EGLImage verified, stride %u rows %u order %d",pitch,f.rows,match);
                     native::order=match;
                     ++image->checks;
                 }
@@ -195,8 +194,14 @@ static U paint(bool show) {
         DeleteTextures(1,&name);
         if(GetError() || !ok) {
             native::disable(L"import, pixel check or draw");
+            native::finishTrial(false);
             for(int i=0;i<8 && GetError();i++) {}
             return false;
+        }
+        if(native::trial==native::Trying && show && image->checks) {
+            native::finishTrial(true);
+            if(motion.copyOnly.get()) return false;
+            ihu_log(L"[video] EGLImage verified, stride %u rows %u order %d",pitch,f.rows,native::order);
         }
         return native::order!=0;
     };
