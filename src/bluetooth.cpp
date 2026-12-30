@@ -29,7 +29,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 1.0.26-test");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.0-test");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
