@@ -103,6 +103,8 @@ While the phone plays music on the media output, the app keeps stream 100 there 
 This gives the car separate audio to adjust with the volume knob. Music keeps playing while the app waits for the notice.
 The phone can send silence between prompts, so the app releases the notice after speech and ducking end, even if stream 101 stays open.
 If the notice fails, the output is unavailable or stops taking buffers, the app mixes the prompt into the music and lowers the music itself.
+After two consecutive failures the app mixes subsequent prompts immediately. A successful prompt clears the count.
+Reconnecting the phone or restarting the receiver enables separate output again. Restarting an audio stream alone keeps the count.
 The old music output still uses that mix because it already holds the radio's short sound request.
 
 While CarPlay is the source, the radio hands the buttons for next, previous and play only to its own CarPlay; to the app comes no key at all (seen in the

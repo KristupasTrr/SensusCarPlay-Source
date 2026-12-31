@@ -164,6 +164,7 @@ static void mediaTest() {
 }
 // Two independent wave outputs. A slow reply must not stop music or mix in the prompt.
 static void separateTest() {
+    area->status.run=100; area->status.session=1;
     radio=true; area->routed=1; area->source=0x1015d;
     std::thread([]{ playQueue(secondLine,guidance); }).detach();
     auto both=[](unsigned ms,int loud) {
@@ -193,11 +194,23 @@ static void separateTest() {
     assert(power(g,400,0)<300 && power(g,1000,0)>6500 && area->borrowed==0x13);
     quiet();
     { std::lock_guard<std::mutex> l(::m); assert(lentTo=="1:13 0:13 " && levels=="250:-14 250:0 "); }
-    // A refusal and a stalled output both fall back within the prompt. The next one gets another chance.
+    // One refusal counts once, even through silence. A completed prompt clears it.
     refuses=1; prompt(); both(500,9000); mixed(); quiet();
-    refuses=0; stall=3; prompt(); both(700,9000); mixed(); quiet(); stall=-1;
-    // A reply after the timeout must be released before the next request.
+    assert(noticeFails==1);
+    refuses=0; prompt(); both(500,9000); assert(area->borrowed==0x13); quiet();
+    assert(!noticeFails);
+    // A stalled output and a late reply are two consecutive failures.
+    stall=3; prompt(); both(700,9000); mixed(); quiet(); stall=-1;
+    assert(noticeFails==1);
     holdNotice=true; prompt(); both(800,9000); mixed(); holdNotice=false; quiet();
+    assert(noticeFails==2 && lent::available());
+    // Even a fresh directions stream must mix immediately, without requesting another notice.
+    open(1,3,44100,2);
+    std::string requests; { std::lock_guard<std::mutex> l(::m); requests=lentTo; }
+    holdNotice=true; prompt(); both(180,9000); mixed(); holdNotice=false; quiet();
+    { std::lock_guard<std::mutex> l(::m); assert(lentTo==requests); }
+    // A new CarPlay session on the same receiver can use the separate output again.
+    ++area->status.session;
     prompt(); both(500,9000); assert(area->borrowed==0x13 && named_[0]==music);
     area->source=0x10211; area->duck=0; area->sound[1].on=0; Sleep(1100);
     assert(area->taken==1 && !area->borrowed && lent::available());
@@ -214,6 +227,10 @@ static void noticeTest() {
       clear_(); { std::lock_guard<std::mutex> l(::m); assert(levels=="300:-10 300:0 300:-10 300:0 "); levels.clear(); } open(1,3,44100,2); area->duckMs=250; area->duckTo=-14; area->duck=GetTickCount()|1; feed(1,300,1000,9000); feed(1,1200,1000,20); assert(said_()=="1:13 "); area->duck=0; feed(1,1200,1000,20); assert(said_()=="1:13 0:13 "); { std::lock_guard<std::mutex> l(::m); assert(levels=="250:-14 250:0 "); } area->sound[1].on=0; Sleep(200);
       // The radio refuses, twice: the second output as before, and it is not asked again
       clear_(); refuses=1; grantInfo=true; open(1,3,44100,2); feed(1,900,1000,9000); assert(infoAsks>infos2); area->sound[1].on=0; Sleep(2300); open(1,3,44100,2); feed(1,700,1000,9000); area->sound[1].on=0; Sleep(2300); refuses=0; clear_(); open(1,3,44100,2); feed(1,700,1000,9000); assert(said_().empty() && noticeFails>1); area->sound[1].on=0; Sleep(2300); }
+    // A restarted receiver can reuse the same session number.
+    ++area->status.run;
+    open(1,3,44100,2); feed(1,700,1000,9000); assert(said_()=="1:13 " && !noticeFails);
+    area->sound[1].on=0; Sleep(1100); assert(!area->borrowed);
     fwprintf(stdout,L"OK\n"); fflush(stdout); _Exit(0);
 }
 // The fifth part, a run of its own (voice end): what others have left behind, and an output that fails for a while.
