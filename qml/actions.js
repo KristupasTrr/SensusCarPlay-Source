@@ -11,10 +11,8 @@ var DisableAutoStart = 8;
 var MediaOutput = 9;
 var LegacyOutput = 10;
 
-// 11–13 are used by the wireless controls in #52.
 var EnableLiveTile = 14;
 var DisableLiveTile = 15;
-// 16–17 are used by HUD guidance in #52.
 
 var ShowSettings = 18;
 var HideSettings = 19;
