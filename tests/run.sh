@@ -19,6 +19,7 @@ for n in voice plane quiet title under route wheel decoder bluetooth names dns f
 run voice-lent "$T/voice" lent
 run voice-media "$T/voice" media
 run voice-notice "$T/voice" notice
+run voice-separate "$T/voice" separate
 run voice-end "$T/voice" end
 for way in programs yes no silent lost slow mend; do run receiver-$way "$T/receiver" $way; done
 run phone "$P" tests/phone.py "$T/host" "$T"
