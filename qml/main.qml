@@ -514,10 +514,8 @@ Item {
                     for(var held in slots) root.probe(slots[held].up);
                     slots=({});
                 }
-                onVisibleChanged: if(!visible) lift()
                 // One number for one finger: x, y, 1 down and 3 moves, and which of the two it is.
                 function tell(points,bits) {
-                    if(settings) return;
                     for(var i=0;i<points.length;i++) {
                         var p=points[i], id=p.pointId;
                         if(slots[id]===undefined) {
