@@ -29,6 +29,7 @@ static unsigned begun;
 #include "places.h"
 #include "call.h"
 #include "source.h"
+#include "only.h"
 using namespace check;
 static Status status;
 static wchar_t base[260];
@@ -148,10 +149,10 @@ static int work(bool byRadio) {
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
-    unsigned looked=begun,nowAt=0;
+    unsigned looked=begun,nowAt=0; only::Away away;
     status.magic=Magic; status.run=begun; status.step=StepStart;
     if(!shared::open()) status.problem=5;
-    else { shared::clear(); shared::hush(); shared::area->stop=shared::area->wantMain=shared::area->calls=shared::area->source=shared::area->routed=shared::area->asked=shared::area->opened=shared::area->reloaded=0; shared::area->status=status; sock::four=shared::area->air.on!=0; }
+    else { shared::clear(); shared::hush(); shared::area->stop=shared::area->wantMain=shared::area->calls=shared::area->source=shared::area->routed=shared::area->asked=shared::area->opened=shared::area->reloaded=shared::area->allowed=0; shared::area->status=status; sock::four=shared::area->air.on!=0; }
     if(sock::four) ihu_log(L"[receiver] without a cable");
     if(status.problem) ;
     else if(!sock::start()) status.problem=1;
@@ -202,6 +203,7 @@ static int work(bool byRadio) {
             present::wanted=status.now; present::source=(quiet::source&255)==route::CarPlay; present::music=shared::area->sound[0].on && shared::area->sound[0].kind==1;
             // The phone has come, and not only after a short break: with "Start with the car" the app is opened, if it is not.
             if(status.now) { if((!nowAt || t-nowAt>10000) && boot::wanted(base)) reopen::arrived=1; nowAt=t|1; }
+            if(away.look(status.now,t)) shared::area->allowed=0;
             if(session::letGo) { session::letGo=0; release::asked=1; }
             if(session::carWanted) { session::carWanted=0; home::asked=1; }
             shared::area->source=quiet::source;
