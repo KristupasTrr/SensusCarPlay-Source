@@ -161,10 +161,11 @@ functions its line gets the address of a function that only empties the call, an
 one is written again when the song goes, and directions of the car's navigation put everything back at once. All this happens only in the very program we know (addresses and sums), in memory only, and is
 undone at the end, after a crash, and by the next start. The HMI writes there only when the street changes, so after ten seconds without a word from it the song does not wait any longer.
 What stood there before is then unknown: at the end the HMI gets the event `ReLoadingDimDisplay`, as after a lost connection to the display, and forgets what it wrote. It writes again only at a word
-from the navigation, which a parked car does not give, so `ICDTbTInfoUpdated` of `Guide` follows, every 0.4 s until it has written, six times at most.
+from the navigation, which a parked car does not give, so `ICDTbTInfoUpdated` of `Guide` follows, every 0.4 s until it has written, six times at most. The HMI then has `DIMManager.exe` draw the road sign, and writes
+when that is done; but of a sign that is kept there already nothing is told. So function 14, which throws the kept ones away, is called before.
 
-`DIMManager.exe` takes the cover as a file, `data\cover-0` and `cover-1` by turns. It makes a PNG of 100 by 100 of any other kind, and passes a PNG on as it is. So we make that PNG ourselves ([thumb.h](../src/thumb.h)): clear,
-with a cover of 56 by 56 in its upper right corner, as high as the two lines beside it. Without a cover it is clear all over, and the place stays as it is. The phone often gives an empty picture first; the right one
+`DIMManager.exe` takes the cover as a file, `data\cover-0` and `cover-1` by turns. It makes a PNG of 100 by 100 of any other kind, and passes a PNG on as it is. So we make that PNG ourselves ([thumb.h](../src/thumb.h)): 72 by 72
+and clear, with a cover of 52 by 52 at its right, 8 below the upper edge. The place grows with the picture; with 100 it was higher than with "Position". Without a cover it is clear all over, and the place stays as it is. The phone often gives an empty picture first; the right one
 replaces it when `DiPO.exe` has it.
 
 The radio's own notice of a new song would lie over all this. It comes from a part of the HMI (`NextSong`) that listens to the same `notifyDimMediaInfoUpdate` as the place between the gauges, but only while the

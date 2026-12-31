@@ -15,11 +15,12 @@
 // Only in the very DIMManager.exe that was looked at, in memory only. The way was found by looking at how these programs behave.
 // What stood there before our program ran cannot be read. So at the end the HMI is told what it is told when the display was away
 // (ReLoadingDimDisplay): then it forgets what it wrote. It writes when its navigation says that something has changed (ICDTbTInfoUpdated), and
-// so in a parked car never of itself: that is said as well, until "Position" is there again.
+// so in a parked car never of itself: that is said as well, until "Position" is there again. For that it waits until
+// DIMManager.exe has drawn the road sign, which is told of a new one only: so the ones that are kept there are thrown away before (Forget).
 // No text is in the report, neither the street nor the song.
 #include "thumb.h"
 namespace under {
-enum : unsigned { Table=0xbe878, Area=4, Spare=20, Entry=0x17764, EntryEnd=0x178a4, EntrySum=0xde8c749f, Draw=0x34ee4, DrawEnd=0x350c4, DrawSum=0x063a2cf1,
+enum : unsigned { Table=0xbe878, Area=4, Forget=14, Spare=20, Entry=0x17764, EntryEnd=0x178a4, EntrySum=0xde8c749f, Draw=0x34ee4, DrawEnd=0x350c4, DrawSum=0x063a2cf1,
     Known=0xbd670, Push=0x89a8, Clear=0x86a8,             // a place that holds the address of the radio's function Push, and where both are in their library
     Room=0x10400, Server=0xe0000, Slots=16, Lines=4, Most=600, Text=60,
     File=0x80000,                                          // of the phone's picture, in bytes: more is not taken
@@ -309,6 +310,7 @@ static const wchar_t *picture(bool there) {
 }
 static unsigned busy,shown,openAt; static bool tired,back;        // back: the HMI's own is to be written again
 static unsigned asks,askAt;                               // how often the HMI is still to be asked for its own
+static bool forget;                                       // the road signs are to be thrown away before
 static void end() {
     if(!aside) return;
     if(!restore()) { static bool said; if(!said) { said=true; ihu_log(L"[under] the HMI's way cannot be put back, error %u",GetLastError()); } return; }
@@ -340,6 +342,7 @@ static void step(bool wanted,bool on) {
     if(aside && (!wanted || !street)) end();
     // It has forgotten what it wrote (below); only at a word from the car's navigation does it look again
     if(asks && (have || aside)) asks=0;
+    if(asks && forget && (int)(t-askAt)>=(int)Ask) { static const Words none={}; if(call(Forget,none)) { forget=false; ihu_log(L"[under] the road signs are thrown away"); } else if(++busy>Tries) forget=false; return; }
     if(asks && (int)(t-askAt)>=(int)Ask) { askAt=t; --asks; const bool good=tiles::post(L"ICDTbTInfoUpdated",0,tiles::Nothing,0,L"Guide"); if(!asks) ihu_log(L"[under] the HMI writes nothing of its own: %u",(unsigned)good); }
     if(back) {
         m=last;
@@ -347,7 +350,7 @@ static void step(bool wanted,bool on) {
         if(call(Area,m)) {
             back=standing=false;
             if(made) {
-                have=made=false; openAt=askAt=t; asks=Asks;
+                have=made=false; openAt=askAt=t; asks=Asks; forget=true; busy=0;
                 ihu_log(L"[under] the HMI is asked to write all anew: %u (1 is good)",(unsigned)tiles::post(L"ReLoadingDimDisplay",0,tiles::Nothing,0,L"DimManager"));
             }
         } else if(++busy>Tries) { back=false; ihu_log(L"[under] it could not be written again"); }

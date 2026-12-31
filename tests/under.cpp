@@ -46,7 +46,7 @@ void *GetProcAddressW(HANDLE,const wchar_t *n) { if(wcsstr(n,L"UI_ProcSharedSync
 static void *f_make(void *p) { return p; } static std::vector<std::wstring> bells; static int f_open(void*,const wchar_t *n) { return !wcscmp(n,L"UI_FUNCDB_QUEUE_SYNC_FUNCTION_14"); } static int f_bell(void*,const wchar_t *n,int) { bells.push_back(n); return 1; }
 static int f_lock(const void*,unsigned) { assert(!locked); locked=true; return 1; } static void f_unlock(const void*) { locked=false; serve(); } static void f_ring(const void *b) { if(b==tiles::bell) return; assert(locked); rung=true; }
 // The place on the display, as TbTArea reads it: kinds, alignment and texts of its lines
-static std::string shown; static bool deaf; static std::map<unsigned,std::string> lines;    // by their kind: they stand until a call takes them away
+static std::string shown; static bool deaf; static int thrown; static std::map<unsigned,std::string> lines;    // by their kind: they stand until a call takes them away
 static std::string text(const unsigned *w) { std::string s; for(unsigned i=0;i<w[0];i++) s+=(char)(w[1+i/2]>>(i%2*16)); return s; }
 static void area() {
     const unsigned *w=q+5; assert(w[0]==1 && w[4]==1); const unsigned many=w[3]; unsigned at=101; std::string s=many==4 ? "" : "way:";
@@ -58,7 +58,7 @@ static void area() {
 static void serve() {
     if(locked || !rung || q[3]!=1 || deaf) return;
     rung=false; assert(q[2]==0); const unsigned id=q[4]; assert(id>>16==0xe);
-    const unsigned to=slot(id&0xffff); if(to==0x17764) area(); else { assert(to==Empty); q[1]=q[2]=0; }
+    const unsigned to=slot(id&0xffff); if(to==0x17090) { assert(q[1]==4); ++thrown; q[1]=q[2]=0; q[3]=4; return; } if(to==0x17764) area(); else { assert(to==Empty); q[1]=q[2]=0; }
     q[3]=4;
 }
 // ---- the HMI: it puts its call and reads the answer as it always does
@@ -92,7 +92,7 @@ int main() {
     on=false; go(20); assert(!under::program); on=true; want=true; play(L"Song",L"Band"); go(200); assert(under::program && !shows && !writes && bells.size()==2 && bells[0]==L"UI_FUNCDB_SERVER_FUNCWAIT_14" && bells[1]==L"own bell");
     // The HMI writes nothing, as in a parked car: the song comes nevertheless, and stays. At the end the place is empty
     go(60); assert(shown=="way:Song/2 Band/2 " && shows==1 && !own()); go(2400); assert(shows==1 && shown=="way:Song/2 Band/2 ");
-    assert(!asked()); want=false; go(4); assert(own() && shown=="/1 /1 " && asked()); { const int n=shows; guided=0; for(int i=0;i<200;i++) { go(1); assert(!asked()); } assert(shows==n && guided==(int)under::Asks); }      // it is told to look again, but writes nothing: some times, then no more
+    assert(!asked()); want=false; go(4); assert(own() && shown=="/1 /1 " && asked()); { const int n=shows; guided=thrown=0; for(int i=0;i<200;i++) { go(1); assert(!asked()); assert(!guided || thrown==1); } assert(shows==n && thrown==1 && guided==(int)under::Asks); }      // it is told to look again, but writes nothing: some times, then no more
     // The HMI writes all anew when asked: from then on what it wrote is given back, and it need not be asked
     want=true; go(300); assert(shown=="way:Song/2 Band/2 "); want=false; go(4); assert(asked()); go(12); asked(); hmi(0,{"Position","Own","#",""}); assert(shown=="Position/3 Own/4 #/5* "); guided=0; for(int i=0;i<100;i++) { go(1); assert(!asked()); } assert(!guided); want=true; go(5); assert(shown=="way:Song/2 Band/2 "); want=false; go(5); assert(shown=="Position/3 Own/4 #/5* " && !asked()); shows=writes=0;
     // The street, then the song in its place, in the middle, and the road sign is gone
@@ -103,7 +103,7 @@ int main() {
     play(L"Second",L""); go(5); assert(shown=="way:Second/2 /2 "); { std::wstring l(63,L'z'); play(l.c_str(),L"Odd"); go(5); assert(shown=="way:"+std::string(60,'z')+"/2 Odd/2 "); } want=true; go(3); assert(tail()=="/2 Odd/2 ");
     // Its picture: a JPEG goes into a file, two by turns; anything else gives an empty one
     want=true; cluster::home=L"\\x\\"; art[0]=0xff; art[1]=0xd8; art[2]=0xff; artSize=50000; auto pic=[&](const wchar_t *t){ play(t,L"P"); title::song[title::count&1].picture=true; go(5); };
-    pic(L"One"); assert(files.size()==1 && filed>300 && filed<thumb::Room && files[0]==L"\\x\\data\\cover-1" && shown=="way:One/2 P/2 \\x\\data\\cover-1/2* "); art[9]=1; pic(L"Two"); assert(files.size()==2 && shown=="way:Two/2 P/2 \\x\\data\\cover-0/2* "); go(400); assert(files.size()==2);
+    pic(L"One"); assert(files.size()==1 && filed>100 && filed<thumb::Room && files[0]==L"\\x\\data\\cover-1" && shown=="way:One/2 P/2 \\x\\data\\cover-1/2* "); art[9]=1; pic(L"Two"); assert(files.size()==2 && shown=="way:Two/2 P/2 \\x\\data\\cover-0/2* "); go(400); assert(files.size()==2);
     { const int n=shows; title::pictures=title::pictures+1; go(20); assert(shows==n && files.size()==2); art[9]=2; title::pictures=title::pictures+1; go(20); assert(shows==n+1 && files.size()==3 && shown=="way:Two/2 P/2 \\x\\data\\cover-1/2* "); }      // the same again; then the right one
     // None, or one that is too large: an empty one of the same size, so that the place does not change
     artSize=0; pic(L"Four"); assert(files.size()==4 && shown=="way:Four/2 P/2 \\x\\data\\cover-0/2* "); play(L"Zz",L"Odd"); go(5); assert(files.size()==4 && shown=="way:Zz/2 Odd/2 \\x\\data\\cover-0/2* "); artSize=0x80000; pic(L"Six"); assert(files.size()==4); artSize=0; cluster::home=0;

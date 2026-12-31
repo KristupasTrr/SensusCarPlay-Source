@@ -1,10 +1,10 @@
 #pragma once
-// The picture of a song for the driver display (under.h), out of the JPEG that the phone gave: a PNG of 100 by 100, the size it always has
-// there, clear but for a small cover in its upper right corner. So the cover is as high as the two lines beside it, and the strip under the
-// map is the same with any picture and with none. Of each block of 8 by 8 only the means of its four quarters are worked out: a cover of 600
+// The picture of a song for the driver display (under.h), out of the JPEG that the phone gave: a PNG of 72 by 72, clear but for a
+// smaller cover at its right, a little below its upper edge. The strip under the map grows with the picture: with one of 100, as the radio makes
+// them, it was 112 high by photos from the car, with "Position" in it 93, so 12 more than what is in it. Up to 81 it should stay as it is. Of each block of 8 by 8 only the means of its four quarters are worked out: a cover of 600
 // becomes one of 150 first, without a whole decoder. Baseline ones, and progressive ones with one mean a block. Grey or colour.
 namespace thumb {
-enum : unsigned { Side=160, Whole=100, Cover=56, Line=1+Whole*4, Room=Whole*Line*9/8+100, Wide=(Side+4)*2 };       // blocks at most; the PNG, the cover in it, a line of it, in bytes, all of it
+enum : unsigned { Side=160, Whole=72, Cover=52, Above=8, Line=1+Whole*4, Room=Whole*Line*9/8+100, Wide=(Side+4)*2 };       // blocks at most; the PNG, the cover in it, what is clear above it, a line of it, in bytes, all of it
 struct Codes { unsigned char many[17],value[256]; bool there; };
 struct Part { unsigned id,h,v,table,dc,ac,wide; int last; };
 static Codes codes[2][4]; static unsigned scale[4][5]; static Part part[3];
@@ -103,7 +103,7 @@ static bool draw(const unsigned char *p,unsigned n) {
     }
     if(!parts) return false;
     const unsigned w=(wide+3)/4,h=(high+3)/4,most_=wide>high ? wide : high; unsigned dw=wide*Cover/most_,dh=high*Cover/most_; if(!dw) dw=1; if(!dh) dh=1;
-    const unsigned left_=Whole-dw,top=(Cover-dh)/2;
+    const unsigned left_=Whole-dw,top=Above+(Cover-dh)/2;
     // Each point is the mean of all that lies under it, the ones at its edges by their share; in 256ths
     for(unsigned y=0;y<dh;y++) for(unsigned x=0;x<dw;x++) {
         const unsigned x0=x*w*256/dw,x1=(x+1)*w*256/dw,y0=y*h*256/dh,y1=(y+1)*h*256/dh; float sum[3]={0,0,0},all=0;

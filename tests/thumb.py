@@ -14,23 +14,21 @@ def make():
     while at < n:
         size = int.from_bytes(raw[at:at+4], 'big'); kind = raw[at+4:at+8]; body = raw[at+8:at+8+size]
         assert zlib.crc32(kind+body) == int.from_bytes(raw[at+8+size:at+12+size], 'big'); at += 12+size; packed += body if kind == b'IDAT' else b''
-    assert kind == b'IEND' and len(zlib.decompress(packed)) == 100*401
-    i = QImage(b); assert (i.width(), i.height()) == (100, 100) and i.hasAlphaChannel(); return i, known
+    assert kind == b'IEND' and len(zlib.decompress(packed)) == 72*289
+    i = QImage(b); assert (i.width(), i.height()) == (72, 72) and i.hasAlphaChannel(); return i, known
 a, b = f'{work}/thumb.jpg', f'{work}/thumb.png'
 for w, h, grey, progressive, quality in ((600, 600, 0, 0, 95), (600, 600, 0, 1, 95), (601, 333, 0, 0, 60), (333, 601, 0, 1, 80), (640, 640, 1, 0, 90), (1280, 1280, 0, 1, 90), (160, 160, 0, 0, 90), (100, 100, 0, 0, 90), (300, 300, 0, 0, 80), (40, 40, 0, 0, 90), (1280, 9, 0, 0, 90)):
     big = cover(w, h, grey)
     o = QImageWriter(a, b'jpeg'); o.setQuality(quality); o.setProgressiveScanWrite(bool(progressive)); assert o.write(big)
     small, known = make(); assert known
-    dw, dh = max(w*56//max(w, h), 1), max(h*56//max(w, h), 1); left, top = 100-dw, (56-dh)//2
+    dw, dh = max(w*52//max(w, h), 1), max(h*52//max(w, h), 1); left, top = 72-dw, 8+(52-dh)//2
     want = QImage(a).convertToFormat(QImage.Format_RGB32).scaled(dw, dh, Qt.IgnoreAspectRatio, Qt.SmoothTransformation); total = count = 0
-    for y in range(100):
-        for x in range(100):
+    for y in range(72):
+        for x in range(72):
             s = small.pixelColor(x, y); inside = left <= x and top <= y < top+dh
             assert s.alpha() == (255 if inside else 0)
             if inside: c = want.pixelColor(x-left, y-top); total += abs(c.red()-s.red())+abs(c.green()-s.green())+abs(c.blue()-s.blue()); count += 3
     print(w, h, progressive, round(total/count, 2)); assert total/count < (14 if progressive or min(w, h) < 200 else 5)
 for bad in (b'\xff\xd8\xff\xe0'+bytes(500), b'', b'\x89PNG'):
-    open(a, 'wb').write(bad); empty, known = make(); assert not known and all(not empty.pixelColor(x, y).alpha() for x in range(100) for y in range(100))
-# The two lines beside it end at 56, the place itself at about 70, by a photo from the car: nothing may stand lower
-assert max(y for y in range(100) for x in range(100) if small.pixelColor(x, y).alpha()) < 60
+    open(a, 'wb').write(bad); empty, known = make(); assert not known and all(not empty.pixelColor(x, y).alpha() for x in range(72) for y in range(72))
 print('OK')
