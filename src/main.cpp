@@ -233,7 +233,7 @@ public:
     hw::tile.put(tile);
     set("tileVideo",tile);
   }
-  bool settings=false;
+  bool settings=false, settingsPending=false;
   void watch() {
     const unsigned confirmed=currentArea();
     const bool tile=last.state==TILE && confirmed==shared::Tile;
@@ -277,7 +277,17 @@ public:
       if(dynamic()) { whole.there(); whole.cameAt=0; }
       else whole.came(now);
     }
-    if(__atomic_exchange_n(&shared::area->expand,0u,__ATOMIC_ACQ_REL) && dynamic() && shown && last.state==TILE) onFull();
+    const unsigned request=__atomic_exchange_n(&shared::area->viewRequest,0u,__ATOMIC_ACQ_REL);
+    if(request && shown && with) {
+      settingsPending=request==shared::OpenSettings;
+      if(last.state==TILE && dynamic()) onFull();
+    }
+    // Wait for the radio to expand a live tile and for QML to know the phone is connected.
+    if(!shown || !with || (last.state==TILE && !whole.left && !whole.moving)) settingsPending=false;
+    if(settingsPending && last.state==FULL && seen.now) {
+      settingsPending=false;
+      set("page",1);
+    }
     phone=with;
     const unsigned asks=shared::area->wantFull;
     if(asks!=fullSeen) {

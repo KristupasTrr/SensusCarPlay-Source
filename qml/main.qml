@@ -126,8 +126,13 @@ Item {
     property bool big: !!full || !nativeHost
     property int page: 0                                 // 0 the first screen, 1 settings, 2 test, 3 driver display
     property bool settings: big && page>0
-    onSettingsChanged: root.probe(settings ? Action.ShowSettings : Action.HideSettings)
-    onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
+    onSettingsChanged: {
+        if(settings) finger.lift()
+        root.probe(settings ? Action.ShowSettings : Action.HideSettings)
+    }
+    onNowChanged: page=0
+    onFullChanged: if(!full && now) page=0
+    onActivePaneChanged: if(!activePane && now) page=0
     property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
     // Keep graphics static and use the system font on the head unit.
     property color surface: "#1c1c1e"
@@ -504,21 +509,15 @@ Item {
                 anchors.fill: parent; enabled: !!full || !!tileVideo
                 minimumTouchPoints: 1; maximumTouchPoints: 10
                 property var slots: ({})                 // phone slot and last position of each finger
-                onVisibleChanged: if(!visible) slots=({})
+                // The icon request can arrive while a finger is still on the picture.
+                function lift() {
+                    for(var held in slots) root.probe(slots[held].up);
+                    slots=({});
+                }
+                onVisibleChanged: if(!visible) lift()
                 // One number for one finger: x, y, 1 down and 3 moves, and which of the two it is.
                 function tell(points,bits) {
                     if(settings) return;
-                    if(full && bits===1) {
-                        // Qt can give us all three at once or one after another.
-                        var count=points.length;
-                        for(var key in slots) ++count;
-                        if(count>=3) {
-                            for(var held in slots) root.probe(slots[held].up);
-                            slots=({});
-                            root.page=1;
-                            return;
-                        }
-                    }
                     for(var i=0;i<points.length;i++) {
                         var p=points[i], id=p.pointId;
                         if(slots[id]===undefined) {

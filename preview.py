@@ -78,30 +78,28 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, a); QTest.mouseMove(view, b); QTest.qWait(30); QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, b)
                 told = [((c & 1023), c >> 10 & 1023, (c-action.Touch) >> 20) for c in calls]
                 assert told[0] == (100, 200, 1) and told[-1] == (300, 500, 0) and (300, 500, 3) in told, told
-                # All three together stay local. If two already reached the phone, lift them before hiding the picture.
-                device = QTest.createTouchDevice()
+                # A third finger no longer opens Settings.
+                calls.clear()
+                touch = QTest.touchEvent(view, QTest.createTouchDevice(), False)
                 c = QPoint(510, 556)
-                for together in (True, False):
-                    calls.clear()
-                    touch = QTest.touchEvent(view, device, False)
-                    touch.press(0, a).press(1, b)
-                    if not together:
-                        touch.commit()
-                        assert len(calls) == 2 and root.property('page') == 0, calls
-                        touch.stationary(0).stationary(1)
-                    touch.press(2, c).commit()
-                    touch.release(0, a).release(1, b).release(2, c).commit()
-                    assert root.property('page') == 1 and not find(root, 'carplay').isVisible()
-                    assert find(root, 'switch').isVisible() and find(root, 'gear').isVisible()
-                    if together:
-                        assert calls == [action.ShowSettings], calls
-                    else:
-                        assert calls[-1] == action.ShowSettings and sorted(calls[2:-1]) == sorted(v-0x100000 for v in calls[:2]), calls
-                    press('tab2'); press('gear')
-                    assert calls[-1] == action.HideSettings and find(root, 'carplay').isVisible()
-                    calls.clear()
-                    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, a)
-                    assert [(v-action.Touch) >> 20 for v in calls] == [1, 0], calls
+                touch.press(0, a).press(1, b).press(2, c).commit()
+                touch.release(0, a).release(1, b).release(2, c).commit()
+                assert len(calls) == 4 and all(v >= action.Touch for v in calls) and root.property('page') == 0, calls
+                # The host selects General when the icon request arrives, even if a finger is still down.
+                calls.clear()
+                QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, a)
+                root.setProperty('page', 1)
+                QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, a)
+                assert len(calls) == 3 and calls[1:] == [calls[0]-0x100000, action.ShowSettings], calls
+                assert not find(root, 'carplay').isVisible() and find(root, 'switch').isVisible()
+                press('tab2'); press('gear')
+                assert calls[-1] == action.HideSettings and find(root, 'carplay').isVisible()
+                calls.clear()
+                QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, a)
+                assert [(v-action.Touch) >> 20 for v in calls] == [1, 0], calls
+                root.setProperty('page', 1); root.setProperty('full', 0)
+                assert root.property('page') == 0 and calls[-1] == action.HideSettings
+                root.setProperty('full', 1)
                 continue
             # The first screen: one button, and the settings while no phone is connected
             press('connect'); assert calls == {'start': [action.Connect], 'plug': [action.Stop], 'call': [action.Stop], 'good': [action.Connect], 'bad': [action.Connect]}[name], (name, calls)
