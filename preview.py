@@ -195,8 +195,8 @@ root.setProperty('autoStart', 0); root.setProperty('running', 1); root.setProper
 for key, value in dict(running=0, joined=0, page=0).items(): root.setProperty(key, value)
 QTest.qWait(20); check_layout(); view.grabWindow().save(str(base/'out/air-0-idle.png')); calls.clear(); press('connect'); assert calls == [1]
 base_ = dict(running=1, step=2, blue=1, blueStep=2, stage=0, lineUp=0, pairAgain=0, joined=0, live=0, now=0, asksWifi=0, calls=0, waited=0, mainPictures=0, hotspot=0)
-shows = [('1-ready', {}, 0), ('1-hotspot', dict(hotspot=3), 0), ('2-internet', dict(stage=1), 0), ('2-long', dict(stage=1, waited=100), 0), ('3-hotspot', dict(stage=2), 1), ('3-wifi', dict(stage=3, asksWifi=1), 1), ('4-phone', dict(stage=4), 2), ('4-calls', dict(stage=4, calls=1), 2),
-         ('5-pair', dict(stage=4, pairAgain=1), 2), ('6-found', dict(stage=4, lineUp=1), 3), ('6-long', dict(stage=5, lineUp=1, waited=70), 3), ('7-joined', dict(stage=5, lineUp=1, joined=1), 4), ('8-on', dict(stage=5, lineUp=1, joined=1, now=1, live=1), 5), ('9-gone', dict(stage=5, joined=1, live=1), 4),
+shows = [('1-ready', {}, 0), ('1-hotspot', dict(hotspot=3), 0), ('2-begins', dict(stage=1), 0), ('3-hotspot', dict(stage=2), 0), ('3-wifi', dict(stage=3, asksWifi=1), 0), ('4-phone', dict(stage=4), 1), ('4-calls', dict(stage=4, calls=1), 1),
+         ('5-pair', dict(stage=4, pairAgain=1), 1), ('6-found', dict(stage=4, lineUp=1), 2), ('6-long', dict(stage=5, lineUp=1, waited=70), 2), ('7-joined', dict(stage=5, lineUp=1, joined=1), 3), ('8-on', dict(stage=5, lineUp=1, joined=1, now=1, live=1), 4), ('9-gone', dict(stage=5, joined=1, live=1), 3),
          ('end-nobody', dict(running=2, blue=2), None), ('end-failed', dict(running=2, blue=2, blueStep=9), None), ('end-good', dict(running=2, blue=2, blueStep=9, live=1, mainPictures=5), None), ('end-crash', dict(running=2, blue=3), None)]
 for name, change, at in shows:
     state = dict(base_, **change); late = state.pop('waited')

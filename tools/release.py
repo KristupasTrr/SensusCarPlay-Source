@@ -19,7 +19,7 @@ APP = '0x000000E9'
 NOTES = 'README.homebrew.md'
 # What the notes link to, for the same place in the other repository
 DOCS = ['docs/live-tile.md', 'docs/live-tile-setting.png', 'docs/live-tile-title.png', 'docs/driver-display.md', 'docs/driver-display-settings.png', 'docs/driver-display-chosen.png', 'docs/wireless.md'] + [f'docs/wireless-{n}.png' for n in
-        ('setting', 'start', 'internet', 'iphone-wifi', 'bluetooth', 'pair-again', 'found', 'connected')]
+        ('setting', 'start', 'hotspot', 'iphone-wifi', 'bluetooth', 'pair-again', 'found', 'connected')]
 # What the copy of the source consists of
 FOLDERS = ['src', 'qml', 'tests', 'third_party', 'host', 'tools', 'ihu']
 FILES = ['build.py', 'icon.py', 'preview.py', 'app.conf', 'LICENSE', 'LICENSE-host.txt', 'LICENSE-sdk.txt', 'NOTICE.txt']

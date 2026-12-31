@@ -16,8 +16,10 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
-## 2.0.11-beta • Everything from 1.0.19
+## 2.0.11-beta • Only the hotspot is needed
 
+- **Only the car's hotspot is needed to connect.** The app no longer waits for the car's internet, for no iPhone. If the iPhone does not come, the app turns the hotspot off and on and tries again by itself, up to five times.
+- **Music, directions, calls and Siri** without a cable go the same way through the car as with it.
 - **All that is new in 1.0.19-beta is here too**, with and without a cable: the settings for the driver display, the smoother picture on the centre screen, and the fixes for sound and reconnecting.
 
 ## 2.0.10-beta • Sound over Wi-Fi

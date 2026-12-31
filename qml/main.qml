@@ -104,8 +104,7 @@ Item {
          live ? ["Disconnected", "The iPhone may come back by itself. If not, tap Disconnect and connect again."] :
          joined ? ["Almost there", "Unlock the iPhone and allow CarPlay if it asks."] :
          !stage ? (hotspot>1 ? ["Turn on the hotspot", "Open the car’s Wi-Fi hotspot settings and turn the hotspot on."] : ["Getting ready", "This takes a few seconds."]) :
-         stage===1 ? ["Waiting for the internet", waited>90 ? "The car still has no internet. Check in its settings that it uses the SIM card." : "The car goes online first. After starting the car this can take a minute."] :
-         stage===2 ? ["Preparing the hotspot", "The iPhone leaves the car’s Wi-Fi for a moment and comes back by itself."] :
+         stage<3 ? ["Preparing the hotspot", "The iPhone leaves the car’s Wi-Fi for a moment and comes back by itself."] :
          stage===3 ? ["Restart the iPhone’s Wi-Fi", "On the iPhone open Settings > Wi-Fi. Turn it off, wait 5 seconds and turn it on. Then tap the button below."] :
          stage===4 && !lineUp ? (pairAgain ? ["Pair the iPhone again", "The iPhone did not answer. On it open Settings > Bluetooth, choose the car’s details and Forget This Device. Then pair it with the car again."] :
              calls ? ["Looking for your iPhone", "The car calls it by itself. Keep Bluetooth and Wi-Fi on. If nothing happens, tap the car in the iPhone’s Bluetooth settings."] :
@@ -117,8 +116,8 @@ Item {
         blueStep===2 ? ["Pair the iPhone again", "The iPhone did not answer. Forget the car in its Bluetooth settings, pair it again and tap Try again."] :
         ["Connection failed", "The iPhone did not finish connecting. Check that its Wi-Fi is on and it uses the car’s hotspot. Then tap Try again."]
     // Name and whether it is done. The first one that is not is what goes on now
-    property var airSteps: [["Car internet", stage>1], ["Car hotspot", stage>3], ["iPhone on Bluetooth", !!lineUp || stage===5 || !!joined], ["iPhone on Wi-Fi", !!joined], ["CarPlay", !!now]]
-    property int airNow: { for(var i=0;i<5;i++) if(!airSteps[i][1]) return i; return 5 }
+    property var airSteps: [["Car hotspot", stage>3], ["iPhone on Bluetooth", !!lineUp || stage===5 || !!joined], ["iPhone on Wi-Fi", !!joined], ["CarPlay", !!now]]
+    property int airNow: { for(var i=0;i<4;i++) if(!airSteps[i][1]) return i; return 4 }
     property int lineAt: 0
     property int line: 0
     property int lineCount: 0
@@ -171,10 +170,9 @@ Item {
         case 44: return ["NOW, on the iPhone: Settings > Bluetooth, tap the car. There is no need to forget it",3];
         case 45: return ["The car's internet was changed: CarPlay without a cable needs it on Bluetooth. Press Stop test",2];
         case 46: return ["The car calls the paired iPhone over Bluetooth, call "+v+". Keep it unlocked",0];
-        case 47: return ["Waiting until the car has internet from its SIM card, about a minute. Do not connect the iPhone yet",3];
-        case 48: return ["The car has internet. ON THE IPHONE: Settings > Wi-Fi, turn it OFF, wait 5 seconds, turn it ON. Then press the button below",3];
+        case 48: return ["The hotspot does not go off by itself. ON THE IPHONE: Settings > Wi-Fi, turn it OFF, wait 5 seconds, turn it ON. Then press the button below",3];
         case 49: return ["Thank you. The iPhone gets 12 seconds to join the hotspot",0];
-        case 50: return ["The car has internet. Its hotspot is switched off and on, so that the iPhone joins it anew",0];
+        case 50: return ["The hotspot is switched off and on, so that the iPhone joins it anew",0];
         case 51: return ["The hotspot is on again, the iPhone should join it by itself",1];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
@@ -341,9 +339,9 @@ Item {
             }
             Rectangle {
                 objectName: "airSteps"; visible: air && blue===1 && !asksWifi && !stopping
-                x: 64; y: 366; width: parent.width-128; height: 272; radius: 24; color: surface
+                x: 64; y: 366; width: parent.width-128; height: 222; radius: 24; color: surface
                 Repeater {
-                    model: 5
+                    model: 4
                     Item {
                         x: 28; y: 11+index*50; width: parent.width-56; height: 50
                         Rectangle { width: parent.width; height: 1; visible: index>0; color: "#35353a" }

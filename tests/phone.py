@@ -115,6 +115,10 @@ def stranger(port):
         try: u.connect(('192.0.2.1', 9)); to = u.getsockname()[0]
         except OSError: s.close(); return print('no second address: a stranger is not tried')
         finally: u.close()
+        with socket.socket(KIND, socket.SOCK_STREAM) as own, socket.socket(KIND, socket.SOCK_STREAM) as probe:      # with a VPN it may not even reach itself
+            own.bind((to, 0)); own.listen(); probe.settimeout(1)
+            try: probe.connect(own.getsockname())
+            except OSError: s.close(); return print('the second address does not answer itself: a stranger is not tried')
     s.connect((to, port))
     try: assert s.recv(1) == b'', 'a stranger is let in'
     except ConnectionResetError: pass
