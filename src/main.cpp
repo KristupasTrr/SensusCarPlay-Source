@@ -20,6 +20,7 @@ static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000E7
 #include "live.h"
 #include "wipe.h"
 #include "boot.h"
+#include "cluster.h"
 #define ihu_log(text,...) ihu_log(L"%u " text,GetTickCount(),##__VA_ARGS__)
 #include "voice.h"
 #include "libraries.h"
@@ -277,6 +278,7 @@ public:
     }
     if(fullAgain && (int)(now-fullAgain)>=0) { fullAgain=0; if(last.state!=FULL && last.state!=TILE) askFull(); }
   }
+  void showMap() { static const char *const names[]={"mapView","mapSide","mapEta","mapSize","mapZoom"}; for(unsigned i=0;i<cluster::Count;i++) set(names[i],(int)cluster::now[i]); }
   void showLibraries() { set("libraryDone",(int)libraries::done); set("libraryCount",(int)libraries::count); set("libraryKept",(int)libraries::kept); set("libraryCopying",(int)libraries::copying); set("libraries",(int)libraries::state); }
   void onProbe(int what) {
     if(what>=0x1000000) { if(shared::area && watching.get() && currentArea()!=shared::Unknown) shared::touch((unsigned)what&0xffffff); return; }
@@ -294,6 +296,13 @@ public:
       const wchar_t *file=boot::in(g_base,L"tile-video");
       if(what==11) boot::put(file,1); else DeleteFileW(file);
       set("resizeEnabled",boot::there(file));
+      return;
+    }
+    if(what>=0x100) {
+      // What the driver display shows (cluster.h): 256, 16 for each setting, and what was chosen
+      const unsigned k=(what-0x100)>>4,v=what&15;
+      ihu_log(L"[host] driver display, setting %u: %u, %s",k,v,cluster::set(k,v) ? L"kept" : L"NOT kept");
+      showMap();
       return;
     }
     if(what==9 || what==10) {
@@ -351,6 +360,7 @@ public:
     set("nativeHost",1);
     set("resizeEnabled",boot::there(boot::in(g_base,L"tile-video")));
     voice::old=boot::there(boot::in(g_base,L"music-old")); set("oldMusic",voice::old);
+    cluster::home=g_base; cluster::read(); showMap();
     if(shared::open()) { startDecoder(); voice::begin(); }
     readStatus();
     if(shared::area) fullSeen=shared::area->wantFull;

@@ -7,6 +7,8 @@
 namespace voice {
 using shared::area; using shared::Sound;
 struct Format { WORD tag,channels; DWORD rate,bytes; WORD block,bits,extra; };
+// The driver of the output for media refuses a buffer that does not begin at a multiple of four (error 11): then there is no music at all.
+// The compiler promises only two for samples, and any change elsewhere moves them. So each buffer says it itself.
 struct Header { char *data; DWORD length,recorded,user,flags,loops; Header *next; DWORD reserved; };
 enum : unsigned { Done=1, Frames=480, Buffers=6, MicSamples=480, MicBuffers=6 };
 static HANDLE core;
@@ -186,7 +188,7 @@ static unsigned named(const wchar_t *what) {
 static unsigned silent=20000;                             // ms without anything from the phone: the receiver may have gone
 // On the car's main output, or on the one for spoken directions over the radio. False: it does not work.
 static bool playOn(int type) {
-    static short samples[Buffers][Frames*2]; static Header header[Buffers];
+    alignas(64) static short samples[Buffers][Frames*2]; static Header header[Buffers];
     static const DWORD tries[]={48000,44100};
     HANDLE out=0; int e=0; unsigned k=0,written=0,asked=GetTickCount(),idle=asked; bool good=true;
     const bool main=type==4,call=apart();
@@ -262,7 +264,7 @@ static bool mediaReady(unsigned turn) {
     return true;
 }
 static bool playLent() {
-    static short samples[Buffers][Frames*2],mixed[Frames*2]; static Header header[Buffers];
+    alignas(64) static short samples[Buffers][Frames*2],mixed[Frames*2]; static Header header[Buffers];
     Sound &s=area->sound[0];
     const unsigned turn=turnSeen,kind=s.call ? lent::Phone : s.kind==2 ? lent::Speech : lent::Other;
     lendNew=false;
@@ -348,7 +350,7 @@ next:
 static unsigned noticeFails;
 static bool noticeWorks() { return noticeFails<2 && lent::ready(); }
 static bool playNotice() {
-    static short samples[Buffers][Frames*2]; static Header header[Buffers];
+    alignas(64) static short samples[Buffers][Frames*2]; static Header header[Buffers];
     const unsigned d=named(L"RG Output2");
     // As the phone has said; if it has not, about a third, as with its own music
     const bool told=ducked() && area->duckTo<=0;
@@ -503,7 +505,7 @@ static struct {
 enum { Unasked, Second, First, Again };
 static volatile int how;
 static bool hear() {
-    static short samples[MicBuffers][MicSamples]; static Header header[MicBuffers];
+    alignas(64) static short samples[MicBuffers][MicSamples]; static Header header[MicBuffers];
     const bool call=area->sound[0].call!=0; const unsigned turn=turnSeen,want24=area->micRate;
     heardAt=call && (want24==8000 || want24==24000) ? want24 : 16000;
     const Format f={1,1,heardAt,heardAt*2,2,16,0}; const unsigned size=heardAt/50;
