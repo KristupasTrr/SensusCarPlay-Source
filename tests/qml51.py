@@ -103,11 +103,13 @@ app = QGuiApplication(['qml51', '-platform', 'offscreen'])
 engine = QQmlEngine()
 part = QQmlComponent(engine, QUrl.fromLocalFile(str(root/'qml/problem.qml')))
 assert part.create(), part.errorString()
-# Fingers as Qt tells of them: two get through, a third does not, and none stays down
+# In the live tile two fingers get through, a third does not, and none stays down.
 from PySide6.QtCore import QMetaObject, QObject, Q_ARG, Qt
 part = QQmlComponent(engine, QUrl.fromLocalFile(str(root/'qml/main.qml')))
 main = part.create()
 assert main, part.errorString()
+for key, value in dict(nativeHost=1, activePane=1, tileVideo=1, playing=1, videoWidth=748, videoHeight=397).items():
+    main.setProperty(key, value)
 seen = []
 main.probe.connect(lambda v: seen.append((v >> 23 & 1, v >> 20 & 3)))
 area = main.findChild(QObject, 'fingers')
@@ -117,6 +119,7 @@ def tell(bits, *ids):
     return list(seen)
 assert tell(1, 71) == [(0, 1)] and tell(1, 72, 73) == [(1, 1)] and tell(3, 71, 72, 73) == [(0, 3), (1, 3)]
 assert tell(0, 73) == [] and tell(0, 71) == [(0, 0)] and tell(3, 72) == [(1, 3)] and tell(1, 74) == [(0, 1)] and tell(0, 72, 74) == [(1, 0), (0, 0)]
+assert main.property('page') == 0
 if wrong:
     sys.exit(1)
 print('OK', flush=True)

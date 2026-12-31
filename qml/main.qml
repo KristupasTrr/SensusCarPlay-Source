@@ -124,6 +124,7 @@ Item {
     property bool big: !!full || !nativeHost
     property int page: 0                                 // 0 the first screen, 1 settings, 2 test, 3 driver display
     property bool settings: big && page>0
+    onSettingsChanged: root.probe(settings ? 13 : 14)
     onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
     property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
     // Keep graphics static and use the system font on the head unit.
@@ -477,28 +478,42 @@ Item {
             objectName: "carplay"
             x: Math.floor((parent.width-width)/2); y: tileVideo ? videoY : 0
             width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
-            visible: !!playing && (big || !!tileVideo); z: 1; color: "black"
+            visible: !!playing && !settings && (big || !!tileVideo); z: 1; color: "black"
             Text { anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
             // As Qt 5.1 has it. It says nothing of a finger that leaves while there are more than maximumTouchPoints,
-            // so all of them are let in and the third is left out here.
+            // so let them all in and choose here which two go to the phone.
             MultiPointTouchArea {
                 id: finger; objectName: "fingers"
                 anchors.fill: parent; enabled: !!full || !!tileVideo
                 minimumTouchPoints: 1; maximumTouchPoints: 10
-                property var slots: ({})                 // which of the two a touch is
+                property var slots: ({})                 // phone slot and last position of each finger
+                onVisibleChanged: if(!visible) slots=({})
                 // One number for one finger: x, y, 1 down and 3 moves, and which of the two it is.
                 function tell(points,bits) {
+                    if(settings) return;
+                    if(full && bits===1) {
+                        // Qt can give us all three at once or one after another.
+                        var count=points.length;
+                        for(var key in slots) ++count;
+                        if(count>=3) {
+                            for(var held in slots) root.probe(slots[held].up);
+                            slots=({});
+                            root.page=1;
+                            return;
+                        }
+                    }
                     for(var i=0;i<points.length;i++) {
                         var p=points[i], id=p.pointId;
                         if(slots[id]===undefined) {
                             var used=0;
-                            for(var k in slots) used|=1<<slots[k];
+                            for(var k in slots) used|=1<<slots[k].index;
                             if(!bits || used===3) continue;
-                            slots[id]=used&1;
+                            slots[id]={index:used&1};
                         }
                         var rows=tileVideo ? 484 : 856;
                         var x=Math.max(0,Math.min(touchWide-1,Math.floor(p.x*touchWide/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
-                        root.probe(0x1000000+x+y*1024+bits*0x100000+slots[id]*0x800000);
+                        slots[id].up=0x1000000+x+y*1024+slots[id].index*0x800000;
+                        root.probe(slots[id].up+bits*0x100000);
                         if(!bits) delete slots[id];
                     }
                 }

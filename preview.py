@@ -69,6 +69,30 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, a); QTest.mouseMove(view, b); QTest.qWait(30); QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, b)
                 told = [((c & 1023), c >> 10 & 1023, c >> 20) for c in calls]
                 assert told[0] == (100, 200, 17) and told[-1] == (300, 500, 16) and (300, 500, 19) in told, told
+                # All three together stay local. If two already reached the phone, lift them before hiding the picture.
+                device = QTest.createTouchDevice()
+                c = QPoint(510, 556)
+                for together in (True, False):
+                    calls.clear()
+                    touch = QTest.touchEvent(view, device, False)
+                    touch.press(0, a).press(1, b)
+                    if not together:
+                        touch.commit()
+                        assert len(calls) == 2 and root.property('page') == 0, calls
+                        touch.stationary(0).stationary(1)
+                    touch.press(2, c).commit()
+                    touch.release(0, a).release(1, b).release(2, c).commit()
+                    assert root.property('page') == 1 and not find(root, 'carplay').isVisible()
+                    assert find(root, 'switch').isVisible() and find(root, 'gear').isVisible()
+                    if together:
+                        assert calls == [13], calls
+                    else:
+                        assert calls[-1] == 13 and sorted(calls[2:-1]) == sorted(v-0x100000 for v in calls[:2]), calls
+                    press('tab2'); press('gear')
+                    assert calls[-1] == 14 and find(root, 'carplay').isVisible()
+                    calls.clear()
+                    QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, a)
+                    assert [v >> 20 for v in calls] == [17, 16], calls
                 continue
             # The first screen: one button, and the settings while no phone is connected
             press('connect'); assert calls == {'start': [1], 'plug': [3], 'call': [3], 'good': [1], 'bad': [1]}[name], (name, calls)
