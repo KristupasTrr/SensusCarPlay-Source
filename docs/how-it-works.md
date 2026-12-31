@@ -146,6 +146,23 @@ It waits in vain for the phone and shows "Apple CarPlay connection error" after 
 such errors, which it uses itself when it starts anew. We set this byte while a phone is with us, and clear it afterwards. Before that, the
 code from `0x1E000` to `0x38000` has to have the checksum `4971FD1F` (FNV-1a over 32-bit words). Any other program is left alone.
 
+**The voice button on the wheel** ([wheel.h](../src/wheel.h), since 1.0.20). The HMI tells `DiPO.exe` of it whether or not its own voice control answers as well: button 5, down, held after 800 ms, up. Its
+own CarPlay then sends the phone `requestSiri` with `siriAction` 2 for held and 3 for up. We do the same; a short press is left to the car.
+
+**The song on the driver display** ([title.h](../src/title.h), since 1.0.20). After `notifyDimMediaInfoUpdate` the HMI asks `DiPO.exe` for title, artist and album (its function 23), also while the phone is
+with us. `DiPO.exe` has the phone send them with `NIPodSystemApdh::StartNowPlaying`, but only at the start of a session of its own. We make the same call. It keeps each title in the next of five
+places, and tells its HMI side the number of the place only in a session of its own; so that number is set by us, under the same check of the program as above. The cover:
+`DiPO.exe` fetches it from the phone and lays it in the shared memory `DiPOAppSharedMemoryKey`, but only while its information part counts as begun. We set that mark while the phone is with us, and keep
+the two values at 0 through which it would then mute the car's music. The HMI takes a title once, so it is told when the cover is there, or after four seconds without it.
+
+**The song under the map** ([under.h](../src/under.h), since 1.0.20, only with **Always**). Where the car's navigation writes "Position" and the street, the HMI calls a function of `DIMManager.exe` through
+the shared memory `UI_FUNCDB_QUEUE_FUNCTION_nn`. We put the same call with title and artist, as the lines for directions, which have a picture on the left. So that no street flashes up in between, the HMI's own call is turned aside: in the program's table of
+functions its line gets the address of a function that only empties the call, and the real address stands in the free line 20, which only we call. What the HMI wanted to write stays readable. The last
+one is written again when the song goes, and directions of the car's navigation put everything back at once. All this happens only in the very program we know (addresses and sums), in memory only, and is
+undone at the end, after a crash, and by the next start. The HMI writes there only when the street changes, so after ten seconds without a word from it the song does not wait any longer.
+What stood there before is then unknown: at the end the HMI gets the event `ReLoadingDimDisplay`, as after a lost connection to the display, and writes all anew. The cover has to be a file of less than 150 KB
+here, `data\cover-0` and `cover-1` by turns, and `DIMManager.exe` makes it small. Of a larger JPEG only the mean of each block is taken ([thumb.h](../src/thumb.h)).
+
 ## 8. Start with the car
 
 [boot.h](../src/boot.h), [service.h](../src/service.h), [reopen.h](../src/reopen.h). **Since 1.0.5; it works in the car (seen with 1.0.6).**

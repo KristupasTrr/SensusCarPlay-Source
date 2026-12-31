@@ -15,7 +15,7 @@ static void (*unlock)(const void*),(*ring)(const void*);
 alignas(8) static unsigned mutex[16],bell[16];            // objects of the radio's, with more room than they take
 static volatile unsigned *queue;
 static bool looked,usable;
-static unsigned active=Unknown,media=Unknown,quietSince,turn;
+static unsigned active=Unknown,media=Unknown,quietSince,turn,titles;
 static bool library() {
     HANDLE s=LoadLibraryW(L"NStandardLib.dll"),c=LoadLibraryW(L"coredll.dll");
     HANDLE (*create)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*); void *(*map)(HANDLE,DWORD,DWORD,DWORD,DWORD);
@@ -69,7 +69,7 @@ static void play(unsigned now) {
     media=now;
     post(L"UpdateSoundStatus",now==Plays || now==Pauses ? now : 0);
     post(L"notifyMediaStatus",now);
-    if(now==Plays || now==Pauses) post(L"notifyDimMediaInfoUpdate",0,Nothing);
+    if((now==Plays || now==Pauses) && !quiet::silent) post(L"notifyDimMediaInfoUpdate",0,Nothing);
 }
 static bool ready() { if(!looked) { looked=true; usable=library(); } return usable; }
 // here: a phone is with us. source: the car's source is CarPlay. music: the phone plays
@@ -84,6 +84,9 @@ static void step(bool here,bool source,bool music) {
     if(turn!=quiet::turn) { turn=quiet::turn; post(L"notifyStatusAreaUpdate",0,Nothing); post(L"NotifyUpdateAppPaneAll",0,Nothing,0,L"FavouriteKey"); }
     if(!here) { play(Gone); post(L"notifyActiveStatus",1); active=1; media=Unknown; return; }
     if(active!=0) { active=0; quietSince=0; post(L"UpdateFunctionAvailability",0,Text,L"IPodOut"); post(L"notifyStatusAreaUpdate",0,Nothing); post(L"notifyActiveStatus",0); }
+    // DiPO.exe has a new title for the driver display (title.h)
+    if(quiet::silent) titles=quiet::titles;
+    if(titles!=quiet::titles) { titles=quiet::titles; post(L"notifyDimMediaInfoUpdate",0,Nothing); }
     // Between two titles there is no sound for a moment: that is no pause.
     const unsigned t=GetTickCount();
     if(music) quietSince=0; else if(!quietSince) quietSince=t|1;
