@@ -12,7 +12,7 @@ void ihu_log(const wchar_t *f,...) { va_list v; va_start(v,f); for(;*f;f++) { if
 DWORD GetTickCount() { return clock_; } void Sleep(DWORD ms) { clock_+=ms; if(tick) tick(); } DWORD GetLastError() { return 0; }
 HANDLE LoadLibraryW(const wchar_t*) { return (HANDLE)1; } BOOL CloseHandle(HANDLE) { return 1; }
 HANDLE CreateFileW(const wchar_t *n,DWORD,DWORD,void*,DWORD how,DWORD,HANDLE) { if(how==CREATE_ALWAYS) disk[n]=""; else if(!disk.count(n)) return INVALID_HANDLE_VALUE; return (HANDLE)3; } BOOL DeleteFileW(const wchar_t *n) { return (BOOL)disk.erase(n); }
-BOOL ReadFile(HANDLE,void*,DWORD,DWORD*,void*) { return 0; } BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*) { return 0; } BOOL FlushFileBuffers(HANDLE) { return 1; } DWORD GetFileSize(HANDLE,DWORD*) { return 0; }
+BOOL ReadFile(HANDLE,void *p,DWORD,DWORD *n,void*) { const std::string &s=disk[L"\\q\\data\\internet-source"]; *n=s.empty() ? 0 : 1; if(*n) *(char*)p=s[0]; return 1; } BOOL WriteFile(HANDLE,const void *p,DWORD n,DWORD*,void*) { disk[L"\\q\\data\\internet-source"]=std::string((const char*)p,n); return 1; } BOOL FlushFileBuffers(HANDLE) { return 1; } DWORD GetFileSize(HANDLE,DWORD*) { return 0; }
 int wsprintfW(wchar_t *to,const wchar_t *f,...) { std::wstring s(f); for(size_t i=0;(i=s.find(L"%s",i))!=s.npos;i+=3) s.replace(i,2,L"%ls"); va_list v; va_start(v,f); const int n=vswprintf(to,300,s.c_str(),v); va_end(v); return n; }
 // The radio: its routes, addresses and the source of the internet
 using lever::Row; static std::vector<Row> table; static unsigned source_=2,refused,noAddress,wantCost=21; static std::vector<std::pair<unsigned,std::string>> addresses; static std::string first="198.18.34.1"; static unsigned good; static int asks; static unsigned toldOn; static int claims; static bool deaf; static std::vector<unsigned> shown;
@@ -26,7 +26,7 @@ static unsigned n_unaddress(unsigned c) { for(size_t i=0;i<addresses.size();i++)
 static unsigned n_cards(void *to,unsigned*) { auto *b=(unsigned char*)to; memset(b,0,0x600); unsigned card=5; memcpy(b+0x19c,&card,4); strcpy((char*)b+0x1b0,first.c_str()); unsigned char *more=b+0x400; if(addresses.size()) { memcpy(b+0x1ac,&more,4); } if(addresses.size()) { strcpy((char*)more+4,addresses[0].second.c_str()); memcpy(more+0x24,&addresses[0].first,4); } return 0; }
 static unsigned n_links(void *to,unsigned*,int) { memset(to,0,4); return 0; } static unsigned n_none(void*) { return 1; }
 static HANDLE e_open() { return (HANDLE)8; } static BOOL e_close(HANDLE) { return 1; } static DWORD e_echo(HANDLE,DWORD to,const void*,WORD,const void*,void*,DWORD,DWORD) { assert(to==net(192,168,55,1)); for(auto &r:table) if(r.to==net(192,168,55,0) && r.by==good) return 1; return 0; }
-static void *i_get() { return (void*)1; } static void i_make(void*) {} static int i_ask(const void*,int c,unsigned,unsigned,unsigned kind,unsigned n,const unsigned char *d) { assert(c==0x30f && kind==2 && n==4); ++asks; source_=d[0]; if(source_==3) table.erase(std::remove_if(table.begin(),table.end(),[](const Row &r){ return !r.to; }),table.end()); else if(!deaf) table.push_back(usual()); return 0; }
+static void *i_get() { return (void*)1; } static void i_make(void*) {} static int i_ask(const void*,int c,unsigned,unsigned,unsigned kind,unsigned n,const unsigned char *d) { assert(c==0x30f && kind==2 && n==4); ++asks; source_=d[0]; if(source_==3) table.erase(std::remove_if(table.begin(),table.end(),[](const Row &r){ return !r.to; }),table.end()); else if(!deaf && source_==2) table.push_back(usual()); return 0; }
 static int cancels_; static int i_cancel() { assert(source_==3); ++cancels_; return 0; }
 static int i_tell(const void*,int c,unsigned a,unsigned b,unsigned kind,unsigned n,const unsigned char *d) { assert(c==0x67 && !a && !b && kind==5 && n==4 && d[0]<2 && !d[1] && !d[2] && !d[3]); if(d[0]) assert(source_==3); ++claims; toldOn=d[0]; return 0; }
 void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::map<std::wstring,void*> f={{L"CreateIpForwardEntry",(void*)n_add},{L"DeleteIpForwardEntry",(void*)n_drop},{L"AddIPAddress",(void*)n_address},{L"DeleteIPAddress",(void*)n_unaddress},{L"IcmpCreateFile",(void*)e_open},{L"IcmpSendEcho",(void*)e_echo},{L"IcmpCloseHandle",(void*)e_close},
@@ -46,6 +46,11 @@ int main() {
     fresh(); { Row r=usual(); r.to=net(192,168,55,0); r.mask=net(255,255,255,240); table.push_back(r); } go(9000); assert(lever::state==lever::Not && !asks && table.size()==2);
     // No SIM and no way to the internet, but the car's source is the SIM: only the hotspot is needed. At the end no route comes back
     fresh(); table.clear(); lever::bySim=true; go(20000); clean(); assert(asks==2 && !lever::direct && by==std::vector<unsigned>{box}); lever::bySim=false;
+    // The driver has switched the car's internet off: the source is switched all the same, in each round, and it is off again at the end. Also after a test cut short
+    { auto none=[]{ assert(source_==1 && !toldOn && addresses.empty() && table.empty() && disk.empty() && !places::extra[0]); };
+      fresh(); table.clear(); source_=1; lever::off=true; go(20000); none(); assert(asks==3 && !lever::direct && by==std::vector<unsigned>{box});
+      fresh(); table.clear(); source_=1; lever::off=true; { const unsigned b=clock_; bool twice=false; tick=[&]{ const unsigned t=clock_-b; lever::off=false; if(t>20000 && !twice) { twice=true; assert(source_==3); lever::anew=true; } if(lever::waiting) lever::go=lever::confirmed=1; if(t>50000 && !lever::over) { assert(source_==3 && !lever::direct && lever::state==lever::Set); lever::over=1; } }; lever::run(base); tick=nullptr; none(); assert(twice && asks==6); }
+      fresh(); table.clear(); disk[L"\\q\\data\\internet-source"]="1"; source_=3; source::repair(base); none(); assert(source::home==source::SIM); lever::off=false; }
     // The car has its internet over Bluetooth already, or none yet: its source is not touched and the module is told nothing
     blueToo=true;
     { Row pan=usual(); pan.by=net(172,20,10,1); pan.card=7; Row own=usual(); own.to=net(192,168,55,0); own.mask=net(255,255,255,240);
@@ -76,9 +81,9 @@ int main() {
       auto fresh=[&](int o) { steps::begin(); done=again=0; news.clear(); line=false; devices=1; online=o; waiting=true; };
       using V=std::vector<unsigned>;
       // The car switches its hotspot, and tells who is in it
-      steps::round=0; steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(500); assert(again==1 && news==V{50} && !steps::open());      // offline, and not waited for
+      steps::round=0; steps::begin(); on(30000); assert(news.empty() && !steps::open()); waiting=true; on(74000); assert(!again && news.empty()); on(1500); assert(again==1 && news==V{50} && !steps::open());      // offline: waited for, but not for ever
       devices=0; again=2; on(9000); assert(steps::now==steps::Again && again==2);
-      again=4; on(500); assert(news.back()==51 && steps::open()); line=true; toldAt=t; on(40000); assert(steps::now==steps::Phone); devices=1; on(4000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
+      again=4; on(500); assert(news.back()==51 && steps::open()); line=true; toldAt=t; on(40000); assert(steps::now==steps::Phone); devices=1; on(14000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);      // seen to join: 15 s from then
       online=0; on(9000); assert(steps::now==steps::Go && news==(V{50,51}));                          // the switch itself takes the car offline
       // It always says one device: half a minute. The phone connects only later: 5 s from then
       fresh(1); on(500); again=4; on(500); line=true; toldAt=t; on(29000); assert(steps::now==steps::Phone); on(2000); assert(steps::now==steps::Go);
@@ -86,6 +91,8 @@ int main() {
       fresh(1); on(500); devices=0; again=4; line=true; toldAt=t; on(59000); assert(steps::now==steps::Phone); on(3000); assert(steps::now==steps::Go);
       // It left and came again while the hotspot went off and on (logi71): 5 s after it was told
       fresh(1); on(500); again=2; devices=0; on(1000); again=3; devices=1; on(1000); again=4; on(60000); line=true; toldAt=t; on(4500); assert(steps::now==steps::Phone); on(1000); assert(steps::now==steps::Go);
+      // A car that is online is not kept waiting, and one that says so later goes on at once
+      fresh(0); steps::offline=true; on(500); assert(again==1); steps::offline=false; fresh(1); on(250); assert(again==1); fresh(-1); on(5000); assert(!again); online=1; on(250); assert(again==1 && news==V{50});
       // An empty hotspot goes off and on too: it may be off the air (logi72)
       fresh(1); devices=0; on(500); assert(again==1);
       // The car goes offline after it, or never says: no matter
@@ -96,10 +103,10 @@ int main() {
       steps::begin(); assert(!steps::stage(false,false) && steps::stage(true,false)==1 && steps::stage(false,true)==4);
       steps::now=steps::Phone; assert(steps::stage(true,false)==4); steps::now=steps::Go; assert(steps::stage(false,false)==5);
       assert(!steps::pair(1000,4,false) && !steps::pair(45000,4,false) && steps::pair(47000,4,false) && !steps::pair(48000,4,true) && !steps::pair(49000,4,false) && !steps::pair(93000,4,false) && steps::pair(95000,4,false) && !steps::pair(96000,5,false));
-      // A phone that is known gets less time to look; when it does not come, that is seen, and each time after it gets more. Five times in all
-      fresh(0); steps::quick=true; on(500); assert(again==1 && news==V{50}); devices=0; again=2; on(4000); again=4; on(500); assert(steps::open()); on(1000); devices=1; on(500); line=true; toldAt=t; on(2000); assert(steps::now==steps::Phone); on(1000); assert(steps::now==steps::Go && news==(V{50,51}));
+      // A phone that is known waits for the car's internet as well, and gets the same time to look once it is seen to join. When it does not come, that is seen. Five times in all
+      fresh(0); steps::quick=true; on(74000); assert(!again); on(1500); assert(again==1 && news==V{50}); devices=0; again=2; on(4000); again=4; on(500); assert(steps::open()); on(1000); devices=1; on(500); line=true; toldAt=t; on(2000); assert(steps::now==steps::Phone); on(12000); assert(steps::now==steps::Phone); on(1500); assert(steps::now==steps::Go && news==(V{50,51}));
       assert(!steps::failed(t,0,false) && !steps::failed(t+13000,t-9000,false) && !steps::failed(t+11000,t,false) && steps::failed(t+13000,t,false) && !steps::failed(t+13000,t,true));      // told in the round before: that does not count
-      for(unsigned k=1;k<5;k++) { assert(steps::failed(t+13000,t,false)); steps::again(); assert(steps::round==k && !steps::quick && steps::now==steps::Online && !steps::failed(t+90000,t,false)); again=0; line=true; devices=1; on(500); assert(again==1); devices=0; again=2; on(4000); again=4; on(1000); devices=1; on(500); on(4000); assert(steps::now==steps::Phone); on(1500); assert(steps::now==steps::Go); }
+      for(unsigned k=1;k<5;k++) { assert(steps::failed(t+13000,t,false)); steps::again(); assert(steps::round==k && !steps::quick && steps::now==steps::Online && !steps::failed(t+90000,t,false)); again=0; line=true; devices=1; on(74000); assert(!again); on(1500); assert(again==1); devices=0; again=2; on(4000); again=4; on(1000); devices=1; on(500); on(14000); assert(steps::now==steps::Phone); on(1500); assert(steps::now==steps::Go); }
       assert(!steps::failed(t+90000,t,false)); steps::round=0; }
     for(const char *s:{"10.77","192.168"}) assert(said.find(s)==said.npos);
     // src/questions.h: what is for somebody else, each once, and Apple's test page

@@ -6,7 +6,8 @@
 #include "status.h"
 namespace source {
 using u8=unsigned char; using U=unsigned;
-enum : U { Command=0x30f, Bluetooth=0x67, SIM=2, Phone=3 };         // Phone: internet over Bluetooth, as chosen on the car's screen
+enum : U { Command=0x30f, Bluetooth=0x67, Off=1, SIM=2, Phone=3 };         // Phone: internet over Bluetooth, as chosen on the car's screen. Off: the driver has switched the car's internet off (logi79)
+static U home=SIM;                                        // what it was before, and is to be again
 static struct {
     void *(*instance)(); void (*make)(void*);
     int (*request)(const void*,int,U,U,U,U,const u8*),(*notify)(const void*,int,U,U,U,U,const u8*); const void *telematics;
@@ -40,17 +41,20 @@ static wchar_t *mark(const wchar_t *base) { static wchar_t file[320]; check::pat
 static int take(const wchar_t *base,bool again=false) {     // again: it is switched already, and the mark stays whatever is answered
     HANDLE f=CreateFileW(mark(base),GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);
     if(f==INVALID_HANDLE_VALUE) return -2;
+    if(home==Off) { DWORD n; WriteFile(f,"1",1,&n,0); }
     CloseHandle(f);
     const int e=set(Phone);
     if(e && !again) DeleteFileW(mark(base));
     return e;
 }
-static int giveBack(const wchar_t *base,bool sure=true) { const int e=set(SIM); if(!e && sure) DeleteFileW(mark(base)); return e; }      // sure: the mark can go
+static int giveBack(const wchar_t *base,bool sure=true) { const int e=set(home); if(!e && sure) DeleteFileW(mark(base)); return e; }      // sure: the mark can go
 static void repair(const wchar_t *base) {
     HANDLE f=CreateFileW(mark(base),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0);
     if(f==INVALID_HANDLE_VALUE) return;
+    char was=0; DWORD n=0; home=ReadFile(f,&was,1,&n,0) && n==1 && was=='1' ? Off : SIM;
     CloseHandle(f);
     ihu_log(L"[source] an earlier test had told of internet over Bluetooth; taken back: %d (0 is good)",tellBluetooth(0));
-    ihu_log(L"[source] an earlier test had switched the car's internet; put back to the SIM: %d (0 is good)",giveBack(base));
+    ihu_log(L"[source] an earlier test had switched the car's internet; put back to %u (1: off, 2: the SIM): %d (0 is good)",home,giveBack(base));
+    home=SIM;
 }
 }

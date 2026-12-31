@@ -38,7 +38,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 2.0.13-beta");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.15-beta");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt",L"bluetooth-4.txt",L"bluetooth-5.txt",L"bluetooth-6.txt",L"bluetooth-7.txt"};
     live::begin(base,reports,8,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -89,7 +89,7 @@ extern "C" int ihu_main(void) {
         if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,hotspot::again,hotspot::devices,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
         b.asks=lever::waiting && steps::now==steps::Wifi;
         if(lever::waiting && steps::now==steps::Go) { hotspot::confirmed=0; lever::go=1; }
-        lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::refusedAt=watch::refusedAt;
+        lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::off=hotspot::from==1; steps::offline=source::home==source::Off; lever::refusedAt=watch::refusedAt;
         if(steps::failed(GetTickCount(),blue::startedAt,doorSeen!=0) && lever::state==lever::Set && !lever::direct) {
             ihu_log(L"[steps] the phone has not come: once more, round %u",steps::round+2);
             steps::again(); net.ips=0; setAt=0; lostAt=0; lever::anew=true;
