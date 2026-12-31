@@ -120,6 +120,7 @@ Item {
     property int mapSize: 0
     property int mapZoom: 5
     property int mapSong: 0
+    property int theme: 0                                 // CarPlay: auto, light, dark
     property int autoStart: 0
     property int oldMusic: 0                             // music goes the way it did before 1.0.7
     property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
@@ -312,6 +313,25 @@ Item {
                                       "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
             }
             Rectangle {
+                id: themeRow
+                anchors.bottom: resizeSwitch.top; anchors.bottomMargin: 16
+                width: parent.width; height: 84; radius: 22; color: surface
+                opacity: libraries===1 || exported===4 ? 0.5 : 1
+                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "CarPlay theme" }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        objectName: "theme"+index
+                        width: (themeRow.width-276)/3; height: 60; radius: 16
+                        x: 246+index*(width+8); y: 12
+                        color: theme===index ? "#076bdf" : themeTap.pressed ? "#39393d" : "#2c2c30"
+                        Text { anchors.centerIn: parent; font.pixelSize: 23; font.bold: theme===index; color: "white"; text: ["Auto","Light","Dark"][index] }
+                        MouseArea { id: themeTap; anchors.fill: parent; enabled: libraries!==1 && exported!==4; onClicked: root.probe([Action.ThemeAuto,Action.ThemeLight,Action.ThemeDark][index]) }
+                    }
+                }
+            }
+            Rectangle {
+                id: resizeSwitch
                 objectName: "resizeSwitch"
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 128
                 width: parent.width; height: 80; radius: 22; color: surface

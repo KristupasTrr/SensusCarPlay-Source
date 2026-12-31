@@ -187,8 +187,8 @@ static Node *area(unsigned x,unsigned y,unsigned wide,unsigned high) {
     w.set(a,"widthPixels",wide); w.set(a,"heightPixels",high); w.set(a,"originXPixels",x); w.set(a,"originYPixels",y);
     return a;
 }
-static bool offerTile;
-static void display(Node *to,bool map) {
+static bool offerTile,clusterDark;
+static void display(Node *to,bool map,unsigned dark) {
     Node *d=w.add(to,w.dict());
     const bool multiple=offerTile && !map;
     const unsigned wide=map?cluster::width():multiple?(unsigned)shared::Canvas:Width,high=map?cluster::of(480):Height;
@@ -199,7 +199,7 @@ static void display(Node *to,bool map) {
     w.set(d,"features",10u); w.set(d,"primaryInputDevice",1u);
     w.set(d,"cornerMasks",w.truth(false)); Node *adjacent=w.set(d,"adjacentViewAreas",w.array());
     if(multiple) w.add(adjacent,w.number(1));
-    w.set(d,"uiAppearanceMode",0u); w.set(d,"uiAppearanceSetting",0u); w.set(d,"mapAppearanceMode",0u); w.set(d,"mapAppearanceSetting",0u);
+    w.set(d,"uiAppearanceMode",dark); w.set(d,"uiAppearanceSetting",0u); w.set(d,"mapAppearanceMode",dark); w.set(d,"mapAppearanceSetting",0u);
     // On the driver display the gauges leave 464 x 380 of the surface free, from line 34 (dim.h). The directions
     // begin 8 lines lower, or they would touch the upper edge of the map.
     Node *areas=w.set(d,"viewAreas",w.array());
@@ -237,7 +237,9 @@ static unsigned info() {
     w.set(r,"sourceVersion",Version); w.set(r,"features",w.number(Features)); w.set(r,"statusFlags",4u);
     w.set(r,"model",Name); w.set(r,"manufacturer",Name); w.set(r,"deviceID",macText);
     w.add(w.set(r,"bluetoothIDs",w.array()),w.text(macText));
-    w.set(r,"name",Name); w.set(r,"nightMode",w.truth(false)); w.set(r,"rightHandDrive",w.truth(false));
+    const bool dark=shared::theme()==shared::Dark;
+    if(!status->now) clusterDark=dark;
+    w.set(r,"name",Name); w.set(r,"nightMode",w.truth(dark)); w.set(r,"rightHandDrive",w.truth(false));
     w.set(r,"keepAliveLowPower",w.truth(true)); w.set(r,"keepAliveSendStatsAsBody",w.truth(false));
     Node *m=w.set(r,"modes",w.dict());
     Node *a=w.set(m,"resources",w.array());
@@ -263,7 +265,7 @@ static unsigned info() {
     a=w.set(r,"extendedFeatures",w.array());
     w.add(a,w.text("vocoderInfo")); w.add(a,w.text("enhancedRequestCarUI"));
     a=w.set(r,"displays",w.array());
-    display(a,false); display(a,true);
+    display(a,false,dark); display(a,true,clusterDark);
     a=w.set(r,"hidDevices",w.array());
     device(a,"2a2a2a2a","Touchscreen",offerTile ? WideTouch : Touch,sizeof Touch); device(a,"2a2a2a2c","Media",Media,sizeof Media);
     // The SensusCarPlay icon sends requestUI without a URL.
@@ -333,7 +335,7 @@ static bool answer(S to,pairing::Cipher &c,const Request &r,unsigned code,const 
     t.add("Content-Length: "); t.add(n); t.add("\r\n\r\n");
     return send(to,c,t,body,n);
 }
-static struct { S line; pairing::Cipher c; u8 box[32768],plain[65536]; unsigned n,pn,cseq; u8 shared[32]; bool wanted,stuck; } events;     // stuck: the phone does not read any more
+static struct { S line; pairing::Cipher c; u8 box[32768],plain[65536]; unsigned n,pn,cseq,theme; u8 shared[32]; bool wanted,stuck; } events;     // stuck: the phone does not read any more
 static void endEvents() { sock::close(events.line); events.line=None; events.n=events.pn=0; events.c.on=false; events.wanted=events.stuck=false; }
 // On the events socket an iPhone may omit CSeq. Count every POST, including
 // HID and key frames. Keep timed-out slots for late replies. If the queue fills,
@@ -372,6 +374,23 @@ static bool command(const char *type,Node *params) {
     Node *r=w.dict();
     w.set(r,"type",type); w.set(r,"params",params);
     return postEvent(r);
+}
+// As in LIVI: setNightMode for the main map, uiAppearanceUpdate for the centre screen.
+// The driver display gets its theme at connection, like Android Auto+'s map.
+static void updateTheme() {
+    const unsigned mode=shared::theme();
+    if(!mode || mode==events.theme || events.stuck) return;
+    w.clear();
+    Node *p=w.dict();
+    const bool dark=mode==shared::Dark;
+    w.set(p,"nightMode",w.truth(dark));
+    events.theme=mode;                                    // one attempt per change on this connection
+    if(!command("setNightMode",p)) { ihu_log(L"[theme] setNightMode send failed"); return; }
+    w.clear();
+    p=w.dict();
+    w.set(p,"uuid",MainId); w.set(p,"appearanceMode",dark ? 1u : 0u); w.set(p,"appearanceSetting",0u);
+    if(!command("uiAppearanceUpdate",p)) { ihu_log(L"[theme] uiAppearanceUpdate send failed"); return; }
+    ihu_log(L"[theme] %s, CSeq %u and %u",dark ? L"dark" : L"light",events.cseq-1,events.cseq);
 }
 static bool wholePicture(const char *id) { w.clear(); Node *p=w.dict(); w.set(p,"uuid",id); return command("forceKeyFrame",p); }
 static bool hid(const char *id,const u8 *report,unsigned size) {
@@ -931,6 +950,7 @@ static void step(unsigned ms) {
         else fingers();
         talks();
         buttons();
+        updateTheme();
         owner_();
         sounds[0].speak(door[Sound]);
         unsigned *want[2]={&shared::area->wantMain,&wantMap};
@@ -970,7 +990,7 @@ static void step(unsigned ms) {
             if(l) { l->line=s; l->from=from; l->heardAt=GetTickCount(); } else sock::close(s);
         } else if(i==Events) {
             if(!events.wanted || events.line!=None) { sock::close(s); continue; }
-            events.line=s; events.n=events.pn=events.cseq=0; replies.clear();
+            events.line=s; events.n=events.pn=events.cseq=events.theme=0; replies.clear();
             events.c.begin(events.shared,"Events-Salt","Events-Read-Encryption-Key","Events-Write-Encryption-Key");
             status->events=1;
             ihu_log(L"[events] open");

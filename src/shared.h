@@ -24,6 +24,7 @@ static inline MainVideo mainVideo(unsigned place,unsigned confirmed) {
 }
 // One request from the phone to the window. The dock expands the tile, the app icon opens Settings.
 enum : unsigned { Expand=1, OpenSettings=2 };
+enum : unsigned { Light=1, Dark=2 };
 struct Area {
     enum : unsigned { MicSize=1u<<14 };
     unsigned queue[6]; unsigned char ring[projection::Queue::Capacity];      // as queue.h reads it
@@ -51,6 +52,7 @@ struct Area {
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
     unsigned borrowed;                                    // for which kind of sound the radio holds its own back (lent.h); to be given back
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
+    unsigned theme;                                      // app -> receiver: 0 before startup, 1 light, 2 dark
 };
 static Area *area;
 // Use a spare queue word and the unused time field of each picture. Low
@@ -60,6 +62,7 @@ static inline void configuration(unsigned shape) {
     unsigned old=tag();
     if((old&3)!=shape) __atomic_store_n(&area->queue[5],((old&~3u)+4)|shape,__ATOMIC_RELEASE);
 }
+static inline unsigned theme() { return __atomic_load_n(&area->theme,__ATOMIC_ACQUIRE); }
 #ifndef TEST
 static bool open() {
     if(area) return true;
@@ -67,7 +70,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea30");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea31");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
