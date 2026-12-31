@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import "actions.js" as Action
 
 Item {
     id: root
@@ -17,7 +18,7 @@ Item {
     property int videoY: 0
     // The radio keeps the touches in the upper part of the open tile (banner), but its own titles are only 66 high. Ours is too, and
     // what is below it begins 6 lines later: so much higher than the part that can be touched. Buttons stay in that part.
-    property string version: "1.0.19 beta"
+    property string version: "1.0.20 beta"
     property int activePane: 0
     property int nativeHost: 0
     property int running: 0
@@ -118,13 +119,14 @@ Item {
     property int mapEta: 1
     property int mapSize: 0
     property int mapZoom: 5
+    property int mapSong: 0
     property int autoStart: 0
     property int oldMusic: 0                             // music goes the way it did before 1.0.7
     property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
     property bool big: !!full || !nativeHost
     property int page: 0                                 // 0 the first screen, 1 settings, 2 test, 3 driver display
     property bool settings: big && page>0
-    onSettingsChanged: root.probe(settings ? 13 : 14)
+    onSettingsChanged: root.probe(settings ? Action.ShowSettings : Action.HideSettings)
     onNowChanged: if(now) page=0                         // when the phone has gone, the first screen is there again
     property string words: libraries && running!==1 && blue!==1 ? libraryGuide : blue ? blueGuide : guide
     // Keep graphics static and use the system font on the head unit.
@@ -247,7 +249,7 @@ Item {
                 MouseArea {
                     id: start
                     anchors.fill: parent; enabled: canConnect
-                    onClicked: { libraries=0; root.probe(running===1 ? 3 : 1) }
+                    onClicked: { libraries=0; root.probe(running===1 ? Action.Stop : Action.Connect) }
                 }
             }
             Row {
@@ -293,7 +295,7 @@ Item {
                     anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
                     color: autoStart ? "#30c85a" : "#525257"; opacity: libraries===1 ? 0.5 : 1
                     Rectangle { x: autoStart ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? 8 : 7) }
+                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? Action.DisableAutoStart : Action.EnableAutoStart) }
                 }
             }
             Text {
@@ -317,7 +319,7 @@ Item {
                 }
                 MouseArea {
                     id: resizeTap; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1
-                    onClicked: root.probe(resizeEnabled ? 12 : 11)
+                    onClicked: root.probe(resizeEnabled ? Action.DisableLiveTile : Action.EnableLiveTile)
                 }
             }
             Text {
@@ -326,39 +328,39 @@ Item {
                 text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
             }
         }
-        // ---- the map on the driver display. Every choice is told as 256, 16 for each setting, and its number
+        // ---- the map on the driver display. Each setting has room for 16 choices
         Item {
             visible: big && page===3
             x: 32; y: 194; width: parent.width-64; height: parent.height-194
             Column {
-                width: parent.width; spacing: 12
+                width: parent.width; spacing: 8
                 Repeater {
                     model: 3
                     Rectangle {
                         id: choice
-                        property int setting: [0,1,3][index]
+                        property int action: [Action.MapView,Action.MapSide,Action.MapSize][index]
                         property int chosen: [mapView,mapSide,mapSize][index]
                         property var words: [["Map + directions","Map only","Directions"],["Auto","Left","Right","Top"],["640 × 480","720 × 540","800 × 600"]][index]
                         property bool can: libraries!==1 && (index!==1 || mapView===0)
-                        width: parent.width; height: 116; radius: 22; color: surface; opacity: can ? 1 : 0.5
-                        Text { x: 22; y: 10; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
-                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 13; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
+                        width: parent.width; height: 104; radius: 22; color: surface; opacity: can ? 1 : 0.5
+                        Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
+                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 10; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
                         Repeater {
                             model: choice.words.length
                             Rectangle {
-                                objectName: "map"+choice.setting+index
-                                width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 56; radius: 16
-                                x: 10+index*(width+8); y: 50
+                                objectName: "map"+((choice.action-Action.DriverDisplay)>>4)+index
+                                width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 54; radius: 16
+                                x: 10+index*(width+8); y: 42
                                 color: choice.chosen===index ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
                                 Text { anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
-                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(256+choice.setting*16+index) }
+                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(choice.action+index) }
                             }
                         }
                     }
                 }
                 Rectangle {
                     objectName: "mapZoom"
-                    width: parent.width; height: 80; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Map zoom" }
                     Text {
                         objectName: "zoomWords"
@@ -370,28 +372,43 @@ Item {
                         model: 2
                         Rectangle {
                             objectName: "zoom"+index
-                            width: 84; height: 60; radius: 18; y: 10; x: index ? parent.width-width-10 : parent.width-408
+                            width: 84; height: 54; radius: 18; y: 8; x: index ? parent.width-width-10 : parent.width-408
                             color: zoomTap.pressed ? "#39393d" : "#2c2c30"
                             Text { anchors.centerIn: parent; font.pixelSize: 36; color: zoomTap.enabled ? "white" : "#85858f"; text: index ? "+" : "−" }
-                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(256+4*16+mapZoom+(index ? 1 : -1)) }
+                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(Action.MapZoom+mapZoom+(index ? 1 : -1)) }
                         }
                     }
                 }
                 Rectangle {
                     objectName: "mapEta"
-                    width: parent.width; height: 80; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Arrival time" }
                     Rectangle {
-                        anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                        anchors.right: parent.right; anchors.rightMargin: 24; y: 7; width: 98; height: 56; radius: 28
                         color: mapEta ? positive : "#525257"
                         Rectangle { x: mapEta ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
                     }
-                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(256+2*16+(mapEta ? 0 : 1)) }
+                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.MapEta+(mapEta ? 0 : 1)) }
+                }
+                Rectangle {
+                    objectName: "mapSong"
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Song under the map" }
+                    Repeater {
+                        model: [3,0,1]
+                        Rectangle {
+                            objectName: "map5"+modelData
+                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
+                            color: mapSong===modelData ? "#076bdf" : songTap.pressed ? "#39393d" : "#2c2c30"
+                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change","Always"][index] }
+                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.Song+modelData) }
+                        }
+                    }
                 }
                 Text {
                     objectName: "mapWords"
-                    x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
-                    text: "Used the next time the iPhone connects. The iPhone draws this map, and not every navigation app follows each setting: Waze ignores the zoom."
+                    x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
+                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom."
                 }
             }
         }
@@ -436,14 +453,14 @@ Item {
                     anchors.centerIn: parent; font.pixelSize: 21; color: copying.enabled ? accent : "#85858f"
                     text: libraries===1 ? "Copying…" : "Copy programs to USB"
                 }
-                MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(6) }
+                MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(Action.CopyPrograms) }
             }
             Rectangle {
                 objectName: "button5"
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 92; x: 44+width; width: (parent.width-76)/2; height: 66; radius: 18
                 color: musicTap.pressed ? "#39393d" : surface
                 Text { anchors.centerIn: parent; font.pixelSize: 21; color: !musicTap.enabled ? "#85858f" : oldMusic ? warning : accent; text: oldMusic ? "Music output: old way" : "Music output: media" }
-                MouseArea { id: musicTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? 9 : 10) }
+                MouseArea { id: musicTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? Action.MediaOutput : Action.LegacyOutput) }
             }
             Row {
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 16; x: 32; spacing: 12
@@ -463,9 +480,9 @@ Item {
                             enabled: libraries!==1 && exported!==4 && (index===3 ? running!==1 || blue===1 : blue!==1 && (index===2 ? running!==1 : index ? over || blue>1 : canConnect))
                             onClicked: {
                                 if(index!==1) libraries=0;
-                                if(index===3) root.probe(5);
-                                else if(index!==2) root.probe(index ? 2 : running===1 ? 3 : 1);
-                                else if(sure) { sure=0; root.probe(4) }
+                                if(index===3) root.probe(Action.WirelessTest);
+                                else if(index!==2) root.probe(index ? Action.SaveReport : running===1 ? Action.Stop : Action.Connect);
+                                else if(sure) { sure=0; root.probe(Action.ClearData) }
                                 else sure=1;
                             }
                         }
@@ -512,7 +529,7 @@ Item {
                         }
                         var rows=tileVideo ? 484 : 856;
                         var x=Math.max(0,Math.min(touchWide-1,Math.floor(p.x*touchWide/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
-                        slots[id].up=0x1000000+x+y*1024+slots[id].index*0x800000;
+                        slots[id].up=Action.Touch+x+y*1024+slots[id].index*0x800000;
                         root.probe(slots[id].up+bits*0x100000);
                         if(!bits) delete slots[id];
                     }

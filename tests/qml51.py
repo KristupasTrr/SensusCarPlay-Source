@@ -9,6 +9,7 @@ types = json.loads((root/'tests/qt51.json').read_text())
 
 
 def check(text):
+    text = text.replace('import "actions.js" as Action', '')
     # Comments and what stands in quotes go, the lines stay
     text = re.sub(r'"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/', lambda m: '""' if m[0][0] == '"' else '\n'*m[0].count('\n'), text, flags=re.S)
     bad, at, declared = [], 0, set(re.findall(r'\bproperty\s+\w+\s+(\w+)', text)) | set(re.findall(r'\bsignal\s+(\w+)', text))
