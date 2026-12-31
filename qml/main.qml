@@ -50,7 +50,7 @@ Item {
     property int mapDisplay: 0
     property int soundKind: 0
     property int sounded: 0
-    property int saving: 0
+    property int soundError: 0
     property int wiped: 0
     property int sure: 0
     // Copying the radio's libraries: 1 it goes on, 2 done, 3 no stick, 4 failed
@@ -91,8 +91,8 @@ Item {
     property string guide: running===4 ? "The receiver did not start." :
         running===3 ? "The receiver stopped unexpectedly. Save the report to a USB stick (Settings, Test)." :
         running===2 ? (problem ? "The receiver could not begin." : live ? "Disconnected." : joined ? "The iPhone joined but did not finish connecting." : phone ? "The iPhone was found but did not connect." : "The car did not see the iPhone.")+(exported===1 ? " The report is on the USB stick." : " Save the report to a USB stick (Settings, Test).") :
-        running===1 ? (saving ? "Saving the report and files for analysis. Do not remove the USB stick." : step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
-                       now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : "iPhone connected.") :
+        running===1 ? (step<2 ? "Preparing the receiver. Do not plug in the iPhone yet." :
+                       now ? (mainError ? "iPhone connected, but the centre picture does not work. Stop and save the report (Settings, Test)." : soundError ? "iPhone connected, but the car's sound output does not work. Trying again." : "iPhone connected.") :
                        live ? "The iPhone disconnected. Plug it in again or stop the receiver." :
                        joined ? "The iPhone is connecting. Unlock it and allow CarPlay." :
                        phone ? "Calling the iPhone. Unlock it and allow CarPlay." :
@@ -137,12 +137,12 @@ Item {
     property string headline: libraries && running!==1 && blue!==1 ?
                                   ["", "Saving files", "Files saved", "USB drive needed", "Copy failed"][libraries] :
                               blue ? (blue===1 ? "Wireless test" : "Test complete") :
-                              running===1 ? (saving ? "Saving report" : step<2 ? "Getting ready" :
+                              running===1 ? (step<2 ? "Getting ready" :
                                   now ? (mainError ? "Display unavailable" : "Connected") :
                                   live ? "Disconnected" : joined || phone ? "Connecting" : "Plug in your iPhone") :
                               failed ? "Connection failed" : running ? "Disconnected" : "Connect your iPhone"
     property string actionText: running===1 ? "Stop" : running ? "Reconnect" : "Connect"
-    property bool canConnect: libraries!==1 && blue!==1 && (running!==1 || step>1)
+    property bool canConnect: libraries!==1 && exported!==4 && blue!==1 && (running!==1 || step>1)
 
     // The radio owns this part of the tile. All controls stay below it.
     Rectangle {
@@ -456,10 +456,10 @@ Item {
                             anchors.centerIn: parent; font.pixelSize: 20
                             color: !tap.enabled ? "#85858f" : index===2 ? (sure ? "white" : "#ff716c") :
                                    (!index && running===1) || (index===3 && blue===1) ? "#ff716c" : accent
-                            text: index===3 ? (blue===1 ? "Stop test" : "Wireless test") : index===2 ? (sure ? "Delete?" : ["Clear data","Data deleted","Incomplete"][wiped]) : index ? ["Save to USB","Saved","No drive","Save failed"][exported] : actionText
+                            text: index===3 ? (blue===1 ? "Stop test" : "Wireless test") : index===2 ? (sure ? "Delete?" : ["Clear data","Data deleted","Incomplete"][wiped]) : index ? ["Save to USB","Saved","No drive","Save failed","Saving"][exported] : actionText
                         }
                         MouseArea { id: tap; anchors.fill: parent;
-                            enabled: libraries!==1 && (index===3 ? running!==1 || blue===1 : blue!==1 && (index===2 ? running!==1 : index ? over || blue>1 : canConnect))
+                            enabled: libraries!==1 && exported!==4 && (index===3 ? running!==1 || blue===1 : blue!==1 && (index===2 ? running!==1 : index ? over || blue>1 : canConnect))
                             onClicked: {
                                 if(index!==1) libraries=0;
                                 if(index===3) root.probe(5);
