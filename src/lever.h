@@ -29,6 +29,7 @@ static volatile U confirmed;                                     // the module h
 static volatile bool anew;                                      // all is to be put back and made once more (steps.h, failed)
 static volatile bool bySim;                                     // the car says that its internet is to come from its SIM (hotspot.h), also when there is none
 static volatile bool off;                                       // the car says that its internet is switched off (hotspot.h). That is no source of the radio's own: the module is asked just the same, or it never opens the way (logi79), and it is switched off again at the end
+static volatile bool alone;                                     // the car says that it is offline (hotspot.h)
 static volatile U refusedAt;                                    // when the module last said no to a source (watch.h)
 static volatile bool moved;                                     // the source was switched, and the hotspot goes off the air when it is put back
 enum : U { Retry=8000, Soon=2500, Retries=3 };                              // ms: after which the module is told once more
@@ -39,7 +40,8 @@ static struct {
 } api;
 static void (*say)(U,U);                                  // for the screen
 static void show(U what,U more=0) { if(say) say(what,more); }
-static U context,card_; static volatile bool direct,waiting;       // card_: the car's inner network. direct: the car has its internet over Bluetooth, or is to get it there: its source is left alone
+static U context,card_,inner_; static volatile bool direct,waiting;       // card_: the car's inner network. inner_: our address there. direct: the car has its internet over Bluetooth, or is to get it there: its source is left alone
+static bool settled;                                      // what the source was before is known, from the first round
 static Row row; static bool routed,switched,claimed,had;            // had: there was a way to the internet before
 static bool library() {
     HANDLE d=LoadLibraryW(L"iphlpapi.dll");
@@ -74,7 +76,7 @@ static bool inside(U card,bool leave) {
             U own=0,which; if(!places::parse((const char*)l+4,own)) continue;
             memcpy(&which,l+0x24,4);
             if(leave && own==Ours) ihu_log(L"[lever] an address left by an earlier test: taken away, %u (0 is good)",api.unaddress(which));
-            if(places::inner(own)) { card_=number; if(number==card) good=true; }
+            if(places::inner(own)) { card_=number; inner_=own; if(number==card) good=true; }
         }
     }
     return good;
@@ -145,10 +147,11 @@ static bool address(const Row &way) {
 }
 static bool make(const wchar_t *base,Row &way) {
     bool there,out=routes(way,there);
-    for(int i=0;i<100 && !out && !over && !off;i++) { Sleep(100); out=routes(way,there); }      // just after the start of the car the SIM is not there yet
+    for(int i=0;i<100 && !out && !over && !off && !(alone && bySim);i++) { Sleep(100); out=routes(way,there); }      // just after the start of the car the SIM is not there yet
     card_=0; inside(0,false); had=out;
     // No SIM, or no net for it: only the hotspot is needed, and the module is asked just the same
-    if(out) source::home=source::SIM; else if(off) source::home=source::Off; else if(bySim) source::home=source::SIM;      // in a later round what it was in the first
+    // In a later round it is what it was in the first: the retries below switch it off for a moment
+    if(!settled && (out || off || bySim)) { settled=true; source::home=!out && off ? source::Off : source::SIM; }
     if(card_ && !out && (bySim || source::home==source::Off)) { way=Row{}; way.card=card_; way.by=traces::turned(Box); way.cost[0]=21; out=true; }
     if(card_ && (!out || way.card!=card_)) {
         direct=true;
@@ -195,7 +198,10 @@ static void once(const wchar_t *base) {
     // It opens the way and gives up half a minute later when it does not take the switch: no phone got through then (logi72). In logi69 it took it a little later
     U triedAt=GetTickCount(),tries=0; bool taken=false;             // once taken, the driver may choose another source
     for(U t=GetTickCount(),n=0;!over && !anew;) { Sleep(50); noPhone(); if(confirmed) taken=true;
-        if(switched && !taken && tries<Retries && (GetTickCount()-triedAt>Retry || (GetTickCount()-triedAt>Soon && refusedAt && (int)(refusedAt-triedAt)>0))) { ++tries; triedAt=switchedAt=GetTickCount(); ihu_log(L"[lever] the module has not taken the switch, told again (%u): %d (0 is good)",tries,source::take(base,true)); claim(); }
+        if(switched && !taken && tries<Retries && (GetTickCount()-triedAt>Retry || (GetTickCount()-triedAt>Soon && refusedAt && (int)(refusedAt-triedAt)>0))) { ++tries;
+            // With its internet switched off the module took each switch, with the SIM online it refused again and again (logi79, logi81)
+            if(tries==2 && source::home==source::SIM) { ihu_log(L"[lever] the car's internet is switched off for a moment: %d (0 is good)",source::set(source::Off)); for(int i=0;i<25 && !over && !anew;i++) Sleep(100); if(over || anew) break; }
+            triedAt=switchedAt=GetTickCount(); ihu_log(L"[lever] the module has not taken the switch, told again (%u): %d (0 is good)",tries,source::take(base,true)); claim(); }
         if(switched && !opened && n<2 && GetTickCount()-t>(n ? 4000u : 1000u)) { ++n; claim(); } }
     undo(base);
 }

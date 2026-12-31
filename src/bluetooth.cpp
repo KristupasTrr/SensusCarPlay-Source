@@ -38,11 +38,11 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 2.0.16-beta");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.17-beta");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt",L"bluetooth-4.txt",L"bluetooth-5.txt",L"bluetooth-6.txt",L"bluetooth-7.txt"};
     live::begin(base,reports,8,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
-    lever::repair();
+    lever::repair(); questions::repair(base);
     if(!shared::open()) { live::finish(); return 2; }
     auto &b=shared::area->blue; auto &air=shared::area->air; auto &status=shared::area->status;
     b.beat=1; steps::begin();
@@ -85,25 +85,29 @@ extern "C" int ihu_main(void) {
         if(lever::waiting && !lever::go && blue::open_ && blue::told_) {
             if(!switchTold) { switchTold=1; shared::tellScreen(42,0); }
         }
-        hotspot::keep=lever::waiting && !lever::go;
+        hotspot::keep=(lever::waiting && !lever::go) || (steps::now==steps::Go && !steps::may());
+        questions::with=status.joined!=0;
+        // The way to the radio first, then the hotspot off and on, and the phone finds us when it looks for the internet
+        if(const unsigned news=steps::after(GetTickCount(),open && hotspot::confirmed,hotspot::again,hotspot::devices,questions::servedAt)) shared::tellScreen(news,0);
         if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,hotspot::again,hotspot::devices,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
         b.asks=lever::waiting && steps::now==steps::Wifi;
         if(lever::waiting && steps::now==steps::Go) { hotspot::confirmed=0; lever::go=1; }
-        lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::off=hotspot::from==1; steps::offline=source::home==source::Off; lever::refusedAt=watch::refusedAt;
-        if(steps::failed(GetTickCount(),blue::startedAt,doorSeen!=0) && lever::state==lever::Set && !lever::direct) {
-            ihu_log(L"[steps] the phone has not come: once more, round %u",steps::round+2);
+        lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::off=hotspot::from==1; lever::alone=hotspot::online==0; lever::refusedAt=watch::refusedAt;
+        const bool stuck=steps::stuck(GetTickCount());
+        if((stuck || steps::failed(GetTickCount(),blue::startedAt,doorSeen!=0)) && lever::state==lever::Set && !lever::direct) {
+            ihu_log(L"[steps] %s: once more, round %u",stuck ? L"the module has not taken the switch" : L"the phone has not come",steps::round+2);
             steps::again(); net.ips=0; setAt=0; lostAt=0; lever::anew=true;
         }
         const unsigned stage=steps::stage(lever::waiting,lever::direct || lever::state==lever::Not); const bool line=blue::open_ && blue::told_,late=!status.joined && steps::pair(GetTickCount(),stage,line);
         if(stage!=b.stage || line!=(b.line!=0) || late!=(b.pair!=0)) ihu_log(L"[screen] stage %u, the phone's line %u, pair it again: %u",stage,(unsigned)line,(unsigned)late);
         b.stage=stage; b.line=line; b.pair=late; b.calls=blue::known;
         if(made && !setAt) setAt=lookAt;
-        if(made && !ear) { ear=CreateThread(0,0,questions::run,0,0,0); }
+        if(made && !ear) ear=CreateThread(0,0,questions::run,0,0,0);
         lever::opened=opened!=0;                          // from then on the module is told nothing more
         // The way closes when the driver takes another source for the car's internet, and CarPlay ends with it (logi63)
         if(open || !opened || !made || lever::direct) lostAt=0; else if(!lostAt) lostAt=lookAt; else if(lostAt!=1 && (int)(lookAt-lostAt)>2000) { lostAt=1; shared::tellScreen(45,0); }
         if(lever::direct) net.ips=open && (internet || blue::startedAt || (readyAt && lookAt-readyAt>45000)) ? 1 : 0;
-        else net.ips=made && ((open && hotspot::confirmed) || lookAt-setAt>12000) ? 1 : 0;
+        else net.ips=made && steps::may() && ((open && hotspot::confirmed) || lookAt-setAt>12000) ? 1 : 0;
         net.all=opened;
         // All that the radio has, for the screen: 35 to 38 stand for the first number, the other three follow
         unsigned list=1,parts[places::Most],kinds[places::Most];
@@ -132,7 +136,7 @@ extern "C" int ihu_main(void) {
         return true;
     },[&]{ return status.now ? 2 : shared::area->screen.phone ? 1 : 0; });
     questions::over=true;
-    if(ear) { WaitForSingleObject(ear,2000); CloseHandle(ear); }
+    if(ear) { WaitForSingleObject(ear,5000); CloseHandle(ear); }
     lever::over=1;                                        // all is put back before anything else
     if(pull) { for(int i=0;i<350 && WaitForSingleObject(pull,100);i++) b.beat=GetTickCount()-begun+1; CloseHandle(pull); }
     // The hotspot goes off the air when the car takes its internet from the SIM again, says that it is on, and does not come back (logi72)
