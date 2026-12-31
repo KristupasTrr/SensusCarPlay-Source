@@ -16,6 +16,10 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+## 2.0.16-beta • The song on the driver display
+
+- **All that is new in 1.0.20-beta is here too**, with and without a cable: the song on the driver display and under the map, and Siri with the voice button on the steering wheel.
+
 ## 2.0.15-beta • An iPhone that is new to the car, or was restarted, connects
 
 - **The car's internet first:** an iPhone looks for the internet when it joins the car's hotspot, and has no way to the app when it finds none. The app now waits up to 75 seconds for the car to be online, and gives the iPhone 15 seconds to look. Found and tried by kolsys.
@@ -61,6 +65,14 @@ This is a workaround and may not help in every car. If it does not, please [open
 - **Wireless CarPlay** over Bluetooth and the car's Wi-Fi hotspot, experimental and off by default: turn on **Settings > General > Wireless CarPlay** and tap **Connect**. The screen shows how far it is and what to do. [Step by step, with pictures](docs/wireless.md).
 - Over Wi-Fi there is no sound from the car's loudspeakers yet. For CarPlay with sound use the cable, which works as in 1.0.18.
 - The [live CarPlay tile](docs/live-tile.md) and everything else from 1.0.18 is in it.
+## 1.0.20-beta • The song on the driver display
+
+- **Title, artist, album and cover of what the iPhone plays** are now passed on to the driver display, to the place where the radio shows its own music. To see them there, turn off the map on the driver display in the car's settings.
+- The app has the radio's own CarPlay ask the iPhone for them. This works only with the version of the car's CarPlay program that the app knows; with any other nothing changes.
+- **Song under the map:** new under **Settings > Driver display**. **On change**, the default: only the car's own short notice of a new song. **Always**: the title and artist stay under the map with a small cover on the left, where the car's own navigation shows "Position" and the street. The car's own notice of a new song does not appear then, and the place keeps its size. When you choose another setting, "Position" is back within a few seconds. **Off**: no songs on the driver display at all, also not with its map turned off. While the car's navigation gives directions, they are shown as usual.
+- **Siri with the voice button on the steering wheel:** hold it to talk to Siri, press it briefly for the car's own voice control.
+- Thanks to [josepho-dd](https://github.com/josepho-dd) for the comparison with the factory CarPlay!
+
 ## 1.0.19-beta • Your map on the driver display
 
 - **New settings for the driver display**, under **Settings > Driver display**. [All settings, with pictures](docs/driver-display.md).

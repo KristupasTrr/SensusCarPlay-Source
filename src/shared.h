@@ -60,7 +60,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea35");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea36");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;
@@ -119,6 +119,9 @@ static void press(unsigned v) {
     area->key[n%8]=v;
     __atomic_store_n(&area->keys,n+1,__ATOMIC_RELEASE);
 }
+// The voice button on the wheel, within the receiver only: 2 held, 3 let go, as the phone counts them (session.h)
+static volatile unsigned talks,talk[8];
+static void speak(unsigned v) { const unsigned n=talks; talk[n%8]=v; __atomic_store_n(&talks,n+1,__ATOMIC_RELEASE); }
 static void touch(unsigned v) {
     const unsigned n=area->fingers;
     area->finger[n%64]=v;
