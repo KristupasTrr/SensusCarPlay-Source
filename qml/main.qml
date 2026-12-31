@@ -1,4 +1,5 @@
 import QtQuick 2.0
+import "actions.js" as Action
 
 Item {
     id: root
@@ -247,7 +248,7 @@ Item {
                 MouseArea {
                     id: start
                     anchors.fill: parent; enabled: canConnect
-                    onClicked: { libraries=0; root.probe(running===1 ? 3 : 1) }
+                    onClicked: { libraries=0; root.probe(running===1 ? Action.Stop : Action.Connect) }
                 }
             }
             Row {
@@ -293,7 +294,7 @@ Item {
                     anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
                     color: autoStart ? "#30c85a" : "#525257"; opacity: libraries===1 ? 0.5 : 1
                     Rectangle { x: autoStart ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? 8 : 7) }
+                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? Action.DisableAutoStart : Action.EnableAutoStart) }
                 }
             }
             Text {
@@ -317,7 +318,7 @@ Item {
                 }
                 MouseArea {
                     id: resizeTap; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1
-                    onClicked: root.probe(resizeEnabled ? 12 : 11)
+                    onClicked: root.probe(resizeEnabled ? Action.DisableLiveTile : Action.EnableLiveTile)
                 }
             }
             Text {
@@ -326,7 +327,7 @@ Item {
                 text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
             }
         }
-        // ---- the map on the driver display. Every choice is told as 256, 16 for each setting, and its number
+        // ---- the map on the driver display. Each setting has room for 16 choices
         Item {
             visible: big && page===3
             x: 32; y: 194; width: parent.width-64; height: parent.height-194
@@ -336,7 +337,7 @@ Item {
                     model: 3
                     Rectangle {
                         id: choice
-                        property int setting: [0,1,3][index]
+                        property int action: [Action.MapView,Action.MapSide,Action.MapSize][index]
                         property int chosen: [mapView,mapSide,mapSize][index]
                         property var words: [["Map + directions","Map only","Directions"],["Auto","Left","Right","Top"],["640 × 480","720 × 540","800 × 600"]][index]
                         property bool can: libraries!==1 && (index!==1 || mapView===0)
@@ -346,12 +347,12 @@ Item {
                         Repeater {
                             model: choice.words.length
                             Rectangle {
-                                objectName: "map"+choice.setting+index
+                                objectName: "map"+((choice.action-Action.DriverDisplay)>>4)+index
                                 width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 54; radius: 16
                                 x: 10+index*(width+8); y: 42
                                 color: choice.chosen===index ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
                                 Text { anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
-                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(256+choice.setting*16+index) }
+                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(choice.action+index) }
                             }
                         }
                     }
@@ -373,7 +374,7 @@ Item {
                             width: 84; height: 54; radius: 18; y: 8; x: index ? parent.width-width-10 : parent.width-408
                             color: zoomTap.pressed ? "#39393d" : "#2c2c30"
                             Text { anchors.centerIn: parent; font.pixelSize: 36; color: zoomTap.enabled ? "white" : "#85858f"; text: index ? "+" : "−" }
-                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(256+4*16+mapZoom+(index ? 1 : -1)) }
+                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(Action.MapZoom+mapZoom+(index ? 1 : -1)) }
                         }
                     }
                 }
@@ -386,7 +387,7 @@ Item {
                         color: mapEta ? positive : "#525257"
                         Rectangle { x: mapEta ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
                     }
-                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(256+2*16+(mapEta ? 0 : 1)) }
+                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.MapEta+(mapEta ? 0 : 1)) }
                 }
                 Rectangle {
                     objectName: "mapSong"
@@ -399,7 +400,7 @@ Item {
                             width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
                             color: mapSong===modelData ? "#076bdf" : songTap.pressed ? "#39393d" : "#2c2c30"
                             Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change","Always"][index] }
-                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(256+5*16+modelData) }
+                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.Song+modelData) }
                         }
                     }
                 }
@@ -451,14 +452,14 @@ Item {
                     anchors.centerIn: parent; font.pixelSize: 21; color: copying.enabled ? accent : "#85858f"
                     text: libraries===1 ? "Copying…" : "Copy programs to USB"
                 }
-                MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(6) }
+                MouseArea { id: copying; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1; onClicked: root.probe(Action.CopyPrograms) }
             }
             Rectangle {
                 objectName: "button5"
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 92; x: 44+width; width: (parent.width-76)/2; height: 66; radius: 18
                 color: musicTap.pressed ? "#39393d" : surface
                 Text { anchors.centerIn: parent; font.pixelSize: 21; color: !musicTap.enabled ? "#85858f" : oldMusic ? warning : accent; text: oldMusic ? "Music output: old way" : "Music output: media" }
-                MouseArea { id: musicTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? 9 : 10) }
+                MouseArea { id: musicTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(oldMusic ? Action.MediaOutput : Action.LegacyOutput) }
             }
             Row {
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 16; x: 32; spacing: 12
@@ -478,9 +479,9 @@ Item {
                             enabled: libraries!==1 && exported!==4 && (index===3 ? running!==1 || blue===1 : blue!==1 && (index===2 ? running!==1 : index ? over || blue>1 : canConnect))
                             onClicked: {
                                 if(index!==1) libraries=0;
-                                if(index===3) root.probe(5);
-                                else if(index!==2) root.probe(index ? 2 : running===1 ? 3 : 1);
-                                else if(sure) { sure=0; root.probe(4) }
+                                if(index===3) root.probe(Action.WirelessTest);
+                                else if(index!==2) root.probe(index ? Action.SaveReport : running===1 ? Action.Stop : Action.Connect);
+                                else if(sure) { sure=0; root.probe(Action.ClearData) }
                                 else sure=1;
                             }
                         }
@@ -514,7 +515,7 @@ Item {
                         }
                         var rows=tileVideo ? 484 : 856;
                         var x=Math.max(0,Math.min(touchWide-1,Math.floor(p.x*touchWide/width))), y=Math.max(0,Math.min(rows-1,Math.floor(p.y*rows/height)));
-                        root.probe(0x1000000+x+y*1024+bits*0x100000+slots[id]*0x800000);
+                        root.probe(Action.Touch+x+y*1024+bits*0x100000+slots[id]*0x800000);
                         if(!bits) delete slots[id];
                     }
                 }
