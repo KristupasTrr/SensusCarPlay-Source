@@ -1,12 +1,14 @@
 #pragma once
-// A small BMP of a JPEG that is too large for the driver display (under.h): of each block of 8 by 8 only its mean is taken, which the file
-// holds as a number of its own. So a cover of 600 becomes one of 75, without a whole decoder. Baseline and progressive ones, grey or colour.
+// The picture of a song for the driver display (under.h), out of the JPEG that the phone gave: a PNG of 100 by 100, the size it always has
+// there, clear but for a small cover in its upper right corner. So the cover is as high as the two lines beside it, and the strip under the
+// map is the same with any picture and with none. Of each block of 8 by 8 only the means of its four quarters are worked out: a cover of 600
+// becomes one of 150 first, without a whole decoder. Baseline ones, and progressive ones with one mean a block. Grey or colour.
 namespace thumb {
-enum : unsigned { Side=160, Header=54, Room=Header+Side*Side*3 };       // of the result
+enum : unsigned { Side=160, Whole=100, Cover=56, Line=1+Whole*4, Room=Whole*Line*9/8+100, Wide=(Side+4)*2 };       // blocks at most; the PNG, the cover in it, a line of it, in bytes, all of it
 struct Codes { unsigned char many[17],value[256]; bool there; };
 struct Part { unsigned id,h,v,table,dc,ac,wide; int last; };
-static Codes codes[2][4]; static unsigned scale[4]; static Part part[3];
-static short mean[3][(Side+4)*(Side+4)];
+static Codes codes[2][4]; static unsigned scale[4][5]; static Part part[3];
+static short mean[3][Wide*Wide];
 static const unsigned char *at,*end; static unsigned bits,left; static bool spent;
 static unsigned bit() {
     if(!left) {
@@ -29,37 +31,56 @@ static unsigned symbol(const Codes &c) {
     return 0;
 }
 static unsigned char byte(int v) { return (unsigned char)(v<0 ? 0 : v>255 ? 255 : v); }
-// How many bytes of the BMP; 0: not a picture of a kind we know
-static unsigned make(const unsigned char *p,unsigned n,unsigned char *to) {
+// ---- the PNG: packed as simply as can be, with the fixed codes, and only what is clear is told as "the same again"
+static unsigned char pixel[Whole*Line],*out; static unsigned held,many;
+static void four(unsigned v) { for(int i=24;i>=0;i-=8) *out++=(unsigned char)(v>>i); }
+static unsigned char *begin(const char *name) { four(0); memcpy(out,name,4); out+=4; return out-4; }
+static void finish(unsigned char *from) {
+    const unsigned n=(unsigned)(out-from)-4; unsigned c=~0u;
+    for(const unsigned char *p=from;p<out;p++) { c^=*p; for(int k=0;k<8;k++) c=c>>1^(c&1 ? 0xedb88320u : 0u); }
+    four(~c); for(int i=0;i<4;i++) from[i-4]=(unsigned char)(n>>(24-i*8));
+}
+static void put(unsigned v,unsigned n) { for(unsigned i=0;i<n;i++) { held|=(v>>i&1)<<many; if(++many==8) { *out++=(unsigned char)held; held=many=0; } } }
+static void code(unsigned v,unsigned n) { while(n--) put(v>>n&1,1); }
+static void letter(unsigned v) { if(v<144) code(0x30+v,8); else if(v<256) code(0x190+v-144,9); else if(v<280) code(v-256,7); else code(0xc0+v-280,8); }
+// The byte before n times more, 3 to 258
+static void again(unsigned n) {
+    if(n==258) { letter(285); code(0,5); return; }
+    unsigned bits_=0,first=3,at_=257; while(n>=first+(4u<<bits_)*(bits_ ? 1 : 2)) { first+=(4u<<bits_)*(bits_ ? 1 : 2); at_+=bits_ ? 4 : 8; ++bits_; }
+    letter(at_+((n-first)>>bits_)); put((n-first)&((1u<<bits_)-1),bits_); code(0,5);
+}
+// ---- the JPEG
+// Into the pixels, clear before. false: not a picture of a kind we know
+static bool draw(const unsigned char *p,unsigned n) {
     const unsigned char *const stop=p+n; unsigned wide=0,high=0,parts=0,most=1,tall=1,again=0; bool later=false;
     auto two=[](const unsigned char *q) { return (unsigned)q[0]<<8|q[1]; };
     memset(codes,0,sizeof codes); memset(scale,0,sizeof scale);
-    if(n<4 || p[0]!=0xff || p[1]!=0xd8) return 0;
+    if(n<4 || p[0]!=0xff || p[1]!=0xd8) return false;
     for(p+=2;;) {
         while(p<stop && *p!=0xff) ++p;
         while(p<stop && *p==0xff) ++p;
-        if(p+3>stop) return 0;
+        if(p+3>stop) return false;
         const unsigned mark=*p++,size=two(p);
-        if(size<2 || size>(unsigned)(stop-p)) return 0;
+        if(size<2 || size>(unsigned)(stop-p)) return false;
         const unsigned char *q=p+2,*const e=p+size; p=e;
-        if(mark==0xdb) while(q<e) { const unsigned t=*q++,each=t>>4 ? 2 : 1; if((t&15)>3 || (unsigned)(e-q)<64*each) return 0; scale[t&15]=each==2 ? two(q) : *q; q+=64*each; }
+        if(mark==0xdb) while(q<e) { const unsigned t=*q++,each=t>>4 ? 2 : 1; if((t&15)>3 || (unsigned)(e-q)<64*each) return false; for(unsigned i=0;i<5;i++) scale[t&15][i]=each==2 ? two(q+i*2) : q[i]; q+=64*each; }
         else if(mark==0xc4) while(q+17<=e) {
-            const unsigned t=*q++; unsigned sum=0; if(t>>4>1 || (t&15)>3) return 0;
+            const unsigned t=*q++; unsigned sum=0; if(t>>4>1 || (t&15)>3) return false;
             Codes &c=codes[t>>4][t&15]; for(unsigned i=1;i<17;i++) sum+=c.many[i]=*q++;
-            if(sum>256 || sum>(unsigned)(e-q)) return 0;
+            if(sum>256 || sum>(unsigned)(e-q)) return false;
             memcpy(c.value,q,sum); c.there=true; q+=sum;
         } else if(mark>=0xc0 && mark<=0xc2) {
-            if(parts || size<8 || q[0]!=8) return 0;
+            if(parts || size<8 || q[0]!=8) return false;
             later=mark==0xc2; high=two(q+1); wide=two(q+3); parts=q[5];
-            if(!wide || !high || wide>Side*8 || high>Side*8 || (parts!=1 && parts!=3) || size<8+3*parts) return 0;
-            for(unsigned i=0;i<parts;i++) { Part &c=part[i]; c.id=q[6+i*3]; c.h=q[7+i*3]>>4; c.v=q[7+i*3]&15; c.table=q[8+i*3]&3; c.last=0; if(!c.h || !c.v || c.h>2 || c.v>2) return 0; if(c.h>most) most=c.h; if(c.v>tall) tall=c.v; }
+            if(!wide || !high || wide>Side*8 || high>Side*8 || (parts!=1 && parts!=3) || size<8+3*parts) return false;
+            for(unsigned i=0;i<parts;i++) { Part &c=part[i]; c.id=q[6+i*3]; c.h=q[7+i*3]>>4; c.v=q[7+i*3]&15; c.table=q[8+i*3]&3; c.last=0; if(!c.h || !c.v || c.h>2 || c.v>2) return false; if(c.h>most) most=c.h; if(c.v>tall) tall=c.v; }
             if(parts==1) part[0].h=part[0].v=most=tall=1;
         } else if(mark==0xdd && size>=4) again=two(q);
         else if(mark==0xda) {
-            if(!parts || q[0]!=parts || size<6+2*parts) return 0;
-            for(unsigned i=0;i<parts;i++) { Part &c=part[i]; if(q[1+i*2]!=c.id) return 0; c.dc=q[2+i*2]>>4&3; c.ac=q[2+i*2]&3; if(!codes[0][c.dc].there || (!later && !codes[1][c.ac].there)) return 0; }
+            if(!parts || q[0]!=parts || size<6+2*parts) return false;
+            for(unsigned i=0;i<parts;i++) { Part &c=part[i]; if(q[1+i*2]!=c.id) return false; c.dc=q[2+i*2]>>4&3; c.ac=q[2+i*2]&3; if(!codes[0][c.dc].there || (!later && !codes[1][c.ac].there)) return false; }
             q+=1+2*parts;
-            if(later && (q[0] || q[1] || q[2]>>4)) return 0;             // the means have to come first
+            if(later && (q[0] || q[1] || q[2]>>4)) return false;             // the means have to come first
             const unsigned shift=later ? q[2]&15 : 0,across=(wide+most*8-1)/(most*8),down=(high+tall*8-1)/(tall*8);
             at=e; end=stop; left=0; spent=false; unsigned count=0;
             for(unsigned i=0;i<parts;i++) part[i].wide=across*part[i].h;
@@ -69,24 +90,48 @@ static unsigned make(const unsigned char *p,unsigned n,unsigned char *to) {
                     at+=2; for(auto &c:part) c.last=0;
                 }
                 for(unsigned i=0;i<parts;i++) for(unsigned b=0;b<part[i].h*part[i].v;b++) {
-                    Part &c=part[i]; c.last+=number(symbol(codes[0][c.dc])&15);
-                    if(!later) for(unsigned k=1;k<64 && !spent;k++) { const unsigned s=symbol(codes[1][c.ac]); if(s&15) { k+=s>>4; number(s&15); } else if(s==0xf0) k+=15; else break; }
-                    mean[i][(y*c.v+b/c.h)*c.wide+x*c.h+b%c.h]=(short)(c.last*(int)(scale[c.table]<<shift)/8);
+                    Part &c=part[i]; int ac[5]={0,0,0,0,0}; c.last+=number(symbol(codes[0][c.dc])&15);
+                    if(!later) for(unsigned k=1;k<64 && !spent;k++) { const unsigned s=symbol(codes[1][c.ac]); if(s&15) { k+=s>>4; const int v=number(s&15); if(k<5) ac[k]=v; } else if(s==0xf0) k+=15; else break; }
+                    // The first wave across, the first one down, and both: what they add to the mean of a quarter
+                    const unsigned *s=scale[c.table]; const int flat=c.last*(int)(s[0]<<shift)/8,a=ac[1]*(int)s[1]*116/1024,d=ac[2]*(int)s[2]*116/1024,both=ac[4]*(int)s[4]*105/1024;
+                    short *o=mean[i]+((y*c.v+b/c.h)*c.wide*2+x*c.h+b%c.h)*2;
+                    o[0]=(short)(flat+a+d+both); o[1]=(short)(flat-a+d-both); o[c.wide*2]=(short)(flat+a-d-both); o[c.wide*2+1]=(short)(flat-a-d+both);
                 }
             }
             break;
         }
     }
-    const unsigned w=(wide+7)/8,h=(high+7)/8,line=(w*3+3)&~3u,all=Header+line*h;
-    memset(to,0,all);
-    auto four=[&](unsigned o,unsigned v) { for(unsigned i=0;i<4;i++) to[o+i]=(unsigned char)(v>>i*8); };
-    to[0]='B'; to[1]='M'; four(2,all); four(10,Header); four(14,40); four(18,w); four(22,h); to[26]=1; to[28]=24; four(34,line*h);
-    for(unsigned y=0;y<h;y++) for(unsigned x=0;x<w;x++) {
-        int v[3]={0,0,0};
-        for(unsigned i=0;i<parts;i++) v[i]=mean[i][y*part[i].v/tall*part[i].wide+x*part[i].h/most];
-        unsigned char *o=to+Header+(h-1-y)*line+x*3; const int l=v[0]+128;
-        o[0]=byte(l+(v[1]*454>>8)); o[1]=byte(l-((v[1]*88+v[2]*183)>>8)); o[2]=byte(l+(v[2]*359>>8));
+    if(!parts) return false;
+    const unsigned w=(wide+3)/4,h=(high+3)/4,most_=wide>high ? wide : high; unsigned dw=wide*Cover/most_,dh=high*Cover/most_; if(!dw) dw=1; if(!dh) dh=1;
+    const unsigned left_=Whole-dw,top=(Cover-dh)/2;
+    // Each point is the mean of all that lies under it, the ones at its edges by their share; in 256ths
+    for(unsigned y=0;y<dh;y++) for(unsigned x=0;x<dw;x++) {
+        const unsigned x0=x*w*256/dw,x1=(x+1)*w*256/dw,y0=y*h*256/dh,y1=(y+1)*h*256/dh; float sum[3]={0,0,0},all=0;
+        for(unsigned sy=y0>>8;sy*256<y1 && sy<h;sy++) for(unsigned sx=x0>>8;sx*256<x1 && sx<w;sx++) {
+            const unsigned a=sx*256>x0 ? sx*256 : x0,b=(sx+1)*256<x1 ? (sx+1)*256 : x1,c=sy*256>y0 ? sy*256 : y0,d=(sy+1)*256<y1 ? (sy+1)*256 : y1; const float part_=(float)(int)(b-a)*(float)(int)(d-c);
+            all+=part_; for(unsigned i=0;i<parts;i++) sum[i]+=part_*(float)mean[i][sy*part[i].v/tall*part[i].wide*2+sx*part[i].h/most];
+        }
+        int v[3]; for(unsigned i=0;i<3;i++) v[i]=all ? (int)(sum[i]/all) : 0;
+        unsigned char *o=pixel+(top+y)*Line+1+(left_+x)*4; const int l=v[0]+128;
+        o[0]=byte(l+(v[2]*359>>8)); o[1]=byte(l-((v[1]*88+v[2]*183)>>8)); o[2]=byte(l+(v[1]*454>>8)); o[3]=255;
     }
-    return all;
+    return true;
+}
+// How many bytes of the PNG, always one. known: the cover is in it; else it is clear all over
+static unsigned make(const unsigned char *p,unsigned n,unsigned char *to,bool &known) {
+    memset(pixel,0,sizeof pixel);
+    known=draw(p,n);
+    static const unsigned char start[]={137,80,78,71,13,10,26,10}; memcpy(to,start,8); out=to+8;
+    unsigned char *head=begin("IHDR"); four(Whole); four(Whole); *out++=8; *out++=6; *out++=0; *out++=0; *out++=0; finish(head);
+    unsigned char *data=begin("IDAT"); *out++=0x78; *out++=1; held=many=0; put(1,1); put(1,2);
+    const unsigned end_=sizeof pixel; unsigned a=1,b=0;
+    for(unsigned i=0;i<end_;i++) { a+=pixel[i]; if(a>=65521) a-=65521; b+=a; if(b>=65521) b-=65521; }
+    for(unsigned i=0;i<end_;) {
+        unsigned run=0; while(run<259 && i+run<end_ && !pixel[i+run]) ++run;
+        if(run>3) { letter(0); again(run-1); i+=run; } else letter(pixel[i++]);
+    }
+    letter(256); while(many) put(0,1);
+    four(b<<16|a); finish(data); finish(begin("IEND"));
+    return (unsigned)(out-to);
 }
 }

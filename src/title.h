@@ -25,6 +25,7 @@ static bool marked,bare;                                  // the mark is ours; t
 struct Song { wchar_t title[64],artist[64]; bool picture; };
 static Song song[2];
 static volatile unsigned told_; static unsigned count;
+static volatile unsigned pictures;                        // goes up whenever DiPO.exe has fetched a picture: there may be more than one for a song
 static void begin(const wchar_t *base) {
     wsprintfW(mark,L"%s",boot::in(base,L"title-try"));
     off=boot::there(mark);
@@ -94,7 +95,7 @@ static void step() {
     else marked=true;
     if(m[11]>>8&255) put(manager+Ours,&none,1);
     if(m[8]) put(manager+Plays,&none,4);
-    if(m[6]!=state) { state=m[6]; ihu_log(L"[title] the picture: %u (0 none, 1 on its way, 2 there)",state); }
+    if(m[6]!=state) { state=m[6]; if(state==2) pictures=pictures+1; ihu_log(L"[title] the picture: %u (0 none, 1 on its way, 2 there)",state); }
     if((int)(t-since)>=(int)Wait && !busy && asks<Most && (!asks || (holds!=Music && (quiet::source&255)==0x5d && (int)(t-askAt)>=(int)Again))) {
         askAt=t; ++asks; busy=1;
         HANDLE h=CreateThread(0,0,ask,0,0,0);

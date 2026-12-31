@@ -160,8 +160,16 @@ the shared memory `UI_FUNCDB_QUEUE_FUNCTION_nn`. We put the same call with title
 functions its line gets the address of a function that only empties the call, and the real address stands in the free line 20, which only we call. What the HMI wanted to write stays readable. The last
 one is written again when the song goes, and directions of the car's navigation put everything back at once. All this happens only in the very program we know (addresses and sums), in memory only, and is
 undone at the end, after a crash, and by the next start. The HMI writes there only when the street changes, so after ten seconds without a word from it the song does not wait any longer.
-What stood there before is then unknown: at the end the HMI gets the event `ReLoadingDimDisplay`, as after a lost connection to the display, and writes all anew. The cover has to be a file of less than 150 KB
-here, `data\cover-0` and `cover-1` by turns, and `DIMManager.exe` makes it small. Of a larger JPEG only the mean of each block is taken ([thumb.h](../src/thumb.h)).
+What stood there before is then unknown: at the end the HMI gets the event `ReLoadingDimDisplay`, as after a lost connection to the display, and forgets what it wrote. It writes again only at a word
+from the navigation, which a parked car does not give, so `ICDTbTInfoUpdated` of `Guide` follows, every 0.4 s until it has written, six times at most.
+
+`DIMManager.exe` takes the cover as a file, `data\cover-0` and `cover-1` by turns. It makes a PNG of 100 by 100 of any other kind, and passes a PNG on as it is. So we make that PNG ourselves ([thumb.h](../src/thumb.h)): clear,
+with a cover of 56 by 56 in its upper right corner, as high as the two lines beside it. Without a cover it is clear all over, and the place stays as it is. The phone often gives an empty picture first; the right one
+replaces it when `DiPO.exe` has it.
+
+The radio's own notice of a new song would lie over all this. It comes from a part of the HMI (`NextSong`) that listens to the same `notifyDimMediaInfoUpdate` as the place between the gauges, but only while the
+source it was last told is CarPlay (0x41). It is told by an event that nobody else listens to, `UpdateAudioSrcForNextSongEvent` of `DIMChart`. With **Always** it gets Android Auto's number (0x43) before each title ([tiles.h](../src/tiles.h)), and
+CarPlay's again with another setting. A change of the source sets it anew by itself.
 
 ## 8. Start with the car
 

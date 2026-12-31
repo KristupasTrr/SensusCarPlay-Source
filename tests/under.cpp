@@ -75,9 +75,12 @@ static void hmi(unsigned what,const std::vector<std::string> &t) {
     // Three numbers, six times 16, 16 texts, five more, from wherever it stands
     unsigned at=4+3+96; for(int i=0;i<16;i++) { assert(q[at]<200); at+=1+(q[at]*2+3)/4; } at+=5; q[2]=(at-4)*4; assert(at-4==w.size()-2);
 }
-static bool want; static bool on=true; static unsigned events[0x4000]; static bool asked() { const bool b=events[1]!=0; if(b) { const std::string e=text(events+4)+" "+text(events+4+1+(events[4]*2+3)/4); assert(e=="DimManager ReLoadingDimDisplay"); } events[1]=0; return b; }
+static bool want; static bool on=true; static unsigned events[0x4000]; static int guided; static bool asked() {
+    bool b=false; for(unsigned at=0;at<events[1];) { const unsigned *e=events+4+at/4; const unsigned k=1+(e[0]*2+3)/4,n=k+1+(e[k]*2+3)/4; const std::string t=text(e)+" "+text(e+k); assert(!e[n] && !e[n+1]); at+=(n+2)*4; if(t=="Guide ICDTbTInfoUpdated") ++guided; else { assert(t=="DimManager ReLoadingDimDisplay"); b=true; } }
+    events[1]=0; return b;
+}
 static void go(int n) { for(;n>0;n--) { under::step(want,on); Sleep(40); assert(!locked && !q[3]); } }
-static void play(const wchar_t *t,const wchar_t *a) { if(!++title::count) title::count=2; auto &s=title::song[title::count&1]; wcscpy(s.title,t); wcscpy(s.artist,a); title::told_=title::count; }
+static void play(const wchar_t *t,const wchar_t *a) { if(!++title::count) title::count=2; auto &s=title::song[title::count&1]; wcscpy(s.title,t); wcscpy(s.artist,a); s.picture=false; title::told_=title::count; }
 static bool own() { return slot(4)==0x17764 && !slot(20); }
 static std::string tail() { return shown.size()>64 ? shown.substr(64) : "short: "+shown; }
 int main() {
@@ -87,21 +90,23 @@ int main() {
     { const wchar_t *n=L"own bell"; auto *o=(WORD*)((char*)(list+1)+0x1488+14*0x80); for(int i=0;i<=8;i++) o[i]=(WORD)n[i]; }
     // Off: nothing is even looked at. On, but no street yet: nothing is written
     on=false; go(20); assert(!under::program); on=true; want=true; play(L"Song",L"Band"); go(200); assert(under::program && !shows && !writes && bells.size()==2 && bells[0]==L"UI_FUNCDB_SERVER_FUNCWAIT_14" && bells[1]==L"own bell");
-    // The HMI writes nothing, as in a parked car: the song comes nevertheless, stays, and is written once more after the radio's notice. At the end the place is empty
-    go(60); assert(shown=="way:Song/2 Band/2 " && shows==1 && !own()); go(400); assert(shows==2 && shown=="way:Song/2 Band/2 "); go(2000); assert(shows==2);
-    assert(!asked()); want=false; go(4); assert(own() && shown=="/1 /1 " && asked()); { const int n=shows; go(100); assert(shows==n && !asked()); }
+    // The HMI writes nothing, as in a parked car: the song comes nevertheless, and stays. At the end the place is empty
+    go(60); assert(shown=="way:Song/2 Band/2 " && shows==1 && !own()); go(2400); assert(shows==1 && shown=="way:Song/2 Band/2 ");
+    assert(!asked()); want=false; go(4); assert(own() && shown=="/1 /1 " && asked()); { const int n=shows; guided=0; for(int i=0;i<200;i++) { go(1); assert(!asked()); } assert(shows==n && guided==(int)under::Asks); }      // it is told to look again, but writes nothing: some times, then no more
     // The HMI writes all anew when asked: from then on what it wrote is given back, and it need not be asked
-    want=true; go(300); assert(shown=="way:Song/2 Band/2 "); want=false; go(4); assert(asked()); hmi(0,{"Position","Own","#",""}); want=true; go(5); assert(shown=="way:Song/2 Band/2 "); want=false; go(5); assert(shown=="Position/3 Own/4 #/5* " && !asked()); shows=writes=0;
+    want=true; go(300); assert(shown=="way:Song/2 Band/2 "); want=false; go(4); assert(asked()); go(12); asked(); hmi(0,{"Position","Own","#",""}); assert(shown=="Position/3 Own/4 #/5* "); guided=0; for(int i=0;i<100;i++) { go(1); assert(!asked()); } assert(!guided); want=true; go(5); assert(shown=="way:Song/2 Band/2 "); want=false; go(5); assert(shown=="Position/3 Own/4 #/5* " && !asked()); shows=writes=0;
     // The street, then the song in its place, in the middle, and the road sign is gone
     hmi(0,{"Position","Long Street","#",""}); assert(shown=="Position/3 Long Street/4 #/5* "); want=true; go(5); assert(shown=="way:Song/2 Band/2 " && !own());
     // Streets come and go: not one of them is seen, and nothing is written again
     { const int n=shows; for(int i=0;i<30;i++) { hmi(0,{"Position",std::string((size_t)i,'x')+"y","#",""}); go(i%3); } assert(shows==n); go(10); assert(shows==n && shown=="way:Song/2 Band/2 "); }
     // The next songs, one without an artist, a long one
     play(L"Second",L""); go(5); assert(shown=="way:Second/2 /2 "); { std::wstring l(63,L'z'); play(l.c_str(),L"Odd"); go(5); assert(shown=="way:"+std::string(60,'z')+"/2 Odd/2 "); } want=true; go(3); assert(tail()=="/2 Odd/2 ");
-    // Its picture: a JPEG goes into a file, two by turns; anything else, too large, or none: only the text
+    // Its picture: a JPEG goes into a file, two by turns; anything else gives an empty one
     want=true; cluster::home=L"\\x\\"; art[0]=0xff; art[1]=0xd8; art[2]=0xff; artSize=50000; auto pic=[&](const wchar_t *t){ play(t,L"P"); title::song[title::count&1].picture=true; go(5); };
-    pic(L"One"); assert(files.size()==1 && filed==50000 && files[0]==L"\\x\\data\\cover-1" && shown=="way:One/2 P/2 \\x\\data\\cover-1/2* "); pic(L"Two"); assert(files.size()==2 && shown=="way:Two/2 P/2 \\x\\data\\cover-0/2* "); go(400); assert(files.size()==2);
-    artSize=0x25800; pic(L"Three"); assert(files.size()==2 && said.find("a JPEG that is too large")!=said.npos); artSize=0; pic(L"Four"); artSize=90; art[0]=0x89; pic(L"Five"); assert(files.size()==2 && shown=="way:Five/2 P/2 "); play(L"Zz",L"Odd"); go(5); assert(files.size()==2);
+    pic(L"One"); assert(files.size()==1 && filed>300 && filed<thumb::Room && files[0]==L"\\x\\data\\cover-1" && shown=="way:One/2 P/2 \\x\\data\\cover-1/2* "); art[9]=1; pic(L"Two"); assert(files.size()==2 && shown=="way:Two/2 P/2 \\x\\data\\cover-0/2* "); go(400); assert(files.size()==2);
+    { const int n=shows; title::pictures=title::pictures+1; go(20); assert(shows==n && files.size()==2); art[9]=2; title::pictures=title::pictures+1; go(20); assert(shows==n+1 && files.size()==3 && shown=="way:Two/2 P/2 \\x\\data\\cover-1/2* "); }      // the same again; then the right one
+    // None, or one that is too large: an empty one of the same size, so that the place does not change
+    artSize=0; pic(L"Four"); assert(files.size()==4 && shown=="way:Four/2 P/2 \\x\\data\\cover-0/2* "); play(L"Zz",L"Odd"); go(5); assert(files.size()==4 && shown=="way:Zz/2 Odd/2 \\x\\data\\cover-0/2* "); artSize=0x80000; pic(L"Six"); assert(files.size()==4); artSize=0; cluster::home=0;
     { std::wstring l(63,L'z'); play(l.c_str(),L"Odd"); } want=true; go(5); go(400);
     // Another message of the HMI's: how it trims is taken over, and its texts stay out of the report
     { auto w=message(9,{"Secret","Album","Cover"}); w.resize(w.size()-5); for(int i=0;i<3;i++) w[5+48+i]=2; q[1]=q[2]=0; q[4]=99; memcpy(q+5,w.data(),w.size()*4); q[1]=q[2]=(unsigned)(w.size()+1)*4; q[3]=0; go(4); assert(under::trim==2 && said.find("another message, 3 lines; kinds 1 1 1 0 0, aligned 3 4 5 0 0, trimmed 2 2")!=said.npos); }
