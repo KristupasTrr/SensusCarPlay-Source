@@ -92,15 +92,22 @@ int main() {
       // It left and came again while the hotspot went off and on (logi71): 5 s after it was told
       fresh(1); on(500); again=2; devices=0; on(1000); again=3; devices=1; on(1000); again=4; on(60000); line=true; toldAt=t; on(4500); assert(steps::now==steps::Phone); on(1000); assert(steps::now==steps::Go);
       // The way to the radio first: in the first round, and in each one of a car that is offline or does not tell. Nobody waits for the internet
-      { unsigned looked=0; bool way=false; auto late=[&](unsigned ms) { for(unsigned i=0;i<ms;i+=250) { t+=250; assert(!steps::step(t,false,online,again,devices,line,toldAt,done)); if(unsigned n=steps::after(t,way,again,devices,looked)) news.push_back(n); } };
-        auto first=[&](unsigned round,int o) { steps::round=round; looked=0; way=false; fresh(o); on(250); return steps::now==steps::Go && steps::late==steps::Open && !again && news.empty() && !steps::open() && !steps::may() && steps::stage(false,false)==1; };
+      { unsigned looked=0,started=0; bool way=false,door=false; auto late=[&](unsigned ms) { for(unsigned i=0;i<ms;i+=250) { t+=250; assert(!steps::step(t,false,online,again,devices,line,toldAt,done)); if(unsigned n=steps::after(t,way,again,devices,looked,started,door)) news.push_back(n); } };
+        auto first=[&](unsigned round,int o) { steps::round=round; looked=started=0; way=door=false; fresh(o); on(250); return steps::now==steps::Go && steps::late==steps::Open && !again && news.empty() && steps::open() && !steps::may() && steps::stage(false,false)==4; };
         for(int o:{0,1,-1}) assert(first(0,o)); assert(first(1,0) && first(1,-1) && first(2,1)); assert(!first(1,1));
-        assert(first(0,0)); late(20000); assert(!again && !steps::stuck(t)); way=true; late(250); assert(again==1 && news==V{50} && !steps::open() && steps::stage(false,false)==2); again=2; devices=0; late(4000); again=3; late(1000); assert(!steps::open());
+        // First without switching the hotspot. It comes: that stays as it is
+        auto turned=[&]{ return again==1 && news==V{50} && steps::late==steps::Turn; }; auto tried=[&](unsigned d) { const bool ok=first(0,0); devices=d; way=true; late(250); return ok && !again && steps::late==steps::Try && steps::may() && steps::open() && steps::stage(false,false)==5; };
+        assert(tried(1)); late(3000); started=t; late(250); door=true; late(60000); assert(!again && news.empty() && steps::late==steps::Told && steps::may());
+        assert(tried(1)); late(3000); started=t; late(2500); assert(!again && !steps::failed(t+13000,t,false)); late(1000); assert(turned()); { const unsigned n=steps::turns; again=4; late(500); assert(!steps::failed(t+20000,started,false)); looked=t; late(1000); assert(steps::may() && steps::turns==n+1 && !steps::failed(t+20000,started,false) && steps::failed(t+20000,t+10,false)); }      // it does not
+        assert(tried(1)); late(9500); assert(!again); late(1000); assert(turned());                      // its line does not open
+        assert(tried(1)); started=t; late(2500); looked=t; late(2500); assert(!again); late(1000); assert(turned());      // it has looked, and gets the time to come
+        assert(tried(0)); started=t; late(6000); assert(!again); devices=1; late(7500); assert(!again); late(1000); assert(turned()); assert(tried(0)); late(19000); assert(!again); late(1500); assert(turned());      // it joins only now; nobody does
+        assert(first(2,0)); late(20000); assert(!again && !steps::stuck(t)); way=true; late(250); assert(again==1 && news==V{50} && !steps::open() && steps::stage(false,false)==2); again=2; devices=0; late(4000); again=3; late(1000); assert(!steps::open());
         again=4; late(250); assert(news==(V{50,51}) && steps::open() && !steps::may() && steps::stage(false,false)==4); late(1000); devices=1; late(2000); assert(!steps::may()); looked=t; late(500); assert(!steps::may()); late(500); assert(steps::may() && steps::stage(false,false)==5 && !steps::stuck(t+90000));       // it has looked: it is told at once
         assert(!steps::failed(t+13000,steps::goAt-10,false) && steps::failed(t+13000,t,false));
-        assert(first(0,0)); way=true; looked=t; late(250); again=2; devices=0; late(4000); again=4; late(500); devices=1; late(14000); assert(!steps::may()); late(2000); assert(steps::may());       // it does not ask the radio, or did so before: 15 s
-        assert(first(0,0)); way=true; late(250); again=4; late(29000); assert(!steps::may()); late(2000); assert(steps::may()); assert(first(0,0)); way=true; late(250); again=5; late(250); assert(steps::open());        // it stays one device all the time; it does not go off
-        assert(first(0,0)); late(29000); assert(!steps::stuck(t)); late(2000); assert(steps::stuck(t)); steps::round=4; assert(!steps::stuck(t)); steps::begin(); assert(steps::may()); steps::round=1; }      // the module does not take the switch
+        assert(first(2,0)); way=true; looked=t; late(250); again=2; devices=0; late(4000); again=4; late(500); devices=1; late(14000); assert(!steps::may()); late(2000); assert(steps::may());       // it does not ask the radio, or did so before: 15 s
+        assert(first(2,0)); way=true; late(250); again=4; late(29000); assert(!steps::may()); late(2000); assert(steps::may()); assert(first(2,0)); way=true; late(250); again=5; late(250); assert(steps::open());        // it stays one device all the time; it does not go off
+        assert(first(2,0)); late(29000); assert(!steps::stuck(t)); late(2000); assert(steps::stuck(t)); steps::round=4; assert(!steps::stuck(t)); steps::begin(); assert(steps::may()); steps::round=1; }      // the module does not take the switch
       // An empty hotspot goes off and on too: it may be off the air (logi72)
       fresh(1); devices=0; on(500); assert(again==1);
       // The car goes offline after it, or never says: no matter
@@ -123,7 +130,7 @@ int main() {
       const char name[]="1234567890ab\7captive\5apple\3com\0";
       assert(ask(9,9,9,9,17,53) && !ask(9,9,9,9,17,53) && ask(9,9,9,9,17,53,name,31) && questions::seen[questions::n-1].apple && !ask(9,9,9,9,17,53,name,31) && ask(17,1,1,1,6,443) && questions::n==3 && questions::names==4 && questions::packets==5);
       assert(!ask(198,18,48,3,17,53) && !ask(10,77,55,1,6,52100) && !ask(224,0,0,251,17,5353) && !ask(255,255,255,255,17,67) && questions::packets==5 && !questions::take((const unsigned char*)"E",1));
-      for(int i=0;i<20;i++) ask(17,1,1,2,6,1000+i); assert(questions::n==questions::Most);
+      for(int i=0;i<60;i++) ask(17,1,1,2,6,1000+i); assert(questions::n==questions::Most);
       // The answer: only for the test page, however it is written; another kind of address there is not
       unsigned char out[512]; auto q=[&](std::string name,int kind,int count=1,int flags=1) { std::string p{'\x12','\x34',(char)flags,0,0,(char)count,0,0,0,0,0,0}; p+=name; p.push_back(0); p+={0,(char)kind,0,1}; return questions::answer((const unsigned char*)p.data(),(unsigned)p.size(),out,lever::Ours); };
       const std::string apple("\7captive\5apple\3com",18); assert(q(apple,1)==12+19+4+16 && out[0]==0x12 && out[1]==0x34 && out[2]==0x81 && out[3]==0x80 && out[5]==1 && out[7]==1 && !memcmp(out+12+19+4+12,"\12\115\67\1",4) && !memcmp(out+12,apple.data(),18));

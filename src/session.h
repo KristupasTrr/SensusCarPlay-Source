@@ -181,9 +181,7 @@ static Node *resource(unsigned id) {
     return r;
 }
 static void state(Node *to,unsigned id) { Node *s=w.add(to,w.dict()); w.set(s,"appStateID",id); if(id==1) w.set(s,"speechMode",w.minusOne()); else w.set(s,"state",w.truth(false)); }
-static bool phoneMic;                                     // without a cable, a try: the phone is told of no microphone in the car, so that it may take its own (receiver.cpp)
 static void format(Node *to,unsigned type,const char *name,unsigned out,unsigned in) {
-    if(phoneMic) in=0;
     Node *f=w.add(to,w.dict());
     w.set(f,"type",type); w.set(f,"audioType",name); w.set(f,"audioOutputFormats",out); if(in) w.set(f,"audioInputFormats",in);
 }

@@ -143,7 +143,7 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 2.0.17-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 2.0.18-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt",L"odbiornik-4.txt",L"odbiornik-5.txt",L"odbiornik-6.txt",L"odbiornik-7.txt"};
     live::begin(base,reports,8,0);
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
@@ -164,8 +164,6 @@ static int work(bool byRadio) {
         if(!open) status.problem=3;
     }
     plane::begin(base);
-    // The microphone without a cable: in turn the car's, and none, for the phone to take its own. The other one is next after each run with a phone
-    if(sock::four) { session::phoneMic=boot::there(boot::in(base,L"mic-phone")); ihu_log(L"[mic] this time: %s",session::phoneMic ? L"the phone's own, it is told of none in the car" : L"the car's"); }
     release::begin(base); release::air=sock::four;
     fourth::begin(base); reopen::opens=fourth::opened; reopen::reload=fourth::reload; present::fourthTile=fourth::step; present::mediaTile=&fourth::media; present::ourNumber=&fourth::mine; present::list=[](bool here,unsigned window,bool seen) { field::step(); choice::step(here,window,seen); }; wheel::also=choice::listen; choice::begin(base); title::begin(base); quiet::also=title::step;
     HANDLE thread[4]={};
@@ -237,7 +235,6 @@ static int work(bool byRadio) {
     ihu_log(L"[receiver] sessions %u, second screen %u, live %u, events %u, main %u (%u x %u), map %u (%u x %u), broken %u, sound %u",
             status.session,status.offers,status.live,status.events,status.main,status.mainWidth,status.mainHeight,status.map,status.mapWidth,status.mapHeight,status.broken,status.audio);
     ihu_log(L"[receiver] map: decoded %u, decoder %x, drawn %u, display %u, dropped %u",status.decoded,status.decoder,status.drawn,status.display,session::flow.dropped);
-    if(sock::four && status.live) { const wchar_t *const own=boot::in(base,L"mic-phone"); if(session::phoneMic) DeleteFileW(own); else boot::put(own,1); }
     live::finish();                                       // the whole report follows
     status.exported=stick::run(base);
     status.step=StepDone;

@@ -38,7 +38,7 @@ extern "C" int ihu_main(void) {
     DeleteFileW(file);
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[bluetooth] SensusCarPlay 2.0.17-beta");
+    ihu_log(L"[bluetooth] SensusCarPlay 2.0.18-beta");
     static const wchar_t *const reports[]={L"bluetooth.txt",L"bluetooth-1.txt",L"bluetooth-2.txt",L"bluetooth-3.txt",L"bluetooth-4.txt",L"bluetooth-5.txt",L"bluetooth-6.txt",L"bluetooth-7.txt"};
     live::begin(base,reports,8,0);
     source::repair(base);                                 // a test cut short last time may have left the car's internet switched
@@ -85,10 +85,10 @@ extern "C" int ihu_main(void) {
         if(lever::waiting && !lever::go && blue::open_ && blue::told_) {
             if(!switchTold) { switchTold=1; shared::tellScreen(42,0); }
         }
-        hotspot::keep=(lever::waiting && !lever::go) || (steps::now==steps::Go && !steps::may());
+        hotspot::keep=(lever::waiting && !lever::go) || (steps::now==steps::Go && steps::late && steps::late!=steps::Told);
         questions::with=status.joined!=0;
-        // The way to the radio first, then the hotspot off and on, and the phone finds us when it looks for the internet
-        if(const unsigned news=steps::after(GetTickCount(),open && hotspot::confirmed,hotspot::again,hotspot::devices,questions::servedAt)) shared::tellScreen(news,0);
+        // The way to the radio first. When the phone does not come by itself: the hotspot off and on, and it finds us when it looks for the internet
+        if(const unsigned news=steps::after(GetTickCount(),open && hotspot::confirmed,hotspot::again,hotspot::devices,questions::servedAt,blue::startedAt,status.joined || (b.knocks&2))) shared::tellScreen(news,0);
         if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,hotspot::again,hotspot::devices,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
         b.asks=lever::waiting && steps::now==steps::Wifi;
         if(lever::waiting && steps::now==steps::Go) { hotspot::confirmed=0; lever::go=1; }
@@ -108,7 +108,7 @@ extern "C" int ihu_main(void) {
         if(open || !opened || !made || lever::direct) lostAt=0; else if(!lostAt) lostAt=lookAt; else if(lostAt!=1 && (int)(lookAt-lostAt)>2000) { lostAt=1; shared::tellScreen(45,0); }
         if(lever::direct) net.ips=open && (internet || blue::startedAt || (readyAt && lookAt-readyAt>45000)) ? 1 : 0;
         else net.ips=made && steps::may() && ((open && hotspot::confirmed) || lookAt-setAt>12000) ? 1 : 0;
-        net.all=opened;
+        net.all=opened+steps::turns;
         // All that the radio has, for the screen: 35 to 38 stand for the first number, the other three follow
         unsigned list=1,parts[places::Most],kinds[places::Most];
         for(unsigned i=0;i<places::count;i++) {

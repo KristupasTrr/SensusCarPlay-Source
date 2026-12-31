@@ -22,22 +22,25 @@ enum : U { Rounds=5 };
 // only and had no way to our address. One good look does not make it remember (logi81). And with the SIM online the module refused the switch in two of three runs there,
 // while it took each one without. So nobody waits for the internet now, and the order is turned round (after): first the way to the radio is opened, then the hotspot goes
 // off and on, and when the phone looks for the internet the radio answers itself (questions.h). Each second round goes the old way, if the car is online.
+// Off and on only when it is needed: iOS looks once when it joins, and a phone that has found nothing does not look again before it joins anew. But one that still knows the
+// hotspot as good, or that joins only now, comes without that. So in the first round it is told our address at once, and comes 0.2 s later or not at all (Try).
+enum : U { Knock=3000, Joining=8000, Trial=20000, NoLine=10000 };   // ms: from being told, or from having looked, to coming; from joining to looking; for all of it; for the phone's line to open
 enum : U { Look=15000, Stuck=30000 };                     // ms: from joining to go, when it is seen that it joined; for the module to take the switch
-enum : U { Plain=0, Open=1, Turn=2, Look_=3, Told=4 };    // late, once the switch is made first: the way is waited for, the hotspot goes off and on, the phone joins and looks, it may be told the address
-static U now,since,saidAt,times,inAt,goAt,round,late; static bool self,left,quick;      // quick: the phone has been here
-static void begin() { now=Online; since=saidAt=times=inAt=goAt=late=0; self=left=false; }
+enum : U { Plain=0, Open=1, Turn=2, Look_=3, Told=4, Try=5 };    // late, once the switch is made first: the way is waited for, the hotspot goes off and on, the phone joins and looks, it may be told the address
+static U now,since,saidAt,times,inAt,goAt,round,late,tryAt,turns; static bool self,left,quick;      // quick: the phone has been here
+static void begin() { now=Online; since=saidAt=times=inAt=goAt=late=tryAt=0; self=left=false; }
 static void again() { ++round; begin(); quick=false; }          // from now on with more time to look
-// It was told our address at startedAt, and nobody has come to our door
-static bool failed(U t,U startedAt,bool door) { return round+1<Rounds && now==Go && startedAt && (int)(startedAt-goAt)>=0 && !door && (int)(t-startedAt)>(int)Late; }
-// The phone may be told the hotspot's name
-static bool open() { return now>=Wifi && (!late || late>=Look_); }
 // and our address
-static bool may() { return !late || late==Told; }
+static bool may() { return !late || late>=Told; }
+// It was told our address at startedAt, and nobody has come to our door
+static bool failed(U t,U startedAt,bool door) { return round+1<Rounds && now==Go && may() && late!=Try && startedAt && (int)(startedAt-goAt)>=0 && !door && (int)(t-startedAt)>(int)Late; }
+// The phone may be told the hotspot's name
+static bool open() { return now>=Wifi && late!=Turn; }
 // The module does not take the switch: another round
 static bool stuck(U t) { return round+1<Rounds && now==Go && late==Open && (int)(t-goAt)>(int)Stuck; }
 // For the driver: 0 getting ready, 1 begins, 2 its hotspot goes off and on, 3 the phone's Wi-Fi by hand, 4 waits for the phone, 5 it is on its way.
 // plain: the car needs none of the steps before the phone
-static U stage(bool waiting,bool plain) { return now==Go ? (late==Open ? 1 : late==Turn ? 2 : late==Look_ ? 4 : 5) : plain ? 4 : waiting ? now+1 : 0; }
+static U stage(bool waiting,bool plain) { return now==Go ? (late==Turn ? 2 : late==Open || late==Look_ ? 4 : 5) : plain ? 4 : waiting ? now+1 : 0; }
 // Nobody can ask the radio for its paired phones safely (2.0.2), so it is seen by this: the phone was waited for so long, and did not come
 enum : U { Patient=45000 };
 static bool pair(U t,U stage,bool line) {
@@ -80,10 +83,23 @@ static U step(U t,bool waiting,int online,volatile U &again,U devices,bool line,
     return 0;
 }
 // The rest of the other order, once the switch is made. way: the way to the radio is open and the module has taken the switch. looked: when the radio last
-// answered a phone that looked for the internet, 0 never. Returns what is new for the screen
-static U after(U t,bool way,volatile U &again,U devices,U looked) {
+// answered a phone that looked for the internet, 0 never. startedAt: when the phone was last told our address, 0 never. door: it is there. Returns what is new for the screen
+static U after(U t,bool way,volatile U &again,U devices,U looked,U startedAt,bool door) {
     if(now!=Go) return 0;
-    if(late==Open) { if(!way) return 0; late=Turn; left=false; again=1; return 50; }
+    if(late==Open) {
+        if(!way) return 0;
+        if(!round) { late=Try; tryAt=t|1; inAt=0; left=!devices; ihu_log(L"[steps] the way is open, the phone is tried without switching the hotspot, devices %u",devices); return 0; }
+        late=Turn; left=false; again=1; return 50;
+    }
+    if(late==Try) {
+        if(door) { late=Told; ihu_log(L"[steps] the phone has come after %u ms, the hotspot stays as it is",t-tryAt); return 0; }
+        if(left && devices && !inAt) inAt=t|1;
+        const bool told=startedAt && (int)(startedAt-tryAt)>=-1,found=looked && (int)(looked-tryAt)>=0;
+        const bool waits=(told ? (int)(t-startedAt)<=(int)Knock : (int)(t-tryAt)<=(int)NoLine) || (found && (int)(t-looked)<=(int)Knock) || (left && (inAt ? (int)(t-inAt)<=(int)Joining : true));
+        if(waits && (int)(t-tryAt)<=(int)Trial) return 0;
+        ihu_log(L"[steps] the phone does not come (told %u, has looked for the internet %u, devices %u): the hotspot goes off and on",(U)told,(U)found,devices);
+        late=Turn; left=false; again=1; return 50;
+    }
     if(late==Turn) {
         if(again>1 && again<4 && !devices) left=true;
         if(again<4) return 0;
@@ -94,7 +110,8 @@ static U after(U t,bool way,volatile U &again,U devices,U looked) {
     if(!devices) { left=true; inAt=0; } else if(left && !inAt) { inAt=t|1; ihu_log(L"[steps] a device has joined, after %u ms",t-saidAt); }
     const bool found=looked && (int)(looked-saidAt)>=0 && (int)(t-looked)>500;
     if(!found && (inAt ? (int)(t-inAt)<=(int)Look : (int)(t-saidAt)<=(int)(left ? 2*Blind : Blind))) return 0;
-    late=Told; ihu_log(L"[steps] the phone %s",found ? L"has looked for the internet, and the radio has answered" : L"had time to join, it has not asked the radio");
+    late=Told; goAt=t|1; ++turns;                          // told before the hotspot went off: does not count, it is told once more
+    ihu_log(L"[steps] the phone %s",found ? L"has looked for the internet, and the radio has answered" : L"had time to join, it has not asked the radio");
     return 0;
 }
 }

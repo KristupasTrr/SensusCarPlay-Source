@@ -4,11 +4,13 @@
 // So the radio answers that one question itself, for the driver's own phone: the name of the test page is ours, and here is the page. Any other question stays
 // without an answer, as before. Once the phone is with us that ends: it then finds that there is no internet, and takes its own for everything else.
 // The questions may be for the radio itself or for a name server elsewhere. The latter is seen by reading along; its address is then the radio's too until the end,
-// which is how the question reaches a socket. The report gets ports and the kind of an address, and of names only whether it was Apple's page.
+// which is how the question reaches a socket. In logi82 the module asked the name servers at the root of the internet, one after the other: all that it was seen to ask
+// were of those 13. With three of them the radio's, each only once it was seen, the phone had its page 7 to 14 s after it joined. So all 13 are the radio's from the start.
+// The report gets ports and the kind of an address, and of names only whether it was Apple's page.
 #include "lever.h"
 namespace questions {
 using u8=unsigned char; using U=unsigned;
-enum : U { Most=12, Names=3 };
+enum : U { Most=24, Names=16 };
 struct Seen { U to; WORD port; u8 kind; bool apple; };
 static Seen seen[Most]; static U n,packets,names;
 static const u8 Page[]="\7captive\5apple\3com";           // as it stands in a question, with the 0 at its end
@@ -59,42 +61,51 @@ static bool load() {
 enum : U { No=~0u };
 static bool ours() { return !over && !with && lever::state==lever::Set && !lever::anew; }
 static void shut(U &s) { if(s!=No) api.close(s); s=No; }
-// A socket at one address of ours. An address that was made a moment ago is not ready yet (10049 in logi77 to logi81): again for some seconds
-static U make(U ip,U port,int type,const wchar_t *what) {
-    const u8 at[16]={2,0,(u8)(port>>8),(u8)port,(u8)(ip>>24),(u8)(ip>>16),(u8)(ip>>8),(u8)ip}; int e=0; const U t=GetTickCount();
-    do {
-        const U s=api.open(2,type,type==1 ? 6 : type==2 ? 17 : 0);
-        if(s==No) { e=api.error(); break; }
+// A socket at one address of ours. An address that was made a moment ago is not ready yet for some 3 s (10049): tried again, while the others go on
+struct Door { U ip,port; int type; U s,since,at; bool done; };
+static void ask(Door &d,U ip,U port,int type) { d={ip,port,type,No,GetTickCount(),0,false}; }
+static bool tryIt(Door &d,const wchar_t *what) {          // true: just now ready
+    const U t=GetTickCount();
+    if(d.done || (d.at && t-d.at<200)) return false;
+    d.at=t|1;
+    const u8 at[16]={2,0,(u8)(d.port>>8),(u8)d.port,(u8)(d.ip>>24),(u8)(d.ip>>16),(u8)(d.ip>>8),(u8)d.ip}; int e=0;
+    const U s=api.open(2,d.type,d.type==1 ? 6 : d.type==2 ? 17 : 0);
+    if(s==No) e=api.error();
+    else {
         unsigned yes=1;
-        if(!api.bind(s,at,16) && (type!=1 || !api.listen(s,4))) { api.control(s,(long)0x8004667e,&yes); ihu_log(L"[questions] %s: ready after %u ms",what,GetTickCount()-t); return s; }
+        if(!api.bind(s,at,16) && (d.type!=1 || !api.listen(s,4))) { api.control(s,(long)0x8004667e,&yes); d.s=s; d.done=true; if(what) ihu_log(L"[questions] %s: ready after %u ms",what,t-d.since); return true; }
         e=api.error(); api.close(s);
-        Sleep(200);
-    } while(e==10049 && ours() && GetTickCount()-t<8000);
-    ihu_log(L"[questions] %s: error %d",what,e);
-    return No;
+        if(e==10049 && t-d.since<8000) return false;
+    }
+    d.done=true; ihu_log(L"[questions] %s: error %d",what ? what : L"a name server's address",e);
+    return false;
 }
 static wchar_t file[320];                                 // the addresses that were added, for a start after a run that broke off
-static struct { U ip,context,line; } extra[Names]; static U extras;
+static struct { U ip,context; Door line; } extra[Names]; static U extras;
 static void keep() {
     if(!extras) { DeleteFileW(file); return; }
     HANDLE f=CreateFileW(file,GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0); DWORD k;
     if(f==INVALID_HANDLE_VALUE) return;
-    for(U i=0;i<extras;i++) WriteFile(f,&extra[i].context,4,&k,0);
+    for(U i=0;i<extras;i++) if(extra[i].context) WriteFile(f,&extra[i].context,4,&k,0);
     CloseHandle(f);
 }
-static void server(U ip) {
-    for(U i=0;i<extras;i++) if(extra[i].ip==ip) return;
-    if(extras>=Names || !lever::card_ || (ip&lever::NetMask)==lever::Net) return;
+static bool server(U ip) {
+    for(U i=0;i<extras;i++) if(extra[i].ip==ip) return false;
+    if(extras>=Names || !lever::card_ || (ip&lever::NetMask)==lever::Net) return false;
     U one=0,two=0;
     const U e=lever::api.address(traces::turned(ip),0xffffffffu,lever::card_,&one,&two);
-    ihu_log(L"[questions] the address of a name server, .%u, is the radio's for now: %u (0 is good)",ip&255,e);
-    if(e) { extra[extras++]={ip,0,No}; return; }          // not again
-    extra[extras++]={ip,one,No}; keep();
-    extra[extras-1].line=make(ip,53,2,L"its questions");
+    if(e) ihu_log(L"[questions] the address of a name server, .%u, cannot be the radio's: %u",ip&255,e);
+    extra[extras].ip=ip; extra[extras].context=e ? 0 : one;
+    ask(extra[extras].line,ip,53,2); extra[extras].line.done=e!=0;
+    ++extras; keep();
+    return !e;
 }
+// a to m, as they are at root-servers.org
+static const u8 Roots[][4]={{198,41,0,4},{170,247,170,2},{192,33,4,12},{199,7,91,13},{192,203,230,10},{192,5,5,241},{192,112,36,4},{198,97,190,53},{192,36,148,17},{192,58,128,30},{193,0,14,129},{199,7,83,42},{202,12,27,33}};
 static void drop() {
-    for(U i=0;i<extras;i++) { shut(extra[i].line); if(extra[i].context) ihu_log(L"[questions] the address .%u is taken away: %u (0 is good)",extra[i].ip&255,lever::api.unaddress(extra[i].context)); }
-    if(extras) { extras=0; keep(); }
+    U n=0,bad=0;
+    for(U i=0;i<extras;i++) { shut(extra[i].line.s); if(extra[i].context) { ++n; if(lever::api.unaddress(extra[i].context)) ++bad; } }
+    if(extras) { extras=0; keep(); ihu_log(L"[questions] %u addresses of name servers are taken away, %u of them not",n,bad); }
 }
 static void repair(const wchar_t *base) {
     check::path(file,base,L"name-servers");
@@ -137,24 +148,30 @@ static void page(U s) {
 }
 static void once() {
     static u8 b[2048];
-    U raw=make(lever::Ours,0,3,L"reading along"),web=make(lever::Ours,80,1,L"the test page"),dns[2]={make(lever::Ours,53,2,L"questions for our address"),lever::inner_ ? make(lever::inner_,53,2,L"questions for the radio") : (U)No};
-    if(raw!=No) { const DWORD on=1; DWORD got=0; if(api.io(raw,0x98000001u,&on,4,0,0,&got,0,0)) { ihu_log(L"[questions] reading along: refused, error %d",api.error()); shut(raw); } }
+    static Door raw,web,dns[2];
+    ask(raw,lever::Ours,0,3); ask(web,lever::Ours,80,1); ask(dns[0],lever::Ours,53,2); ask(dns[1],lever::inner_,53,2); if(!lever::inner_) dns[1].done=true;
+    U n_=0,up=0; const U t=GetTickCount();
+    for(auto &a:Roots) if(server((U)a[0]<<24|a[1]<<16|a[2]<<8|a[3])) ++n_;
+    ihu_log(L"[questions] %u of 13 name servers are the radio's for now, after %u ms",n_,GetTickCount()-t);
     while(ours()) {
-        for(int most=64;raw!=No && most--;) {
-            const int k=api.recv(raw,b,sizeof b,0);
+        if(tryIt(raw,L"reading along")) { const DWORD on=1; DWORD got=0; if(api.io(raw.s,0x98000001u,&on,4,0,0,&got,0,0)) { ihu_log(L"[questions] reading along: refused, error %d",api.error()); shut(raw.s); } }
+        tryIt(web,L"the test page"); tryIt(dns[0],L"questions for our address"); tryIt(dns[1],L"questions for the radio");
+        for(U i=0;i<extras;i++) if(tryIt(extra[i].line,0) && ++up==n_) ihu_log(L"[questions] the name servers' addresses: ready after %u ms",GetTickCount()-t);
+        for(int most=64;raw.s!=No && most--;) {
+            const int k=api.recv(raw.s,b,sizeof b,0);
             if(k<=0) break;
             if(!take(b,(U)k)) continue;
             const Seen q=seen[n-1];
             ihu_log(L"[questions] kind %u (6 TCP, 17 UDP), port %u, to %s .%u%s",(U)q.kind,(U)q.port,traces::kind(q.to),q.to&255,q.apple ? L": Apple's test of the internet" : L"");
-            if(q.kind==17 && q.port==53) server(q.to);
+            if(q.kind==17 && q.port==53 && server(q.to)) ihu_log(L"[questions] the address of a name server, .%u, is the radio's for now",q.to&255);
         }
-        for(U s:dns) if(s!=No) name(s);
-        for(U i=0;i<extras;i++) if(extra[i].line!=No) name(extra[i].line);
-        if(web!=No) page(web);
+        for(Door &d:dns) if(d.s!=No) name(d.s);
+        for(U i=0;i<extras;i++) if(extra[i].line.s!=No) name(extra[i].line.s);
+        if(web.s!=No) page(web.s);
         Sleep(10);
     }
     ihu_log(L"[questions] %s: %u packets for somebody else, %u of them ask for a name; the page was given: %u",with ? L"the phone is with us, no more answers" : L"over",packets,names,(U)(servedAt!=0));
-    drop(); shut(raw); shut(web); for(U &s:dns) shut(s);
+    drop(); shut(raw.s); shut(web.s); for(Door &d:dns) shut(d.s);
 }
 static DWORD run(void*) {
     if(!load()) { ihu_log(L"[questions] nothing can be answered"); return 0; }
