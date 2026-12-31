@@ -114,7 +114,8 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             for on, bad in ((0, 0), (1, 0), (0, 1), (0, 2)):
                 root.setProperty('autoStart', on); root.setProperty('autoFailed', bad); QTest.qWait(20)
                 intro = find(root, 'explain')
-                assert intro.y()+intro.height() <= find(root, 'theme0').parentItem().y(), (on, bad, intro.height())
+                assert intro.y() >= find(root, 'switch').y()+find(root, 'switch').height()+12
+                assert intro.mapToItem(find(root, 'credits'), QPointF(0, intro.height())).y() <= -12, (on, bad, intro.height())
                 calls.clear(); press('switch'); assert calls == [action.DisableAutoStart if on else action.EnableAutoStart], calls
                 if name == 'start': view.grabWindow().save(str(base/f'out/settings-{on}{bad}.png'))
             root.setProperty('autoFailed', 0)
@@ -132,6 +133,9 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 assert calls == ([] if state.get('running') == 1 else [action.DisableLiveTile if enabled else action.EnableLiveTile]), (name, calls)
             # The driver display: each choice tells its setting and number, and what goes with the directions only rests without them
             press('tab2'); assert root.property('page') == 3 and find(root, 'mapEta').isVisible() and not find(root, 'switch').isVisible(); QTest.qWait(20)
+            for k in range(3):
+                segment, reference = find(root, 'theme'+str(k)), find(root, 'map0'+str(k))
+                assert segment.mapToItem(reference, QPointF()) == QPointF() and segment.size() == reference.size()
             words = find(root, 'mapWords'); assert words.mapToItem(root, QPointF(0, words.height())).y() <= 56+856-12, words.mapToItem(root, QPointF(0, words.height()))
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
             calls.clear()
