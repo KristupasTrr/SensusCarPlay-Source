@@ -36,6 +36,7 @@ struct Area {
     unsigned window;                                     // the last sign of the app's window: the radio may close it (reopen.h)
     unsigned seen;                                       // it is on the screen
     unsigned wantFull;                                   // goes up when the window shall come on the whole screen (reopen.h)
+    unsigned bluetooth;                                  // the HMI has said that the car's Bluetooth is there again (release.h, wheel.h)
     unsigned letting;                                    // since when the car's Bluetooth is letting go of the phone, 0: it has, or nobody asked (release.h, wheel.h)
     unsigned serving;                                    // the last sign of the receiver that the radio has started (boot.h)
     unsigned opened,reloaded,regain;                     // when the window was opened anew after a choice, when the radio was told to read its tiles anew (reopen.h), 0 never; how often the source is to be asked back (voice.h)
@@ -59,7 +60,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea34");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea35");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;

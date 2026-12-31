@@ -36,7 +36,7 @@ int main(int,char **a) {
     if(getenv("CHOSEN")) cluster::home=L"";
     static check::Status s; signal(SIGPIPE,SIG_IGN);
     dir=a[1];
-    sock::four=getenv("FOUR")!=0;
+    sock::four=getenv("FOUR")!=0; way::shut=getenv("BEHIND")!=0;
     if(!pairing::begin() || !session::openDoors()) return 2;
     shared::area=new shared::Area(); shared::clear();
     session::begin(s,getenv("LIVE_TILE")!=0); shared::tellScreen(1,0); shared::tellScreen(35,77u<<16|55u<<8|1);

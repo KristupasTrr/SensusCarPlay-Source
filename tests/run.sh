@@ -43,4 +43,10 @@ for scenario in four timeout geometry silent; do
     run phone-$scenario env FOUR=1 LIVE_TILE=$scenario "$P" tests/phone.py "$T/host" "$T/$scenario"
     finish
 done
+# As behind the car's module: what goes to the address that the app sees is lost
+for behind in named silent; do
+    mkdir -p "$T/$behind"; cp -R "$T/data" "$T/$behind/"; rm -f "$T/$behind/data/stop"
+    run phone-$behind env FOUR=1 LIVE_TILE=four BEHIND=$behind "$P" tests/phone.py "$T/host" "$T/$behind"
+    finish
+done
 exit $bad

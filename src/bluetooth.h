@@ -404,7 +404,7 @@ static void handle(const Event &v) {
 // ready: see lead(). there: 0 the phone has not come to the receiver, 1 it has been there, 2 it is there now
 template<class Stop,class Tell,class Ready,class There> static void run(Stop stop,Tell told,Ready ready,There there) {
     static Event v;
-    U began=GetTickCount(); const U first=began; U closedAt=0,tries=0,lostSeen=0; bool was=false;
+    U began=GetTickCount(); const U first=began; U closedAt=0,tries=0,lostSeen=0; bool was=false,fell=false;
     calls=callAt=calledAt=0; calling=lived=false;
     best=Starting; told();
     if(library()) {
@@ -412,10 +412,14 @@ template<class Stop,class Tell,class Ready,class There> static void run(Stop sto
             if(!up) { if(!bringUp()) { if(++tries==(GetTickCount()<180000 ? 30u : 5u)) break; told(); for(U i=0;i<20 && !stop();i++) Sleep(100); continue; } reach(Waiting); tries=0; closedAt=0; was=false; }
             while(__atomic_load_n(&in,__ATOMIC_ACQUIRE)!=out) { memcpy(&v,&ring[out%Room],sizeof v); __atomic_store_n(&out,out+1,__ATOMIC_RELEASE); handle(v); }
             const U l=__atomic_load_n(&lost,__ATOMIC_RELAXED); if(l!=lostSeen) { lostSeen=l; ihu_log(L"[bluetooth] %u events are lost",l); }
+            const int at_=there();
             if(was && !open_) closedAt=GetTickCount()|1;
             if(open_) closedAt=0;
+            // The car lets go of the phone while CarPlay is on (release.h). What was made here is made anew afterwards: it may be gone with that
+            if(at_==2 && was && !open_) fell=true;
+            if(at_!=2 && fell) { fell=false; if(!open_) closedAt=GetTickCount()|1; }
             was=open_;
-            const int at=there();
+            const int at=at_;
             pump(); tick(); lead(ready(),at); if(ready() && !at) call(); told();
             if(at==2) { began=GetTickCount()-Limit+90000; closedAt=0; }    // when it has left, it may come again for so long
             if(open_ && best>=Answers && best<Wanted && (int)(GetTickCount()-heardAt)>45000) { ihu_log(L"[bluetooth] the phone says nothing more"); break; }

@@ -5,6 +5,7 @@
 // of the map to the decoder of this program. Sound goes to the app the same way, and
 // the microphone comes from it.
 #include "sock.h"
+#include "way.h"
 #include "plist.h"
 #include "pairing.h"
 #include "shared.h"
@@ -54,24 +55,28 @@ static void askTime() {
     u8 p[32]={0x80,210,0,7};
     clock_.last=GetTickCount();
     putBig(p+24,clock_.asked=now());
-    sock::sendTo(door[Clock],p,32,clock_.phone);
+    way::send(way::Behind,door[Clock],p,32,clock_.phone);
+    way::second(door[Clock],now());
 }
-static void onTime() {
+static void onTime(S by) {
     static u8 p[512];
     Address from;
-    const int n=sock::receiveFrom(door[Clock],p,sizeof p,from);
+    const int n=sock::receiveFrom(by,p,sizeof p,from);
     if(n<32) return;
     heard=GetTickCount();
     if(p[1]==210) {
         u8 a[32]={0x80,211,0,7};
         memcpy(a+8,p+24,8);
         putBig(a+16,now()); putBig(a+24,now());
-        sock::sendTo(door[Clock],a,32,from);
-    } else if(p[1]==211 && clock_.asked && getBig(p+8)==clock_.asked) {
-        const long long d=(long long)(getBig(p+16)-clock_.asked)/2+(long long)(getBig(p+24)-now())/2;
+        sock::sendTo(by,a,32,from);
+    } else if(p[1]==211) {
+        const Big sent=getBig(p+8); const bool plain=clock_.asked && sent==clock_.asked;
+        if(!plain && !way::heard(sent,now())) return;
+        if(plain) way::on=false;                          // the address we see is the phone's own: all goes there, as on the cable
+        const long long d=(long long)(getBig(p+16)-sent)/2+(long long)(getBig(p+24)-now())/2;
         clock_.offset+=(Big)(clock_.set ? d/8 : d);
         if(!clock_.set) ihu_log(L"[clock] set by the phone");
-        clock_.set=true; clock_.asked=0;
+        clock_.set=true; if(plain) clock_.asked=0;
     }
 }
 // ---- a screen: 128 bytes of head, then a picture or the settings of the decoder
@@ -601,8 +606,9 @@ static void onEvents() {
 }
 static void wide(wchar_t *to,const char *s,unsigned n) { unsigned i=0; for(;i<n && i<39;i++) to[i]=s[i]>32 && s[i]<127 ? (wchar_t)s[i] : L'?'; to[i]=0; }
 struct Sounds {
-    // clock: of the packets' time, for Opus always 48000. part: samples of one packet. micPart: ms of one of ours
-    unsigned type,rate,clock,first,at,seq,micSeq,micStamp,count,lost,peak,last,began,unsent,part,micPart,bad,kind,channels,call; bool going,opus,aac; u8 key[32],micKey[32]; unsigned long long micCount; Address mic; Big id;
+    // clock: of the packets' time, for Opus always 48000. part: samples of one packet. micPart: ms of one of ours, micStep: how far its time goes on: samples at the rate of the format, as LIVI counts them.
+    // In logi77 it was 48 kHz for all, twice too fast for the assistant at 24 kHz, and it heard nothing
+    unsigned type,rate,clock,first,at,seq,micSeq,micStamp,count,lost,peak,last,began,unsent,part,micPart,micStep,before,bad,kind,channels,call; bool going,opus,aac; u8 key[32],micKey[32]; unsigned long long micCount; Address mic; Big id;
     shared::Sound *to;
     void end() { if(type) ihu_log(L"[sound] stream %u: %u packets, %u lost, the loudest %u, the last one %u ms ago, %u from the microphone, %u not sent",type,count,lost,peak,count ? GetTickCount()-last : 0,(unsigned)micCount,unsent); const bool mine=type && to && (type==101 || front==this); type=0; if(mine) __atomic_store_n(&to->on,0u,__ATOMIC_RELEASE); if(this==list && shared::area) shared::area->micRate=0; if(front==this) { front=0; for(unsigned i=0;i<3;i+=2) if(list[i].type) list[i].lead(); } }
     static Sounds list[3];                                // by the phone's numbers: 100, 101, 102
@@ -624,7 +630,8 @@ struct Sounds {
         static short voice[SpeechMost];
         unsigned size=k/2;
         if(!going) { going=true; first=stamp; at=GetTickCount(); ihu_log(L"[sound] the first packet: %u bytes",k); }
-        seq=now+1;
+        else if(count==1 && !gap) ihu_log(L"[sound] its time goes on by %u",stamp-before);
+        before=stamp; seq=now+1;
         const unsigned t=GetTickCount();
         ++status->sounded; ++count; lost+=gap; last=t;
         if(type!=101 && front!=this) { if(front && t-(front->count ? front->last : front->began)<1000) return; ihu_log(L"[sound] stream %u is heard again",type); lead(); }
@@ -671,13 +678,13 @@ struct Sounds {
                 static short voice[24000*60/1000];
                 for(unsigned i=0;i<size;i++) voice[i]=a.mic[(a.micOut+i)%shared::Area::MicSize];
                 const int n=speech_give(voice,size,b+12,SpeechFrame);
-                if(n<=0) { if(!unsent++) ihu_log(L"[mic] Opus cannot pack: %d",n); a.micOut+=size; micStamp+=48*micPart; continue; }
+                if(n<=0) { if(!unsent++) ihu_log(L"[mic] Opus cannot pack: %d",n); a.micOut+=size; micStamp+=micStep; continue; }
                 k=(unsigned)n;
             } else for(unsigned i=0;i<size;i++) { const short v=a.mic[(a.micOut+i)%shared::Area::MicSize]; b[12+2*i]=(u8)(v>>8); b[13+2*i]=(u8)v; }
             pairing::counter(b+12+k+16,micCount);
             cr_seal(micKey,b+12+k+16,b+4,8,b+12,k,b+12+k);
-            if(sock::sendTo(from,b,12+k+24,mic)!=(int)(12+k+24) && !unsent++) ihu_log(L"[mic] a packet of %u bytes is not sent, error %d",12+k+24,sock::fault());
-            ++micSeq; micStamp+=opus ? 48*micPart : size; ++micCount; a.micOut+=size;
+            if(!way::give(from,b,12+k+24,mic) && !unsent++) ihu_log(L"[mic] a packet of %u bytes is not sent, error %d",12+k+24,sock::fault());
+            ++micSeq; micStamp+=opus ? micStep : size; ++micCount; a.micOut+=size;
         }
     }
 };
@@ -703,7 +710,7 @@ static void endSession() {
     for(Sounds &s:sounds) if(&s!=Sounds::front) s.end();      // the one that is heard goes last, or the next would begin
     if(Sounds::front) Sounds::front->end();
     status->soundKind=0;
-    clock_.phone=Address{}; mapAsked=mapTries=0; cluster::restart();
+    way::end(); clock_.phone=Address{}; mapAsked=mapTries=0; cluster::restart();
     contact[0]={}; contact[1]={}; twoLogged=false;        // a finger that was down when the phone went would be down for the next one
 }
 void Line::end() { if(owner==this) { endSession(); ++status->ended; } sock::close(line); line=None; n=pn=0; c.on=false; good=false; verify.open=setup.open=false; }
@@ -769,9 +776,10 @@ bool Line::session(const Request &r) {
                     o.mic=from; sock::setPort(o.mic,mic); o.micSeq=o.micStamp=0; o.micCount=0;
                     if(o.opus) {
                         const unsigned frames=p.small(p.get(s,"framesPerPacket")),its=f>>28&1 ? 16000 : f>>28&2 ? 24000 : 48000,ms=frames<96000 ? frames*1000/its : 0;
-                        o.micPart=ms==10 || ms==40 || ms==60 ? ms : 20;
-                        const int e=speech_mic((int)o.rate); ihu_log(L"[mic] Opus: %d (0 is good), %u ms in a packet",e,o.micPart);
+                        o.micPart=ms==10 || ms==40 || ms==60 ? ms : 20; o.micStep=o.micPart*(its/1000);
+                        const int e=speech_mic((int)o.rate); ihu_log(L"[mic] Opus: %d (0 is good), %u ms in a packet, %u on its clock",e,o.micPart,o.micStep);
                     }
+                    if(sock::four) ihu_log(L"[mic] goes to .%u by way %u (0: where the phone seems to be, 1: its own address, 2: the same without ours), answered %u",way::on && way::phone ? way::phone&255 : from.b[7],way::on && way::phone ? way::kind : 0,way::answered);
                     shared::area->micOut=shared::area->micIn; shared::area->micRate=o.rate;
                 }
                 Node *n=w.add(all,w.dict());
@@ -795,6 +803,7 @@ bool Line::session(const Request &r) {
     }
     status->offers=second?1:2;
     const unsigned time=p.small(p.get(root,"timingPort"));
+    if(sock::four) way::begin(r.path,r.pathSize,from,sock::local(line),time<65536 ? time : 0,port[Doors-1]+1);
     if(time && time<65536) { clock_.phone=from; sock::setPort(clock_.phone,time); clock_.set=false; askTime(); }
     memcpy(events.shared,verify.shared,32); events.wanted=true;
     w.set(out,"timingPort",port[Clock]); w.set(out,"eventPort",port[Events]);
@@ -941,15 +950,16 @@ static void begin(check::Status &s,bool tile=false) {
     makeMac();
 }
 static void step(unsigned ms) {
-    enum { Lines=3, Count=Doors+Lines+3 };
+    enum { Lines=3, Count=Doors+Lines+4 };
     S list[Count]; u8 ready[Count];
     for(unsigned i=0;i<Doors;i++) list[i]=door[i];
     for(unsigned i=0;i<Lines;i++) list[Doors+i]=lines[i].line;
-    list[Doors+3]=events.line; list[Doors+4]=screen[0].line; list[Doors+5]=screen[1].line;
+    list[Doors+3]=events.line; list[Doors+4]=screen[0].line; list[Doors+5]=screen[1].line; list[Doors+6]=way::line;
     const int n=sock::wait(list,Count,ready,ms);
     if(n<0) { ihu_log(L"[net] waiting: %d",sock::fault()); Sleep(200); }
     const unsigned t=GetTickCount();
     if(clock_.phone.b[0] && t-clock_.last>=1000) askTime();
+    if(clock_.phone.b[0]) way::look(door[Clock],now());
     if(events.line!=None && status->now && screen[0].wanted && !screen[1].count && mapTries<4 && (!mapTries || t-mapAsked>5000)) askMap();
     if(events.line!=None && status->now) switch(const unsigned what=cluster::due(screen[1].count,t)) {
         case 0: break;
@@ -974,7 +984,8 @@ static void step(unsigned ms) {
     if(ready[Doors+3] && events.line==list[Doors+3]) onEvents();
     for(unsigned i=0;i<2;i++) if(ready[Doors+4+i] && screen[i].line==list[Doors+4+i]) screen[i].read();
     resize.step(); // read waiting replies and the first picture before acting
-    if(ready[Clock]) onTime();
+    if(ready[Clock]) onTime(door[Clock]);
+    if(ready[Doors+6] && way::line!=None && way::line==list[Doors+6]) onTime(way::line);
     static u8 junk[2048];
     for(unsigned i=Alive;i<Doors;i++) for(unsigned k=0;ready[i] && k<16;k++) {
         Address a;

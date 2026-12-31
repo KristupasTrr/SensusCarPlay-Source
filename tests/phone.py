@@ -185,9 +185,10 @@ try:
     icon = info['oemIcons'][0]; assert info['oemIconVisible'] is True and info['oemIconLabel'] == 'SensusCarPlay' and icon['imageData'][:4] == b'\x89PNG' and struct.unpack('>II', icon['imageData'][16:24]) == (120, 120) == (icon['widthPixels'], icon['heightPixels'])
     l.ask('SETUP', 'rtsp://x/1', b'nope', 400); l.ask('SETUP', '/1', b'bplist00'+b'\xff'*60, 400)
     t = socket.socket(KIND, socket.SOCK_DGRAM); t.bind((HOME, 0)); t.settimeout(5)
-    s = l.ask('SETUP', '/1', {'timingPort': t.getsockname()[1], 'features': ['viewAreas', 'altScreen'], 'name': 'Private Name', 'keepAliveLowPower': True}, pieces=11)
+    behind = os.environ.get('BEHIND')     # as behind the car's module: nothing gets to the address the app sees. 'named': the phone says where it is, 'silent': it does not and is looked for
+    s = l.ask('SETUP', 'rtsp://127.0.0.1/1' if behind == 'named' else '/1', {'timingPort': t.getsockname()[1], 'features': ['viewAreas', 'altScreen'], 'name': 'Private Name', 'keepAliveLowPower': True}, pieces=11)
     assert 'altScreen' in s['enabledFeatures'] and s['keepAlivePort']
-    q, a = t.recvfrom(99); assert len(q) == 32 and q[1] == 210 and a[1] == s['timingPort']; now = 0xEE00000012345678
+    q, a = t.recvfrom(99); assert len(q) == 32 and q[1] == 210 and (behind or a[1] == s['timingPort']); now = 0xEE00000012345678
     t.sendto(bytes([128, 211, 0, 7])+bytes(4)+q[24:]+struct.pack('>QQ', now, now), a)
     time.sleep(.2); t.sendto(bytes([128, 210, 0, 7])+bytes(20)+b'ABCDEFGH', a)
     while True:
@@ -299,7 +300,7 @@ try:
         b = u.recv(3000); assert b[0] == 128 and b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*441) and struct.unpack('<Q', b[-8:])[0] == n, b[:12]
         assert struct.unpack('>441h', key.decrypt(bytes(4)+b[-8:], b[12:-8], b[4:12])) == tuple(range(n*441, n*441+441)) and len(b) < 1300
     if air:
-        # The same in Opus: packets that tests/speech.cpp has made. The third is lost. The microphone comes back every 20 ms, on a clock of 48 kHz
+        # The same in Opus: packets that tests/speech.cpp has made. The third is lost. The microphone comes back every 20 ms, on a clock of its own rate
         l.ask('TEARDOWN', '/1', {'streams': [{'type': 100}]}); time.sleep(.1)
         while select.select([u], [], [], .2)[0]: u.recv(3000)
         c = l.ask('SETUP', '/1', {'streams': [{'type': 100, 'audioType': 'telephony', 'audioFormat': 0x20000000, 'framesPerPacket': 480, 'streamConnectionID': 78, 'dataPort': u.getsockname()[1]}]})['streams'][0]
@@ -311,7 +312,7 @@ try:
             h = struct.pack('>BBHI4s', 128, 100, n, n*960, b'ssrc'); k = struct.pack('<Q', n); u.sendto(h+key.encrypt(bytes(4)+k, body, h[4:])+k, (HOME, c['dataPort']))
         key = ChaCha20Poly1305(hkdf(z, 'DataStream-Salt78', 'DataStream-Input-Encryption-Key'))
         for n in range(2):
-            b = u.recv(3000); assert b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*960), b[:12]
+            b = u.recv(3000); assert b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*480), b[:12]
             assert 2 < len(key.decrypt(bytes(4)+b[-8:], b[12:-8], b[4:12])) < 400
         time.sleep(.3); assert l.ask('POST', '/feedback')['streams'][0]['sampleRate'] == 48000
     l.ask('POST', '/command', {'type': 'requestUI'}); l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'x'*3000}})
@@ -367,6 +368,7 @@ if tile:
     else:
         assert '[view] area 1 accepted: 0' in out
 st = out.rsplit('status ', 1)[1]
+if os.environ.get('BEHIND'): assert '[way] the phone answers at .1, from the address it came to' in out and '[mic] goes to .1 by way 1' in out and ('[way] no answer: all of the hotspot is asked' in out) == (os.environ['BEHIND'] == 'silent'), [x for x in out.splitlines() if '[way]' in x]
 if os.environ.get('FOUR'): loud = [int(x) for x in re.findall(r'(?:10|9) packets, 1 lost, the loudest (\d+)', out)]; aac = re.findall(r'stream 102: 11 packets, 1 lost, the loudest (\d+)', out); assert len(loud) == 1 and 6000 < loud[0] < 10000 and len(aac) == 1 and 6500 < int(aac[0]) < 14000 and '[sound] AAC: 0' in out and 'cannot' not in out.split('[sound] AAC: 0')[1].split('ends stream 102')[0] and '[sound] Opus: 0' in out and '[mic] Opus: 0' in out, (loud, out[-3000:])
 assert f'main {n1} {canvas}x856 map {n2} 640x480 broken {n2} audio {26 if os.environ.get('FOUR') else 6} ended 1' in st and 'paired 1 verified 1 chip 1 session 1 offers 1 live 1 events 1' in st, st
 p = struct.unpack('<3520h', open(work+'/data/sound', 'rb').read()[:7040]); music = lambda n: tuple(-300+1000*n+i for i in range(704))
