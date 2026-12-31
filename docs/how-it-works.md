@@ -97,12 +97,16 @@ old way. "Music output" in the tab Test chooses the old way by hand (the file `d
 
 For navigation prompts the radio's own CarPlay offers the iPhone 44.1 and 48 kHz only. The iPhone takes the lowest format it is offered, so an app that also offers 8 kHz gets the
 quality of a telephone call. The iPhone sends `duckAudio` with a time and a level in decibels before a prompt, and `unduckAudio` after it. The factory CarPlay
-can request a notice with `GetSoundOutStatus` (kind `0x13`) and speaks on "RG Output2". The radio controls how far the music drops.
+can request a notice with `GetSoundOutStatus` (kind `0x13`) and speaks on "RG Output2".
 
 While the phone plays music on the media output, the app keeps stream 100 there and sends stream 101 to "RG Output2" for each prompt.
 This gives the car separate audio to adjust with the volume knob. Music keeps playing while the app waits for the notice.
+The radio lowers the current source, including FM, by the amount requested with the notice.
+Releasing the notice alone can leave the source quiet on IHU 3.2. [restore.h](../src/restore.h) sends one request to clear
+the attenuation after release. It runs on its own thread so a slow reply cannot interrupt playback.
 The phone can send silence between prompts, so the app releases the notice after speech and ducking end, even if stream 101 stays open.
-If the notice fails, the output is unavailable or stops taking buffers, the app mixes the prompt into the music and lowers the music itself.
+If `unduckAudio` is lost, two seconds of silence are enough to start bringing the music back.
+If the radio cannot restore the level, the notice fails or the output stalls, the app mixes directions into CarPlay music and lowers it locally.
 After two consecutive failures the app mixes subsequent prompts immediately. A successful prompt clears the count.
 Reconnecting the phone or restarting the receiver enables separate output again. Restarting an audio stream alone keeps the count.
 The old music output still uses that mix because it already holds the radio's short sound request.

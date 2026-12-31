@@ -703,6 +703,7 @@ static void endSession() {
     status->now=0;
     screen[0].end(); screen[1].end(); endEvents();
     for(Sounds &s:sounds) s.end();
+    if(shared::area) __atomic_store_n(&shared::area->duck,0u,__ATOMIC_RELEASE);
     status->soundKind=0;
     clock_.phone=Address{}; mapAsked=mapTries=0; cluster::restart();
     contact[0]={}; contact[1]={}; twoLogged=false;        // a finger that was down when the phone went would be down for the next one
@@ -819,7 +820,11 @@ bool Line::handle(const Request &r) {
             const unsigned type=p.small(p.get(p.item(streams,i),"type"));
             ihu_log(L"[session] the phone ends stream %u",type);
             if(type==110 || type==111) screen[type-110].end();
-            else if(type==100 || type==101) { sounds[type-100].end(); if(type==100) status->soundKind=0; }
+            else if(type==100 || type==101) {
+                sounds[type-100].end();
+                if(type==100) status->soundKind=0;
+                else __atomic_store_n(&shared::area->duck,0u,__ATOMIC_RELEASE);
+            }
         }
         if(!streams.at && owner==this) { endSession(); ++status->ended; }
         return answer(line,c,r,200,0,0,0);
@@ -880,7 +885,8 @@ bool Line::handle(const Request &r) {
             __atomic_store_n(&shared::area->duck,(unsigned)GetTickCount()|1,__ATOMIC_RELEASE);
             ihu_log(L"[control]   by %d dB (1: not said) within %u ms",shared::area->duckTo,shared::area->duckMs);
         }
-        if(plist::length(t)==11 && !memcmp(t,"unduckAudio",11)) shared::area->duck=0;
+        if(plist::length(t)==11 && !memcmp(t,"unduckAudio",11))
+            __atomic_store_n(&shared::area->duck,0u,__ATOMIC_RELEASE);
         if(owner==this && p.is(p.get(p.root(),"type"),"requestViewArea")) resize.request(p,p.get(p.root(),"params"));
         if(owner==this && status->now && p.is(p.get(p.root(),"type"),"requestUI")) {
             const Ref address=p.get(p.get(p.root(),"params"),"url");

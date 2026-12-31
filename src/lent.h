@@ -1,4 +1,5 @@
 #pragma once
+#include "restore.h"
 // The car's sound for a short while, as the radio's own CarPlay asks for it: for a phone call, the assistant and
 // other short sounds. The radio then quiets what is playing and lets it go on afterwards. It needs no media app.
 // Found by looking at how that program behaves; the code is our own. The answer comes as a message. It may go to
@@ -50,10 +51,17 @@ static void listen() {
 static volatile unsigned within; static volatile int level;               // for a notice (voice.h)
 static void say(unsigned kind,bool on) {
     const unsigned t=GetTickCount();
-    // A notice says how fast and how far the rest is turned down, and at its end how fast it comes back
+    // Releasing the notice alone can leave music or FM quiet on IHU 3.2.
     const int e=kind==Notice && statusTo ? statusTo((int)CarPlay,on,0,(unsigned short)kind,(unsigned short)within,(short)(on ? level : 0)) : status((int)CarPlay,on,0,(unsigned short)kind);
     ihu_log(L"[lent] %s, kind %x: %d (0 is good), %u ms",on ? L"asked for the car's sound" : L"given back",kind,e,GetTickCount()-t);
-    if(on) { shared::area->borrowed=have=e ? 0 : kind; result=e; __atomic_store_n(&done,1u,__ATOMIC_RELEASE); } else shared::area->borrowed=have=0;
+    if(on) {
+        shared::area->borrowed=have=e ? 0 : kind; result=e; __atomic_store_n(&done,1u,__ATOMIC_RELEASE);
+    } else {
+        // A notice left by a previous process has no matching prompt here.
+        const bool lowered=have==Notice && level<0;
+        shared::area->borrowed=have=0;
+        if(lowered) restore::release();
+    }
 }
 // Keep the slot until the worker has finished giving it back. A cancelled request
 // can still be inside GetSoundOutStatus when the next stream comes along.

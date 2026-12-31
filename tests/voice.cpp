@@ -54,7 +54,23 @@ static void *i_me() { return process; } static void i_make(void*) { assert(0); }
 static int i_receive(void*,unsigned char *to,unsigned,unsigned *got,unsigned ms) { if(messages) { --messages; memset(to,7,60); *got=60; return 0; } Sleep(ms); return 3; }
 static unsigned w_count() { return 4; } static int w_about(unsigned i,void *to,unsigned size) { assert(size==84); const wchar_t *n[]={L"Compress Audio Output",L"RG Output",L"Voice Output",L"RG Output2"}; wcscpy((wchar_t*)((char*)to+8),n[i]); return 0; }
 static void *ipi(const std::wstring &s) { if(s.find(L"JEGGGF")!=s.npos) return (void*)i_statusTo; const std::pair<const wchar_t*,void*> f[]={{L"GetSoundOutStatus",(void*)i_status},{L"GetInstance@IPI",(void*)i_me},{L"??_FIPI",(void*)i_make},{L"??0NProc",(void*)i_queue},{L"?Create@NProc",(void*)i_create},{L"?ReceiveMsg",(void*)i_receive}}; for(auto &x:f) if(s.find(x.first)!=s.npos) return x.second; return 0; }
-void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::wstring s=n; if(s==L"waveOutGetNumDevs") return (void*)w_count; if(s==L"waveInMessage") return (void*)r_message; if(s==L"waveOutGetDevCaps") return (void*)w_about; if(s.find(L"IPI")!=s.npos || s.find(L"NProc")!=s.npos) return radio ? ipi(s) : 0; const std::pair<const wchar_t*,void*> f[]={{L"GetInstance",(void*)it},{L"SetOnEvent",(void*)o_listen},{L"RequestAudioOutputE",(void*)o_ask},{L"ReleaseAudioOutputE",(void*)o_release},{L"ReportStopped",(void*)o_stop},{L"RequestAudioOutputI",(void*)o_info},{L"ReleaseAudioOutputI",(void*)o_give},{L"RequestAudioInputI",(void*)o_mic2},{L"ReleaseAudioInputI",(void*)o_micgive2},{L"RequestAudioInputE",(void*)o_mic},{L"ReleaseAudioInputE",(void*)o_micgive},{L"GetWaveDeviceId",(void*)o_dev},{L"RequestSetMute",(void*)o_mute},{L"RequestStartNoise",(void*)o_stop},{L"GetAudioPriority",(void*)o_prio},{L"waveOutOpen",(void*)p_open},{L"waveOutWrite",(void*)p_write},{L"waveInOpen",(void*)r_open},{L"waveInAddBuffer",(void*)r_add},{L"waveInReset",(void*)r_reset},{L"waveInStart",(void*)p_ok1},{L"Reset",(void*)p_ok1},{L"Close",(void*)p_ok1},{L"repare",(void*)p_ok}}; for(auto &x:f) if(s.find(x.first)!=s.npos) return x.second; return 0; }
+static std::atomic<int> restoreCount,restoreDone;
+static std::atomic<bool> blockRestore,failRestore;
+static void *makeSystem(void *p) { return p; }
+static void freeSystem(void*) { ++restoreDone; }
+static int sendCommand(void*,unsigned cpu,unsigned id,void *data,unsigned len) {
+    const unsigned n=restoreCount++;
+    const unsigned char expected[]={0x40,1,0x24,0,0,(unsigned char)n,(unsigned char)(n>>8),1,0x30,0,0,0xf4,1,0,0,1};
+    assert(!area->borrowed && cpu==1 && id==0xff01 && len==16 && !memcmp(data,expected,len));
+    { std::lock_guard<std::mutex> l(::m); assert(lentTo.size()>=5 && lentTo.substr(lentTo.size()-5)=="0:13 "); }
+    while(blockRestore) Sleep(5);
+    return failRestore ? 1 : 0;
+}
+void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::wstring s=n;
+    if(s==L"??0NSubCpuSystem@@QAA@XZ") return (void*)makeSystem;
+    if(s==L"??1NSubCpuSystem@@UAA@XZ") return (void*)freeSystem;
+    if(s==L"?SendCmd@NSubCpuSystem@@QAA?AW4NSUBCPU_SEND_RET@@W4NSUB_CPU@@KPAXK@Z") return (void*)sendCommand;
+    if(s==L"waveOutGetNumDevs") return (void*)w_count; if(s==L"waveInMessage") return (void*)r_message; if(s==L"waveOutGetDevCaps") return (void*)w_about; if(s.find(L"IPI")!=s.npos || s.find(L"NProc")!=s.npos) return radio ? ipi(s) : 0; const std::pair<const wchar_t*,void*> f[]={{L"GetInstance",(void*)it},{L"SetOnEvent",(void*)o_listen},{L"RequestAudioOutputE",(void*)o_ask},{L"ReleaseAudioOutputE",(void*)o_release},{L"ReportStopped",(void*)o_stop},{L"RequestAudioOutputI",(void*)o_info},{L"ReleaseAudioOutputI",(void*)o_give},{L"RequestAudioInputI",(void*)o_mic2},{L"ReleaseAudioInputI",(void*)o_micgive2},{L"RequestAudioInputE",(void*)o_mic},{L"ReleaseAudioInputE",(void*)o_micgive},{L"GetWaveDeviceId",(void*)o_dev},{L"RequestSetMute",(void*)o_mute},{L"RequestStartNoise",(void*)o_stop},{L"GetAudioPriority",(void*)o_prio},{L"waveOutOpen",(void*)p_open},{L"waveOutWrite",(void*)p_write},{L"waveInOpen",(void*)r_open},{L"waveInAddBuffer",(void*)r_add},{L"waveInReset",(void*)r_reset},{L"waveInStart",(void*)p_ok1},{L"Reset",(void*)p_ok1},{L"Close",(void*)p_ok1},{L"repare",(void*)p_ok}}; for(auto &x:f) if(s.find(x.first)!=s.npos) return x.second; return 0; }
 static void open(int i,unsigned kind,unsigned rate,unsigned channels) { auto &s=area->sound[i]; s.rate=rate; s.channels=channels; s.kind=kind; s.on=1; __atomic_add_fetch(&s.turn,1,__ATOMIC_RELEASE); }
 static void feed(int i,unsigned ms,double hz,int loud) { auto &s=area->sound[i]; const unsigned part=s.rate/100; for(unsigned t=0;t<ms;t+=10) { unsigned in=s.in; for(unsigned k=0;k<part;k++) for(unsigned c=0;c<s.channels;c++) { s.data[in%shared::Sound::Size]=(short)((c?-1:1)*loud*sin(2*M_PI*hz*((t/10)*part+k)/s.rate)); in++; } __atomic_store_n(&s.in,in,__ATOMIC_RELEASE); Sleep(10); } }
 static std::vector<short> since(size_t from) { std::lock_guard<std::mutex> l(hm); return std::vector<short>(heard.begin()+from,heard.end()); } static size_t mark() { std::lock_guard<std::mutex> l(hm); return heard.size(); }
@@ -164,7 +180,7 @@ static void mediaTest() {
 }
 // Two independent wave outputs. A slow reply must not stop music or mix in the prompt.
 static void separateTest() {
-    area->status.run=100; area->status.session=1;
+    area->status.run=100; area->status.session=1; area->status.now=1;
     radio=true; area->routed=1; area->source=0x1015d;
     std::thread([]{ playQueue(secondLine,guidance); }).detach();
     auto both=[](unsigned ms,int loud) {
@@ -192,13 +208,23 @@ static void separateTest() {
     wprintf(L"media %.0f + %.0f, directions %.0f + %.0f\n",power(v,400,0),power(v,1000,0),power(g,400,0),power(g,1000,0));
     assert(power(v,400,0)>7500 && power(v,1000,0)<300);
     assert(power(g,400,0)<300 && power(g,1000,0)>6500 && area->borrowed==0x13);
-    quiet();
+    blockRestore=true; quiet();
+    assert(restoreCount==1 && !restoreDone && lent::available());
+    const size_t stillPlaying=mark(); both(300,0); assert(power(since(stillPlaying),400,0)>7500);
+    blockRestore=false;
+    for(int i=0;i<100 && !restore::ready();++i) Sleep(5);
+    assert(restore::ready() && restoreDone==1);
     { std::lock_guard<std::mutex> l(::m); assert(lentTo=="1:13 0:13 " && levels=="250:-14 250:0 "); }
+    // With no unduckAudio, silence on an open stream must still release the notice.
+    prompt(); both(500,9000); assert(area->borrowed==0x13);
+    both(3100,0);
+    assert(area->duck && area->sound[1].on && !area->borrowed && restoreCount==2);
+    area->duck=0;
     // One refusal counts once, even through silence. A completed prompt clears it.
     refuses=1; prompt(); both(500,9000); mixed(); quiet();
-    assert(noticeFails==1);
+    assert(noticeFails==1 && restoreCount==2);
     refuses=0; prompt(); both(500,9000); assert(area->borrowed==0x13); quiet();
-    assert(!noticeFails);
+    assert(!noticeFails && restoreCount==3);
     // A stalled output and a late reply are two consecutive failures.
     stall=3; prompt(); both(700,9000); mixed(); quiet(); stall=-1;
     assert(noticeFails==1);
@@ -210,14 +236,16 @@ static void separateTest() {
     holdNotice=true; prompt(); both(180,9000); mixed(); holdNotice=false; quiet();
     { std::lock_guard<std::mutex> l(::m); assert(lentTo==requests); }
     // A new CarPlay session on the same receiver can use the separate output again.
+    const int beforeSwitch=restoreCount;
     ++area->status.session;
     prompt(); both(500,9000); assert(area->borrowed==0x13 && named_[0]==music);
     area->source=0x10211; area->duck=0; area->sound[1].on=0; Sleep(1100);
-    assert(area->taken==1 && !area->borrowed && lent::available());
+    assert(area->taken==1 && !area->borrowed && lent::available() && beforeSwitch==restoreCount);
     fwprintf(stdout,L"OK\n"); fflush(stdout); _Exit(0);
 }
 // The fourth part, a run of its own (voice notice): directions while the car plays something else.
 static void noticeTest() {
+    area->status.run=100; area->status.session=1; area->status.now=1; area->source=0x10211;
     radio=true; lent::looked=false; size_t a; std::vector<short> v; auto said_=[&] { std::lock_guard<std::mutex> l(::m); return lentTo; };
     // Directions over the radio: its own way for a notice, only while somebody speaks, and again for the next one on the same stream
     { auto clear_=[&] { std::lock_guard<std::mutex> l(::m); lentTo.clear(); }; grant=false; tell(6,0); Sleep(300); clear_(); const int infos2=infoAsks,third=named_[3];
@@ -225,12 +253,17 @@ static void noticeTest() {
       feed(1,1300,1000,20); assert(said_()=="1:13 0:13 "); feed(1,500,1000,9000); assert(said_()=="1:13 0:13 1:13 "); area->sound[1].on=0; Sleep(1300); assert(said_()=="1:13 0:13 1:13 0:13 " && infoAsks==infos2 && named_[3]>third && !ours);
       // The phone says when it begins and ends: held through a pause
       clear_(); { std::lock_guard<std::mutex> l(::m); assert(levels=="300:-10 300:0 300:-10 300:0 "); levels.clear(); } open(1,3,44100,2); area->duckMs=250; area->duckTo=-14; area->duck=GetTickCount()|1; feed(1,300,1000,9000); feed(1,1200,1000,20); assert(said_()=="1:13 "); area->duck=0; feed(1,1200,1000,20); assert(said_()=="1:13 0:13 "); { std::lock_guard<std::mutex> l(::m); assert(levels=="250:-14 250:0 "); } area->sound[1].on=0; Sleep(200);
+      assert(restoreCount==3);
       // The radio refuses, twice: the second output as before, and it is not asked again
       clear_(); refuses=1; grantInfo=true; open(1,3,44100,2); feed(1,900,1000,9000); assert(infoAsks>infos2); area->sound[1].on=0; Sleep(2300); open(1,3,44100,2); feed(1,700,1000,9000); area->sound[1].on=0; Sleep(2300); refuses=0; clear_(); open(1,3,44100,2); feed(1,700,1000,9000); assert(said_().empty() && noticeFails>1); area->sound[1].on=0; Sleep(2300); }
     // A restarted receiver can reuse the same session number.
     ++area->status.run;
     open(1,3,44100,2); feed(1,700,1000,9000); assert(said_()=="1:13 " && !noticeFails);
-    area->sound[1].on=0; Sleep(1100); assert(!area->borrowed);
+    failRestore=true;
+    area->sound[1].on=0; Sleep(1100);
+    assert(!area->borrowed && !restore::ready());
+    ++area->status.session;
+    assert(restore::ready());
     fwprintf(stdout,L"OK\n"); fflush(stdout); _Exit(0);
 }
 // The fifth part, a run of its own (voice end): what others have left behind, and an output that fails for a while.

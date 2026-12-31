@@ -65,10 +65,15 @@ static bool wanted;                                       // the phone plays, an
 static bool lendable() { const Sound &s=area->sound[0]; return lendNew && s.on && (s.kind!=1 || ((refused || area->routed) && wanted)) && (s.call || !ours) && lent::ready(); }
 // When something was last heard of the directions: their stream begins before the voice and stays after it.
 static unsigned voiceAt,voiceScanned,voiceTurn,voiceEnd; // voiceEnd: one past the last audible sample
-enum : int { VoiceEnd=400, DuckMost=20000 };
+enum : int { VoiceEnd=400, DuckSilence=2000, DuckMost=20000 };
 static bool voiceHeard() { return voiceAt && (int)(GetTickCount()-voiceAt)<VoiceEnd; }
 // The phone wants quiet for a voice. Not for ever: its word that it is over may be lost.
-static bool ducked() { const unsigned d=area->duck; return d && (int)(GetTickCount()-d)<DuckMost; }
+static bool ducked() {
+    const unsigned d=__atomic_load_n(&area->duck,__ATOMIC_ACQUIRE),now=GetTickCount();
+    // Allow time for the first word and pauses, but never keep quiet for a silent stream indefinitely.
+    const int age=(int)(now-d);
+    return d && age<DuckMost && (age<DuckSilence || (voiceAt && (int)(now-voiceAt)<DuckSilence));
+}
 static bool voiceNow() { return voiceHeard() || (ducked() && area->sound[1].on); }
 static void scanVoice() {
     Sound &s=area->sound[1];
@@ -260,7 +265,7 @@ static struct Notice {
             if(device==~0u || device==mainDevice) return fail();
             const bool told=ducked() && area->duckTo<=0;
             lent::level=told ? area->duckTo : -10; lent::within=told && area->duckMs ? area->duckMs : 300;
-            ihu_log(L"[voice] the rest is to go to %d dB within %u ms",lent::level,lent::within);
+            if(!lent::statusTo || !restore::prepare()) return fail();
             lent::request(lent::Notice);
             idle=now; written=0; active=true;
         }
@@ -305,7 +310,6 @@ static Streams streamsFor(bool music,unsigned device) {
     if(!allowed) return Both;
     if(!notice.mixPrompt) {
         if(notice.play(device)) return MainOnly;
-        ihu_log(L"[voice] mixing directions with music");
         notice.mixPrompt=true;
     }
     return Both;
