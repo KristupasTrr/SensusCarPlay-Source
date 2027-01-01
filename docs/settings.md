@@ -12,6 +12,7 @@ There are three tabs. Each choice is kept at once.
 | Setting | What it does | With the iPhone connected |
 | --- | --- | --- |
 | **CarPlay theme** | **Auto** follows the car's day and night, **Light** and **Dark** stay as they are. For both displays. | at once |
+| **Steering wheel** | **Left**, the default, or **Right**: tells the iPhone on which side you sit, so that it arranges CarPlay for it. For both displays. | greyed out: disconnect it, choose, and connect it again |
 | **Driver display only** | CarPlay stays off the centre screen until you ask for it. The map and the sound go on. [More](driver-display.md#the-driver-display-only) | at once |
 | **Live CarPlay tile** | CarPlay can be seen and used in the open tile on the home screen. An experiment. [More](live-tile.md) | greyed out: stop the receiver first |
 | **Start with the car** | The app gets ready by itself after the car has started, and opens when the iPhone is plugged in. An experiment. | counts from the next start of the car |

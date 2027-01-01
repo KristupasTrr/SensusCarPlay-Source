@@ -6,6 +6,7 @@ namespace lanes {
 using U=unsigned; using u8=unsigned char;
 enum : U { Most=8, Side=48, Step=52, Faint=6 };          // 417 x 48 is the largest the display takes here. Faint: of 17
 struct Lane { u8 all,lit; };                              // where it leads, and where to take it: bit 0 ahead, then clockwise by 45 degrees
+static bool left;                                         // they drive on the left here: one turns back over the right
 static u8 way(U angle) {
     const int a=(short)angle;
     return a<-360 || a>360 ? 0 : (u8)(1u<<((U)(a+720+22)/45&7));
@@ -33,7 +34,7 @@ static U picture(const Lane *lane,U many,const u8 *&at) {
     for(U i=0;i<many;i++) for(U y=0;y<Side;y++) for(U x=0;x<Side;x++) {
         U v=0;
         for(U d=0;d<8;d++) if(lane[i].all>>d&1) {
-            const bool mirror=d>4; const u8 *m=LaneArrows[mirror ? 8-d : d]; const U k=y*Side+(mirror ? Side-1-x : x);
+            const bool mirror=d>4 || (d==4 && left); const u8 *m=LaneArrows[mirror ? 8-d : d]; const U k=y*Side+(mirror ? Side-1-x : x);
             const U a=(k&1 ? m[k/2]&15u : (U)(m[k/2]>>4))*(lane[i].lit>>d&1 ? 17u : (U)Faint);
             if(a>v) v=a;
         }

@@ -44,6 +44,8 @@ int main() {
     for(unsigned s=0;s<3;s++) for(unsigned p=0;p<3;p++) { assert(set(Size,s) && set(Place,p) && top()+high()<=of(412)+1 && top()>=of(42)); }
     assert(set(Size,0) && top()==86 && high()==326 && set(Place,1) && top()==42 && high()==326 && set(Text,1) && millimetres(110)==138 && set(Text,2) && millimetres(110)==83 && !set(Text,3) && !set(Place,3) && !set(Lanes,2) && set(Lanes,1) && one(Lanes)==1);
     disk.clear(); read(); disk[L"\\a\\data\\map-view"]="AABAFAAACBB"; assert(!live() && !now[Place] && !now[Text] && now[Lanes]==1); disk[L"\\a\\data\\map-view"]="DABAFAAAAAA"; assert(live() && now[View]==Music);
+    // The side of the steering wheel: no matter for the address, and settled when the phone connects
+    disk.clear(); read(); assert(!now[Wheel] && set(Wheel,1) && usual() && url()==first && !set(Wheel,2)); now[Wheel]=0; assert(!live() && !now[Wheel]); read(); assert(now[Wheel]==1);
     // Steps back and forth from where it stands
     disk.clear(); read(); restart(); now[Zoom]=7; assert(sent(100,20000)=="1@0 2@6020 2@6620 "); now[Zoom]=6; assert(sent(30000,5000)=="3@0 "); now[Zoom]=3; assert(sent(40000,5000)=="3@0 3@600 3@1200 "); now[Zoom]=5; assert(sent(50000,5000)=="2@0 2@600 "); disk.clear(); read();
     // The zoom: nothing before the first picture, then slowly, again in the next session, also when the clock of the radio starts over

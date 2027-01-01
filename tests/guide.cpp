@@ -34,6 +34,8 @@ int main(int c,char **v) {
       std::string many; for(unsigned i=0;i<9;i++) many+=one(i,1,part(2,num(0,2)),0); lanes(part(1,num(8,2))+part(2,many)); now(); assert(!words[told_&1].lanes); lanes(part(1,num(8,2))+part(2,one(0,1,"",1000))); now(); assert(!words[told_&1].lanes);
       lead(part(18,num(0,1))); now(); assert(!words[told_&1].lanes); lead(part(1,num(0,1))); assert(now()==L"-");
       for(unsigned a=0;a<65536;a++) lanes::way(a); assert(lanes::way(0)==1 && lanes::way(90)==4 && lanes::way((unsigned)-45)==128 && lanes::way(180)==16 && lanes::way((unsigned)-180)==16 && !lanes::way(1000)); }
+    // Turning back: over the left, or over the right where they drive on the left
+    { forget(); bend(part(1,num(1,2))+part(3,"\4")+part(4,"A")+part(8,num(1,1))); lead(part(1,"\1")+part(6,num(60,8))+part(13,num(1,2))); now(); assert(words[told_&1].arrow==BackRight && lanes::left); bend(part(1,num(1,2))+part(3,"\4")+part(4,"A")+part(8,num(0,1))); now(); assert(words[told_&1].arrow==Back && !lanes::left); lead(part(1,num(0,1))); now(); }
     // Nonsense
     for(unsigned i=0;i<5000;i++) { std::string s; unsigned x=i*2654435761u; for(unsigned k=0;k<x%60;k++) { x=x*1103515245+12345; s+=(char)(k%5==1 ? x>>29 : k%5==3 ? x>>27 : k%5==0 || k%5==2 ? 0 : x>>16); } lead(s); bend(s); onLanes(Parts{(const u8*)s.data(),(U)s.size(),0,0,0}); now(); }
     for(unsigned k=0;k<300;k++) assert(arrow(k)<=Ring+9); assert(arrow(2)==Right && arrow(27)==Goal && arrow(28)==Ring+1 && arrow(36)==Ring+9 && arrow(37)==Ring && arrow(47)==SharpLeft && arrow(53)==SlightRight);

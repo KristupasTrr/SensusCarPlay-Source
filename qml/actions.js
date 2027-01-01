@@ -39,6 +39,8 @@ var Compass = DriverDisplay + 7*16;
 var MapPlace = DriverDisplay + 8*16;
 var TextSize = DriverDisplay + 9*16;
 var Lanes = DriverDisplay + 10*16;
+// Kept with them, as the phone is told it at the same moment (General)
+var WheelSide = DriverDisplay + 11*16;
 
 // The low 24 bits carry one finger report.
 var Touch = 0x1000000;

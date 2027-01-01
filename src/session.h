@@ -239,7 +239,7 @@ static unsigned info() {
     w.set(r,"model",Name); w.set(r,"manufacturer",Name); w.set(r,"deviceID",macText);
     w.add(w.set(r,"bluetoothIDs",w.array()),w.text(macText));
     const bool dark=shared::theme()==shared::Dark;
-    w.set(r,"name",Name); w.set(r,"nightMode",w.truth(dark)); w.set(r,"rightHandDrive",w.truth(false));
+    w.set(r,"name",Name); w.set(r,"nightMode",w.truth(dark)); w.set(r,"rightHandDrive",w.truth(cluster::now[cluster::Wheel]!=0));
     w.set(r,"keepAliveLowPower",w.truth(true)); w.set(r,"keepAliveSendStatsAsBody",w.truth(false));
     Node *m=w.set(r,"modes",w.dict());
     Node *a=w.set(m,"resources",w.array());

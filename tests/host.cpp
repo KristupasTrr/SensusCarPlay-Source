@@ -32,7 +32,7 @@ unsigned sign(const u8 d[20],u8 *to,unsigned room) {
 int wsprintfW(wchar_t *o,const wchar_t *f,...) { std::wstring s(f); for(size_t i;(i=s.find(L"%s"))!=s.npos;) s.replace(i,2,L"%ls"); va_list v; va_start(v,f); const int n=vswprintf(o,300,s.c_str(),v); va_end(v); return n; }
 HANDLE CreateThread(void*,DWORD,DWORD(*)(void*),void*,DWORD,DWORD*) { return 0; } HANDLE LoadLibraryW(const wchar_t*) { return 0; } void *GetProcAddressW(HANDLE,const wchar_t*) { return 0; }
 HANDLE CreateFileW(const wchar_t*,DWORD access,DWORD,void*,DWORD,DWORD,HANDLE) { return access==GENERIC_READ ? (HANDLE)8 : INVALID_HANDLE_VALUE; } BOOL CloseHandle(HANDLE) { return 1; } BOOL FlushFileBuffers(HANDLE) { return 1; }
-static const char *kept=getenv("ROUTE") ? "AACAFABCAAB" : "ACACDBAABCA";
+static const char *kept=getenv("ROUTE") ? "AACAFABCAABB" : "ACACDBAABCA";
 BOOL ReadFile(HANDLE,void *p,DWORD n,DWORD *got,void*) { *got=(DWORD)strlen(kept); if(*got>n) *got=n; memcpy(p,kept,*got); return 1; } BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*) { return 0; }
 int main(int,char **a) {
     const bool chosen=getenv("CHOSEN")!=0;

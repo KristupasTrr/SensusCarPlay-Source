@@ -125,6 +125,7 @@ Item {
     property int mapPlace: 0
     property int mapText: 0
     property int mapLanes: 0
+    property int wheelSide: 0
     // The driver display only (only.h): 1 it is chosen; held: CarPlay is kept off this screen now
     property int mapOnly: 0
     property int held: 0
@@ -330,13 +331,31 @@ Item {
                 }
             }
             Rectangle {
+                id: wheelRow; objectName: "wheelRow"
+                width: parent.width; height: 72; radius: 22; color: surface
+                property bool can: libraries!==1 && !now      // the phone is told when it connects
+                opacity: can ? 1 : 0.5
+                Text { x: 22; y: now ? 6 : 21; font.pixelSize: 24; color: "white"; text: "Steering wheel" }
+                Text { visible: now; x: 22; y: 40; font.pixelSize: 19; color: secondary; text: "disconnect the iPhone to change it" }
+                Repeater {
+                    model: 2
+                    Rectangle {
+                        objectName: "wheel"+index
+                        width: 130; height: 54; radius: 16; y: 9; x: parent.width-10-(2-index)*width-(1-index)*8
+                        color: wheelSide===index ? "#076bdf" : wheelTap.pressed ? "#39393d" : "#2c2c30"
+                        Text { anchors.centerIn: parent; font.pixelSize: 23; font.bold: wheelSide===index; color: "white"; text: ["Left","Right"][index] }
+                        MouseArea { id: wheelTap; anchors.fill: parent; enabled: wheelRow.can; onClicked: root.probe(Action.WheelSide+index) }
+                    }
+                }
+            }
+            Rectangle {
                 objectName: "onlySwitch"
-                width: parent.width; height: 80; radius: 22; color: surface
+                width: parent.width; height: 72; radius: 22; color: surface
                 enabled: libraries!==1; opacity: enabled ? 1 : 0.5
-                Text { x: 22; y: 10; font.pixelSize: 24; color: "white"; text: "Driver display only" }
-                Text { x: 22; y: 45; font.pixelSize: 19; color: secondary; text: "CarPlay stays off this screen until you ask for it" }
+                Text { x: 22; y: 6; font.pixelSize: 24; color: "white"; text: "Driver display only" }
+                Text { x: 22; y: 40; font.pixelSize: 19; color: secondary; text: "CarPlay stays off this screen until you ask for it" }
                 Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                    anchors.right: parent.right; anchors.rightMargin: 24; y: 8; width: 98; height: 56; radius: 28
                     color: mapOnly ? positive : "#525257"
                     Rectangle { x: mapOnly ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
                 }
@@ -348,11 +367,11 @@ Item {
                     property bool startup: index===1
                     property bool checked: startup ? !!autoStart : !!resizeEnabled
                     objectName: startup ? "switch" : "resizeSwitch"
-                    width: parent.width; height: 80; radius: 22; color: surface
+                    width: parent.width; height: 72; radius: 22; color: surface
                     enabled: libraries!==1 && (startup || (running!==1 && blue!==1)); opacity: enabled ? 1 : 0.5
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: startup ? "Start with the car (experimental)" : "Live CarPlay tile (experimental)" }
                     Rectangle {
-                        anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                        anchors.right: parent.right; anchors.rightMargin: 24; y: 8; width: 98; height: 56; radius: 28
                         color: checked ? positive : "#525257"
                         Rectangle { x: checked ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
                     }
@@ -375,7 +394,7 @@ Item {
         Text {
             visible: big && page===1
             objectName: "credits"
-            x: 54; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-108
+            x: 54; anchors.bottom: parent.bottom; anchors.bottomMargin: 28; width: parent.width-108
             wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
             text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
         }

@@ -237,7 +237,7 @@ try:
         assert {screen['type'] for screen in info['displays']} == {110, 111}
         for screen in info['displays']:
             assert screen['uiAppearanceMode'] == screen['mapAppearanceMode'] == int(dark)
-    check_theme(info, chosen)
+    check_theme(info, chosen); assert info['rightHandDrive'] is led
     def theme(dark):
         def appearance(kind, screen):
             return {'type': kind, 'params': {'uuid': d[screen]['uuid'], 'appearanceMode': int(dark), 'appearanceSetting': 0}}

@@ -11,7 +11,7 @@ using U=unsigned; using u8=unsigned char;
 static bool (*put)(const u8*,U);                          // to the phone
 static U (*certificate)(const u8*&); static U (*sign)(const u8*,u8*,U);
 enum : U { Streets=24, Letters=64, Starts=20, Step=1000 };
-enum Arrow : U { Ahead, Left, Right, SlightLeft, SlightRight, SharpLeft, SharpRight, Back, Goal, Ring };      // Ring+n: the exit n, up to 9
+enum Arrow : U { Ahead, Left, Right, SlightLeft, SlightRight, SharpLeft, SharpRight, Back, Goal, Ring, BackRight=Ring+10 };      // Ring+n: the exit n, up to 9
 // What is to be written. told_ is another one with each change, its lowest bit says which of the two holds it; 0: the phone leads nowhere
 struct Words { wchar_t arrival[Letters],far[24],street[Letters]; U arrow,lanes; lanes::Lane lane[lanes::Most]; };   // lanes: how many, 0 none to show
 static Words words[2];
@@ -83,7 +83,7 @@ struct Parts {
 };
 // ---- the route. The phone only tells what is another than before
 static struct { U state,arrives,left,far,turn,turns,unit[2],lane,showing; int zone; bool zoned,timed,supports,toGo,toTurn; wchar_t word[2][24]; } route;
-struct Turn { U index,kind; bool there; wchar_t street[Letters],words[Letters]; };
+struct Turn { U index,kind; bool there,left; wchar_t street[Letters],words[Letters]; };
 static Turn turns[Streets]; static U turnAt;
 struct Set { U index,many; bool there; lanes::Lane lane[lanes::Most]; };
 static Set sets[Streets]; static U setAt;
@@ -129,7 +129,7 @@ static void onTurn(Parts p) {
     static Turn t; memset(&t,0,sizeof t); t.there=true; U had=0;
     while(p.next()) {
         if(p.id<32) had|=1u<<p.id;
-        if(p.id==1) t.index=p.number(); else if(p.id==2) letters(p,t.words,Letters); else if(p.id==3) t.kind=p.number(); else if(p.id==4) letters(p,t.street,Letters);
+        if(p.id==1) t.index=p.number(); else if(p.id==2) letters(p,t.words,Letters); else if(p.id==3) t.kind=p.number(); else if(p.id==4) letters(p,t.street,Letters); else if(p.id==8) lanes::left=t.left=p.number()==1;
     }
     if(!(had&2)) return;
     Turn *to=0;
@@ -205,7 +205,7 @@ static void gather() {
         if(n.arrival[0]) add(n.arrival,Letters,L"  \x00b7  "); add(n.arrival,Letters,w);
     }
     if(route.toTurn || route.word[1][0]) length(n.far,24,route.word[1],route.unit[1],route.turns);
-    for(const Turn &t:turns) if(t.there && t.index==route.turn) { n.arrow=arrow(t.kind); add(n.street,Letters,t.street[0] ? t.street : t.words); }
+    for(const Turn &t:turns) if(t.there && t.index==route.turn) { n.arrow=arrow(t.kind); if(n.arrow==Back && t.left) n.arrow=BackRight; add(n.street,Letters,t.street[0] ? t.street : t.words); }
     if(route.showing) for(const Set &s:sets) if(s.there && s.index==route.lane) { n.lanes=s.many; memcpy(n.lane,s.lane,sizeof n.lane); }
     if(!n.arrival[0] && !n.far[0] && !n.street[0]) return;
     const Words &o=words[count&1];

@@ -8,12 +8,13 @@ namespace cluster {
 // Eta: 0 no arrival time, 1 the phone draws it on the map, 2 it stands under the map with the next turn (guide.h, under.h), 3 as it is set in the phone
 // Compass: 0 none, 1 as it is set in the phone, 2 on. Place: 1 the directions and the middle of the map higher, 2 lower. Text: 1 smaller, 2 larger.
 // Lanes: 1 the lanes stand under the map as well, with Eta 2
-enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Limit=6, Compass=7, Place=8, Text=9, Lanes=10, Silent=3, Count=11, Middle=5, Below=2, Music=3 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0. Limit: the sign with the speed limit on the phone's map, 0 as it is set in the phone, 1 on, 2 off
-static const unsigned char Most[Count]={3,3,3,2,10,3,2,2,2,2,1},Usual[Count]={0,0,1,0,Middle,0,0,0,0,0,0};
-static unsigned char now[Count]={0,0,1,0,Middle,0,0,0,0,0,0};
+// Wheel: 1 the steering wheel is on the right. It is for both displays, and kept here because the phone is told it at the same moment
+enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Limit=6, Compass=7, Place=8, Text=9, Lanes=10, Wheel=11, Silent=3, Count=12, Middle=5, Below=2, Music=3 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0. Limit: the sign with the speed limit on the phone's map, 0 as it is set in the phone, 1 on, 2 off
+static const unsigned char Most[Count]={3,3,3,2,10,3,2,2,2,2,1,1},Usual[Count]={0,0,1,0,Middle,0,0,0,0,0,0,0};
+static unsigned char now[Count]={0,0,1,0,Middle,0,0,0,0,0,0,0};
 static const wchar_t *home;                               // our folder in the radio; none: the usual
 static const wchar_t *file() { static wchar_t w[340]; wsprintfW(w,L"%sdata\\map-view",home); return w; }
-static bool usual() { for(unsigned i=0;i<Count;i++) if(i!=Song && now[i]!=Usual[i]) return false; return true; }
+static bool usual() { for(unsigned i=0;i<Count;i++) if(i!=Song && i!=Wheel && now[i]!=Usual[i]) return false; return true; }
 static void load(unsigned char (&to)[Count]) {
     for(unsigned i=0;i<Count;i++) to[i]=Usual[i];
     if(!home) return;
@@ -68,7 +69,7 @@ static bool live() {
     static char before[160]; unsigned char to[Count];
     const char *u=url(); for(unsigned i=0;i<sizeof before;i++) before[i]=u[i];
     load(to);
-    to[Size]=now[Size]; to[Place]=now[Place]; to[Text]=now[Text]; if(to[Eta]==Below) to[Eta]=now[Eta];
+    to[Size]=now[Size]; to[Place]=now[Place]; to[Text]=now[Text]; to[Wheel]=now[Wheel]; if(to[Eta]==Below) to[Eta]=now[Eta];
     for(unsigned i=0;i<Count;i++) now[i]=to[i];
     u=url(); for(unsigned i=0;;i++) { if(u[i]!=before[i]) return true; if(!u[i]) return false; }
 }

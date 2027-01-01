@@ -122,6 +122,8 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             for chosen in (1, 0):
                 root.setProperty('mapOnly', chosen); QTest.qWait(20); calls.clear(); press('onlySwitch'); assert calls == [action.DisableMapOnly if chosen else action.EnableMapOnly], (name, calls)
                 if name == 'start' and chosen: view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-only.png'))
+            calls.clear(); press('wheel1'); press('wheel0'); assert calls == [action.WheelSide+1, action.WheelSide], calls
+            kept = root.property('now'); root.setProperty('now', 1); root.setProperty('page', 1); QTest.qWait(20); calls.clear(); press('wheel1'); assert not calls; root.setProperty('now', kept); root.setProperty('page', 1); QTest.qWait(20)
             for k in (1, 2, 0):
                 calls.clear(); press('theme'+str(k)); assert calls == [themes[k]], calls
                 root.setProperty('theme', k); QTest.qWait(20)

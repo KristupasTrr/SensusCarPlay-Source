@@ -17,7 +17,7 @@ ring = '<circle cx="26" cy="22" r="14" fill="none" stroke="#fff" stroke-width="6
 def exit_(n): return ring+(f'<text x="26" y="29" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-weight="700" font-size="20" fill="#fff">{n}</text>' if n else '')
 goal = line('M14 47V7')+'<path d="M14 7H42L34 17L42 27H14Z" fill="#fff"/>'
 # In the order of guide.h
-ALL = [line('M26 46V8')+head(26, 7, 0), mirror(right), right, mirror(slight), slight, mirror(sharp), sharp, back, goal]+[exit_(n) for n in range(10)]
+ALL = [line('M26 46V8')+head(26, 7, 0), mirror(right), right, mirror(slight), slight, mirror(sharp), sharp, back, goal]+[exit_(n) for n in range(10)]+[mirror(back)]
 def svg(s): return f'<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72"><g transform="translate(16 10)">{s}</g></svg>'
 # For the lanes, 48 x 48, all from the same foot: ahead, slightly right, right, sharp right, back. The left ones are their mirror images
 def small(x, y, turn): return f'<path transform="translate({x} {y}) rotate({turn})" d="M-8 8L0 0L8 8"/>'
