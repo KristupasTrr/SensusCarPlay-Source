@@ -81,6 +81,10 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+### Settings
+
+[All settings, tab by tab, with pictures](docs/settings.md).
+
 ### CarPlay theme
 
 Choose **Auto**, **Light** or **Dark** in **Settings → General → CarPlay theme**. Auto follows the car's day and night signal.
@@ -94,8 +98,8 @@ CarPlay stays visible and usable in the open tile on the home screen, and not on
 
 ### The map on the driver display
 
-The size of the directions, the zoom of the map and what is shown on the driver display are chosen in **Settings → Driver display**.
-[All settings, with pictures](docs/driver-display.md).
+The size of the directions, the zoom of the map, the arrival time, the speed limit sign and what else is shown on the driver display are chosen in
+**Settings → Driver display**, most of it also while CarPlay is on. [What each of them does](docs/driver-display.md).
 
 ## How we made it
 

@@ -54,6 +54,7 @@ struct Area {
     unsigned borrowed;                                    // for which kind of sound the radio holds its own back (lent.h); to be given back
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
     unsigned theme;                                      // app -> receiver: 0 before startup, 1 light, 2 dark
+    unsigned chosen;                                     // app -> receiver: another one with each choice for the driver display (cluster.h)
 };
 static Area *area;
 // Use a spare queue word and the unused time field of each picture. Low
@@ -71,7 +72,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea32");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea33");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;

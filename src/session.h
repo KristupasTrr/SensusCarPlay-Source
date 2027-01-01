@@ -232,7 +232,7 @@ static void makeMac() { const char *h="0123456789ABCDEF"; for(int i=0;i<6;i++) {
 static const char Name[]="SensusCarPlay",Version[]="950.7.1";
 static const Big Features=0x6144540380ull;
 static unsigned info() {
-    if(!status->now) cluster::read();                      // never in the middle of a session
+    if(!status->now) cluster::read();                      // in the middle of a session: below, cluster::live
     w.clear();
     Node *r=w.dict();
     w.set(r,"sourceVersion",Version); w.set(r,"features",w.number(Features)); w.set(r,"statusFlags",4u);
@@ -505,7 +505,7 @@ static void fingers() {
         finger(v);
     }
 }
-static unsigned mapAsked,mapTries,keyAt[2];
+static unsigned mapAsked,mapTries,mapChosen,keyAt[2];
 static void askMap() {
     w.clear();
     Node *p=w.dict();
@@ -986,6 +986,10 @@ static void step(unsigned ms) {
     const unsigned t=GetTickCount();
     if(clock_.phone.b[0] && t-clock_.last>=1000) askTime();
     if(events.line!=None && status->now && screen[0].wanted && !screen[1].count && mapTries<4 && (!mapTries || t-mapAsked>5000)) askMap();
+    // Chosen in the settings while the phone is with us: twice a second at most
+    const unsigned chosen=__atomic_load_n(&shared::area->chosen,__ATOMIC_ACQUIRE);
+    if(!status->now) mapChosen=chosen;
+    else if(events.line!=None && chosen!=mapChosen && t-mapAsked>500) { mapChosen=chosen; if(cluster::live()) { ihu_log(L"[map] chosen anew: %u %u %u, sign %u",cluster::now[0],cluster::now[1],cluster::now[2],cluster::now[cluster::Limit]); askMap(); } }
     if(events.line!=None && status->now) switch(const unsigned what=cluster::due(screen[1].count,t)) {
         case 0: break;
         case 1: askMap(); break;

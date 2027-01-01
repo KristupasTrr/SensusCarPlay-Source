@@ -1,6 +1,6 @@
 #pragma once
 // What the driver display shows of the phone's map, as chosen in the settings. The app writes it down, the receiver reads it each time
-// a phone asks what we are: so it counts from the next connection on, also for a receiver that has been waiting since the car started.
+// a phone asks what we are, also one that has been waiting since the car started, and again when the app says that something was chosen (live).
 // The phone draws all of it. The names in the address are those LIVI uses, and maneuverLayout from what luka-dev/mib2q-carplay-rgi and
 // harman-f/mhi2_altscreen_carplay have found out. Apple Maps and Google Maps follow the zoom, Waze does not.
 namespace cluster {
@@ -51,20 +51,32 @@ static const char *url() {
     all[n]=0;
     return all;
 }
+// Chosen while a phone is with us. True: it has to be told the address anew. Two things are settled when it connects and stay as they are:
+// the size of the picture, and whether it tells us of its route
+static bool live() {
+    static char before[160]; unsigned char to[Count];
+    const char *u=url(); for(unsigned i=0;i<sizeof before;i++) before[i]=u[i];
+    load(to);
+    to[Size]=now[Size]; if(to[Eta]==Below) to[Eta]=now[Eta];
+    for(unsigned i=0;i<Count;i++) now[i]=to[i];
+    u=url(); for(unsigned i=0;;i++) { if(u[i]!=before[i]) return true; if(!u[i]) return false; }
+}
 // ---- the zoom: the phone only knows steps, says nothing of where it stands, and begins with its own each time. Steps that come too early
 // or too fast are lost (CrEaK/mh2p-cluster).
 enum : unsigned { First=6000, Pace=600 };
-static unsigned begun,lastStep,steps;
-static bool asked;
-static void restart() { begun=steps=0; asked=false; }
+static unsigned begun,lastStep;
+static int stands;                                        // where the zoom is by our steps, from the phone's own
+static bool asked,stepped;
+static void restart() { begun=0; stands=0; asked=stepped=false; }
 // 0: nothing to do, 1: the address once more, 2 nearer, 3 further away. pictures: how many of the map have come
 static unsigned due(unsigned pictures,unsigned t) {
     if(!pictures) return 0;
     if(!begun) begun=t|1;
     if(!asked) { asked=true; if(!usual()) return 1; }      // seen elsewhere: some phones take the choice only from this, not from the first address
-    const unsigned all=now[Zoom]>Middle ? now[Zoom]-Middle : Middle-now[Zoom];
-    if(steps>=all || (int)(t-begun)<(int)First || (steps && (int)(t-lastStep)<(int)Pace)) return 0;
-    lastStep=t; ++steps;
-    return now[Zoom]>Middle ? 2 : 3;
+    const int want=(int)now[Zoom]-(int)Middle;
+    if(stands==want || (int)(t-begun)<(int)First || (stepped && (int)(t-lastStep)<(int)Pace)) return 0;
+    lastStep=t; stepped=true;
+    if(stands<want) { ++stands; return 2; }
+    --stands; return 3;
 }
 }

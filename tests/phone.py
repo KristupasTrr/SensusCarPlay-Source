@@ -294,10 +294,10 @@ try:
     assert [x['type'] for x in m] == [111, 100] and m[1]['streamConnectionID'] == 9
     s2, n2 = stream(m[0]['dataPort'], z, 7, '800x600' if chosen else '640x480', spoil=True)
     if chosen:      # the address once more with the first picture, then two steps further away, not at once and not together
-        steps, begun, again = [], time.time(), False
+        steps, begun, again, over = [], time.time(), False, []
         night = []
         def alive():    # a phone that says nothing for five seconds is gone
-            while len(steps) < 2: t.sendto(bytes([128, 210, 0, 7])+bytes(20)+b'ABCDEFGH', a_); time.sleep(1)
+            while not over: t.sendto(bytes([128, 210, 0, 7])+bytes(20)+b'ABCDEFGH', a_); time.sleep(1)
         a_ = (HOME, s['timingPort']); threading.Thread(target=alive, daemon=True).start()
         while len(steps) < 2:
             x = plistlib.loads(e.message()[2])
@@ -307,6 +307,12 @@ try:
         assert night == theme(True), night
         check_theme(l.ask('GET', '/info'), True)
         assert again and steps[0] > 5.5 and steps[1]-steps[0] > .5, steps
+        later = []      # chosen while we are with it: the address at once, one step back, and nothing of the size
+        while len(later) < 2:
+            x = plistlib.loads(e.message()[2])
+            if x['type'] in ('showUI', 'changeMapZoomLevel'): later.append(x['params'])
+        over.append(1); assert {'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster/map?showCompass=no&showETA=yes&showSpeedLimit=no'} in later and {'uuid': d[111]['uuid'], 'zoomDirection': 0} in later, later
+        assert [x['widthPixels'] for x in l.ask('GET', '/info')['displays'] if x['type'] == 111] == [800]
         print('OK'); sys.exit()
     if tile:
         uuid = d[110]['uuid']

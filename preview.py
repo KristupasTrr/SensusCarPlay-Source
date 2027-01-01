@@ -172,6 +172,13 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-chosen.png'))      # docs/driver-display-chosen.png
             for key, value in dict(mapView=0, mapSide=0, mapEta=1, mapSize=0, mapZoom=10).items(): root.setProperty(key, value)
             QTest.qWait(20); calls.clear(); press('zoom1'); assert not calls; root.setProperty('mapZoom', 5)
+            # With a phone: the size and the place under the map wait until it has gone; what is chosen there can be left
+            root.setProperty('now', 1); root.setProperty('page', 3); QTest.qWait(20); calls.clear()
+            for k in ('map30', 'map31', 'map32', 'map22'): press(k)
+            assert not calls, calls; press('map20'); press('map02'); press('map11'); assert calls == [action.MapEta, action.MapView+2, action.MapSide+1], calls
+            if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-connected.png'))
+            root.setProperty('mapEta', 2); calls.clear(); press('map22'); press('map21'); assert calls == [action.MapEta+2, action.MapEta+1], calls
+            root.setProperty('mapEta', 1); root.setProperty('now', 0); root.setProperty('page', 3); QTest.qWait(20)
             press('tab1'); assert root.property('page') == 2; press('tab0'); assert root.property('page') == 1; press('tab1'); QTest.qWait(20)
             view.grabWindow().save(str(base/f'out/{name}-test.png')); calls.clear()
             press('button0'); press('button1')

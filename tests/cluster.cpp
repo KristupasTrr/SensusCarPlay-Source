@@ -32,6 +32,11 @@ int main() {
     disk[L"\\a\\data\\map-view"]="AABAFD"; read(); assert(!now[Limit] && now[Song]==Silent && usual());
     // The arrival time under the map: then the phone draws none
     disk.clear(); read(); assert(set(Song,3) && set(Eta,Below) && one(Song)==Silent && one(Eta)==Below && !set(Eta,3) && std::string(url()).find("showETA=no")!=std::string::npos && !usual()); disk.clear(); read();
+    // Chosen with a phone: the address only if it is another one, never the size, and under the map only if it was so from the start
+    disk.clear(); read(); assert(!live()); disk[L"\\a\\data\\map-view"]="BAACHDB"; assert(live() && !now[Size] && now[Zoom]==7 && std::string(url())=="maps:/car/instrumentcluster/map?showCompass=no&showETA=no&showSpeedLimit=yes" && !live());
+    disk[L"\\a\\data\\map-view"]="BACAFAB"; assert(!live() && !now[Eta] && now[Zoom]==5); now[Eta]=Below; assert(!live() && now[Eta]==Below); disk[L"\\a\\data\\map-view"]="BABAFAB"; assert(live() && now[Eta]==1);
+    // Steps back and forth from where it stands
+    disk.clear(); read(); restart(); now[Zoom]=7; assert(sent(100,20000)=="1@0 2@6020 2@6620 "); now[Zoom]=6; assert(sent(30000,5000)=="3@0 "); now[Zoom]=3; assert(sent(40000,5000)=="3@0 3@600 3@1200 "); now[Zoom]=5; assert(sent(50000,5000)=="2@0 2@600 "); disk.clear(); read();
     // The zoom: nothing before the first picture, then slowly, again in the next session, also when the clock of the radio starts over
     assert(set(Zoom,3)); restart(); assert(!due(0,5) && sent(100,20000)=="1@0 3@6020 3@6620 "); assert(sent(30000,5000)=="");
     assert(set(Zoom,7)); restart(); assert(sent(0xfffff000u,20000)=="1@0 2@6020 2@6620 ");

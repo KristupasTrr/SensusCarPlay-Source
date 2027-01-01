@@ -393,10 +393,10 @@ Item {
                         property int action: [Action.MapView,Action.MapSide,Action.MapSize][index]
                         property int chosen: [mapView,mapSide,mapSize][index]
                         property var words: [["Map + directions","Map only","Directions"],["Auto","Left","Right","Top"],["640 × 480","720 × 540","800 × 600"]][index]
-                        property bool can: libraries!==1 && (index!==1 || mapView===0)
+                        property bool can: libraries!==1 && (index!==1 || mapView===0) && (index!==2 || !now)     // the size is settled when the phone connects
                         width: parent.width; height: 104; radius: 22; color: surface; opacity: can ? 1 : 0.5
                         Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
-                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 10; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: "higher: smaller directions, more map" }
+                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 10; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: now ? "disconnect the iPhone to change it" : "higher: smaller directions, more map" }
                         Repeater {
                             model: choice.words.length
                             Rectangle {
@@ -439,10 +439,12 @@ Item {
                         model: 3
                         Rectangle {
                             objectName: "map2"+index
+                            property bool can: index!==2 || !now || mapEta===2       // the phone is asked for its route when it connects
+                            opacity: can ? 1 : 0.4
                             width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
                             color: mapEta===index ? "#076bdf" : etaTap.pressed ? "#39393d" : "#2c2c30"
                             Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapEta===index; color: "white"; text: ["Off","On map","Under map"][index] }
-                            MouseArea { id: etaTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.MapEta+index) }
+                            MouseArea { id: etaTap; anchors.fill: parent; enabled: libraries!==1 && parent.can; onClicked: root.probe(Action.MapEta+index) }
                         }
                     }
                 }
@@ -479,7 +481,7 @@ Item {
                 Text {
                     objectName: "mapWords"
                     x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
-                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom and gives no directions for under the map. Speed limit sign: Auto leaves it to the iPhone. It is up to the navigation app whether there is one."
+                    text: "Resolution and Under map can only be chosen while the iPhone is disconnected. Waze ignores the zoom and gives no directions for under the map. Whether there is a speed limit sign is up to the navigation app."
                 }
             }
         }

@@ -179,6 +179,11 @@ places, and tells its HMI side the number of the place only in a session of its 
 `DiPO.exe` fetches it from the phone and lays it in the shared memory `DiPOAppSharedMemoryKey`, but only while its information part counts as begun. We set that mark while the phone is with us, and keep
 the two values at 0 through which it would then mute the car's music. The HMI takes a title once, so it is told when the cover is there, or after four seconds without it.
 
+### Choices while the phone is connected
+
+The app counts up a number in the shared memory with each choice ([shared.h](../src/shared.h)). The receiver then reads the file again, sends the map's address once more with `showUI` if it has become another one, at most twice a second, and
+makes up the difference in the zoom with steps. The size of the picture and the route are agreed on when the phone connects, so they stay as they are until then ([cluster.h](../src/cluster.h), `live`).
+
 ### The route under the map
 
 [guide.h](../src/guide.h), [under.h](../src/under.h). Only with **Arrival time: Under map**. The phone offers `iAPChannel` in its first `SETUP`; only then, and only if chosen, we name it among the enabled features. It opens

@@ -366,6 +366,7 @@ public:
       // What the driver display shows (cluster.h): 16 codes for each setting, starting with View
       const unsigned k=(what-action::DriverDisplay)>>4,v=what&15;
       ihu_log(L"[host] driver display, setting %u: %u, %s",k,v,cluster::set(k,v) ? L"kept" : L"NOT kept");
+      if(shared::area) __atomic_add_fetch(&shared::area->chosen,1u,__ATOMIC_RELEASE);
       showMap();
       return;
     }
