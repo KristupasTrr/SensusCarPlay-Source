@@ -663,7 +663,7 @@ static void wide(wchar_t *to,const char *s,unsigned n) { unsigned i=0; for(;i<n 
 struct Sounds {
     // clock: of the packets' time, for Opus always 48000. part: samples of one packet. micPart: ms of one of ours, micStep: how far its time goes on: samples at the rate of the format, as LIVI counts them.
     // In logi77 it was 48 kHz for all, twice too fast for the assistant at 24 kHz, and it heard nothing
-    unsigned type,rate,clock,first,at,seq,micSeq,micStamp,count,lost,peak,last,began,unsent,back,part,micPart,micStep,before,bad,kind,channels,call; bool going,opus,aac; u8 key[32],micKey[32]; unsigned long long micCount; Address mic,came; Big id;
+    unsigned type,rate,clock,first,at,seq,micSeq,micStamp,count,lost,peak,last,began,unsent,part,micPart,micStep,before,bad,kind,channels,call; bool going,opus,aac; u8 key[32],micKey[32]; unsigned long long micCount; Address mic; Big id;
     shared::Sound *to;
     void end() { if(type) ihu_log(L"[sound] stream %u: %u packets, %u lost, the loudest %u, the last one %u ms ago, %u from the microphone, %u not sent",type,count,lost,peak,count ? GetTickCount()-last : 0,(unsigned)micCount,unsent); const bool mine=type && to && (type==101 || front==this); type=0; if(mine) __atomic_store_n(&to->on,0u,__ATOMIC_RELEASE); if(this==list && shared::area) shared::area->micRate=0; if(front==this) { front=0; for(unsigned i=0;i<3;i+=2) if(list[i].type) list[i].lead(); } }
     static Sounds list[3];                                // by the phone's numbers: 100, 101, 102
@@ -738,9 +738,8 @@ struct Sounds {
             } else for(unsigned i=0;i<size;i++) { const short v=a.mic[(a.micOut+i)%shared::Area::MicSize]; b[12+2*i]=(u8)(v>>8); b[13+2*i]=(u8)v; }
             pairing::counter(b+12+k+16,micCount);
             cr_seal(micKey,b+12+k+16,b+4,8,b+12,k,b+12+k);
-            // The module lets in only what answers something. The phone's own port for the microphone never sends (its log, logi81), so nothing gets there. But what the
-            // phone plays comes from another port of its own, and an answer to that one gets through. Whether the phone hears it there is to be seen
-            if(sock::four && !way::answered && came.b[0]) { if((came.b[2]!=mic.b[2] || came.b[3]!=mic.b[3]) && sock::sendTo(from,b,12+k+24,came)==(int)(12+k+24) && !back++) ihu_log(L"[mic] goes back the way the sound comes, too"); }
+            // Without a cable nothing gets there: the phone's own port for the microphone only listens (its log, logi81), and the car's module lets in only what answers something.
+            // Sent back the way the phone's own sound comes it is not heard either (2.0.17, 2.0.18)
             if(!way::give(from,b,12+k+24,mic) && !unsent++) ihu_log(L"[mic] a packet of %u bytes is not sent, error %d",12+k+24,sock::fault());
             ++micSeq; micStamp+=opus ? micStep : size; ++micCount; a.micOut+=size;
         }
@@ -818,7 +817,7 @@ bool Line::session(const Request &r) {
                 o.rate=o.opus ? f>>28&1 ? 16000 : speech ? 24000 : 48000 : bit ? rates[(bit-1)/2] : 44100; o.clock=o.opus ? 48000 : o.rate;
                 if(o.opus) { const int e=speech_open(k,(int)o.rate); ihu_log(L"[sound] Opus: %d (0 is good)",e); }
                 if(o.aac) { const int e=music_open(); ihu_log(L"[sound] AAC: %d (0 is good)",e); }
-                o.type=type; o.to=&to; o.began=GetTickCount(); o.going=false; o.id=0; o.count=o.lost=o.peak=o.unsent=o.back=0; o.came=Address{}; o.micCount=0;
+                o.type=type; o.to=&to; o.began=GetTickCount(); o.going=false; o.id=0; o.count=o.lost=o.peak=o.unsent=0; o.micCount=0;
                 p.number(connection,o.id);
                 char salt[64]="DataStream-Salt"; unsigned at=15;
                 for(const char *c=id;*c && at<63;) salt[at++]=*c++;
@@ -1054,7 +1053,7 @@ static void step(unsigned ms) {
     for(unsigned i=Alive;i<Doors;i++) for(unsigned k=0;ready[i] && k<16;k++) {
         Address a;
         const int got=sock::receiveFrom(door[i],junk,sizeof junk,a);
-        if(got>0 && i>=Sound) { if(owner && sock::same(a,owner->from)) { heard=GetTickCount(); ++status->audio; if(!((i-Sound)&1)) sounds[(i-Sound)/2].came=a,sounds[(i-Sound)/2].packet(junk,(unsigned)got); } }
+        if(got>0 && i>=Sound) { if(owner && sock::same(a,owner->from)) { heard=GetTickCount(); ++status->audio; if(!((i-Sound)&1)) sounds[(i-Sound)/2].packet(junk,(unsigned)got); } }
         // What else has come in the meantime, or the radio throws it away
         if(sock::wait(&door[i],1,&ready[i],0)<=0) break;
     }

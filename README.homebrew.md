@@ -20,6 +20,17 @@ This is a workaround and may not help in every car. If it does not, please [open
 
 - **All that is new in 1.0.21-beta is here too**, with and without a cable: CarPlay follows the car's day and night, the picture changes smoothly between the open tile and the whole screen, and the SensusCarPlay icon on the CarPlay screen opens the app's settings.
 
+## 2.0.20-beta • Calls over the car's Bluetooth, a try
+
+- **Calls without a cable:** the car's Bluetooth keeps the iPhone while CarPlay is on, so that a call can go over the car's own hands-free with its microphone. If the other side does not hear you, choose the car's Bluetooth as the sound source on the iPhone's call screen. With a cable nothing changes.
+- **Siri without a cable** still does not hear the car's microphone.
+
+## 2.0.19-beta • The iPhone is asked again
+
+- **Connecting without switching the hotspot:** an iPhone that looks for the internet once more after it was asked to come is now asked again as soon as it has its answer. Before that the hotspot went off and on for nothing.
+- **An iPhone that leaves before CarPlay begins** is asked to come again, up to three times.
+- **Microphone without a cable:** the iPhone does not hear the car's microphone yet. Use the cable for calls and Siri.
+
 ## 2.0.18-beta • The hotspot stays on when it can
 
 - **The hotspot is not switched off and on each time:** the iPhone is asked to come first. Only when it does not come within a few seconds is the hotspot switched off and on.
@@ -45,9 +56,9 @@ This is a workaround and may not help in every car. If it does not, please [open
 
 - **The car's internet switched off:** the app now opens the way for the iPhone then as well, with only the hotspot on. When CarPlay ends, the car's internet is off again.
 
-## 2.0.13-beta • Siri hears you without a cable
+## 2.0.13-beta • The microphone without a cable, a first try
 
-- **Microphone without a cable:** what the car's microphone hears is now sent to the iPhone's own address in the car's hotspot, and at the right pace for Siri. Before, it got no further than the car's own network box.
+- **Microphone without a cable:** what the car's microphone hears is sent to the iPhone's own address in the car's hotspot, and at the right pace for Siri. It does not reach the iPhone yet, see 2.0.19.
 - **The phone tile** says that the phone is used by Apple CarPlay, as with a cable: the car's Bluetooth lets go of the iPhone while CarPlay is on, and the app asks for it back afterwards until the car confirms it.
 
 ## 2.0.11-beta • Only the hotspot is needed

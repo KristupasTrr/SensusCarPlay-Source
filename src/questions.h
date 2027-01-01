@@ -44,6 +44,7 @@ static U answer(const u8 *q,U k,u8 *out,U ip) {
 }
 static const char Success[]="HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 69\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
     "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>\n";
+static volatile bool ready;                               // questions reach us, and the page is there
 static volatile U servedAt;                               // when a phone last got the page
 #ifndef TEST
 static volatile bool over,with;                           // with: the phone is with us, nothing is answered any more
@@ -157,6 +158,7 @@ static void once() {
         if(tryIt(raw,L"reading along")) { const DWORD on=1; DWORD got=0; if(api.io(raw.s,0x98000001u,&on,4,0,0,&got,0,0)) { ihu_log(L"[questions] reading along: refused, error %d",api.error()); shut(raw.s); } }
         tryIt(web,L"the test page"); tryIt(dns[0],L"questions for our address"); tryIt(dns[1],L"questions for the radio");
         for(U i=0;i<extras;i++) if(tryIt(extra[i].line,0) && ++up==n_) ihu_log(L"[questions] the name servers' addresses: ready after %u ms",GetTickCount()-t);
+        if(!ready && web.s!=No && up==n_) ready=true;
         for(int most=64;raw.s!=No && most--;) {
             const int k=api.recv(raw.s,b,sizeof b,0);
             if(k<=0) break;
@@ -171,7 +173,7 @@ static void once() {
         Sleep(10);
     }
     ihu_log(L"[questions] %s: %u packets for somebody else, %u of them ask for a name; the page was given: %u",with ? L"the phone is with us, no more answers" : L"over",packets,names,(U)(servedAt!=0));
-    drop(); shut(raw.s); shut(web.s); for(Door &d:dns) shut(d.s);
+    ready=false; drop(); shut(raw.s); shut(web.s); for(Door &d:dns) shut(d.s);
 }
 static DWORD run(void*) {
     if(!load()) { ihu_log(L"[questions] nothing can be answered"); return 0; }

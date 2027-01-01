@@ -7,8 +7,10 @@
 // afterwards the car's Bluetooth stayed off, though it was asked for once. So there the session has to last a little first, and it is asked for
 // again until the HMI says that it is back (wheel.h). Until then the mark stays, and the next start asks as well. While the phone is held by the car
 // its tile shows the phone's name instead of "Phone from Apple CarPlay" (logi77).
+// Now without a cable it is not asked to let go at all: the car's microphone does not reach the phone there (session.h, speak), and a call may go over the
+// car's own hands-free instead. What an earlier version left is still given back.
 namespace release {
-enum : unsigned { Settled=5000, Again=4000, Times=4 };    // ms; how often it is asked for at most
+enum : unsigned { Again=4000, Times=4 };    // ms; how often it is asked for at most
 static bool air;                                          // without a cable
 static unsigned backAt,backs;                             // when it was asked for, how often. 0: nothing is waited for
 static volatile unsigned asked;                           // the phone wants it (session.h)
@@ -46,8 +48,8 @@ static bool returned() {
 }
 // here: a session is on
 static void step(bool here) {
-    if(!here || !asked || gone || !tiles::ready() || (air && (int)(GetTickCount()-asked)<(int)Settled)) return;
-    backAt=0;
+    if(air && asked) { asked=0; ihu_log(L"[release] the phone asks the car's Bluetooth to let go: it stays, for calls"); }
+    if(!here || !asked || gone || !tiles::ready()) return;
     // First the mark: without it nothing would give it back after a crash.
     HANDLE h=CreateFileW(mark,GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0);
     if(h==INVALID_HANDLE_VALUE) { ihu_log(L"[release] no mark, error %u: the car's Bluetooth stays",GetLastError()); asked=0; return; }

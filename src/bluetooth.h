@@ -265,7 +265,7 @@ static void lead(bool ready,int at) {
     if(asksWifi && ready) { tellWifi(); return; }
     if(!ready || !net.ips || byName) return;
     if(told_ && !startedAt && (offered || t-toldAt>12000)) { tellStart(); return; }
-    if(startedAt && !at && toldAll!=net.all) { ihu_log(L"[bluetooth] our addresses are others now"); tellStart(); return; }
+    if(startedAt && !lived && toldAll!=net.all) { ihu_log(L"[bluetooth] our addresses are others now"); tellStart(); return; }
     if(startedAt && !lived && (int)(t-startedAt)>(at ? 60000 : 30000) && tries_<8) { ++tries_; if(channelOf(tries_)!=toldChannel) tellWifi(); tellStart(); }
 }
 static void messages(const u8 *p,U n) {

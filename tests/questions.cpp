@@ -60,9 +60,9 @@ int main() {
     r=ask(198u<<24|41<<16|4,apple); assert(r.size()==51); r=ask(202u<<24|12<<16|27<<8|33,apple); assert(r.size()==51);      // to one at the root of the internet
     std::string p(28,'\0'); p[0]=0x45; p[9]=17; p[16]=p[17]=p[18]=p[19]=9; p[23]=53; p+=std::string(12,'x')+apple+std::string(1,'\0'); { std::lock_guard<std::mutex> l(m); wire=p; }
     r=ask(server,apple); assert(r.size()==51); assert(added.size()==14 && added[0]==0x040029c6 && added[13]==0x09090909 && on && disk.size()==56);       // to a server elsewhere
-    assert(!questions::servedAt); r=get("GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\n\r\n"); assert(r==questions::Success && questions::servedAt); assert(get("POST / HTTP/1.0\r\n\r\n").empty());
+    for(int i=0;i<300 && !questions::ready;i++) usleep(10000); assert(questions::ready && !questions::servedAt); r=get("GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\n\r\n"); assert(r==questions::Success && questions::servedAt); assert(get("POST / HTTP/1.0\r\n\r\n").empty());
     // The phone is with us: no more answers, and all is put back
-    questions::with=true; for(int i=0;i<100 && opened;i++) usleep(10000); assert(!opened && gone.size()==14 && gone[0]==71 && gone[13]==84 && !on && has("the phone is with us"));
+    questions::with=true; for(int i=0;i<100 && opened;i++) usleep(10000); assert(!opened && !questions::ready && gone.size()==14 && gone[0]==71 && gone[13]==84 && !on && has("the phone is with us"));
     questions::over=true; t.join(); for(const char *s:{"10.77","198.18","9.9.9"}) assert(!has(s));
     puts("OK");
 }

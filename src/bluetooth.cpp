@@ -86,15 +86,15 @@ extern "C" int ihu_main(void) {
             if(!switchTold) { switchTold=1; shared::tellScreen(42,0); }
         }
         hotspot::keep=(lever::waiting && !lever::go) || (steps::now==steps::Go && steps::late && steps::late!=steps::Told);
-        questions::with=status.joined!=0;
+        questions::with=status.now || upSeen;
         // The way to the radio first. When the phone does not come by itself: the hotspot off and on, and it finds us when it looks for the internet
-        if(const unsigned news=steps::after(GetTickCount(),open && hotspot::confirmed,hotspot::again,hotspot::devices,questions::servedAt,blue::startedAt,status.joined || (b.knocks&2))) shared::tellScreen(news,0);
+        if(const unsigned news=steps::after(GetTickCount(),open && hotspot::confirmed,hotspot::again,hotspot::devices,questions::servedAt,blue::startedAt,upSeen!=0,status.live!=0,questions::ready)) shared::tellScreen(news,0);
         if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,hotspot::again,hotspot::devices,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
         b.asks=lever::waiting && steps::now==steps::Wifi;
         if(lever::waiting && steps::now==steps::Go) { hotspot::confirmed=0; lever::go=1; }
         lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::off=hotspot::from==1; lever::alone=hotspot::online==0; lever::refusedAt=watch::refusedAt;
         const bool stuck=steps::stuck(GetTickCount());
-        if((stuck || steps::failed(GetTickCount(),blue::startedAt,doorSeen!=0)) && lever::state==lever::Set && !lever::direct) {
+        if((stuck || steps::failed(GetTickCount(),blue::startedAt,upSeen || status.live)) && lever::state==lever::Set && !lever::direct) {
             ihu_log(L"[steps] %s: once more, round %u",stuck ? L"the module has not taken the switch" : L"the phone has not come",steps::round+2);
             steps::again(); net.ips=0; setAt=0; lostAt=0; lever::anew=true;
         }
