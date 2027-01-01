@@ -191,6 +191,7 @@ try:
     e = Line(s['eventPort']); e.on(hkdf(z, 'Events-Salt', 'Events-Read-Encryption-Key'), hkdf(z, 'Events-Salt', 'Events-Write-Encryption-Key'))
     big = 17293822569102704642
     m = l.ask('SETUP', '/1', {'streams': [{'type': 110, 'streamConnectionID': big}]})['streams'][0]
+    l.ask('POST', '/command', {'type': 'requestUI'})  # ignored before the session is live
     l.ask('RECORD', '/1')
     said = [e.message() for _ in range(2)]; assert all(x[0] == 'POST /command RTSP/1.0' for x in said)
     said = [plistlib.loads(x[2]) for x in said]; assert [x['type'] for x in said] == ['showUI', 'forceKeyFrame'] and said[0]['params'] == {'uuid': d[111]['uuid'], 'url': view} and d[111]['initialURL'] == said[0]['params']['url']
@@ -259,7 +260,10 @@ try:
         request({'uuid': d[111]['uuid'], 'viewAreaIndex': 0})
         request({'uuid': uuid})
         request({'uuid': uuid, 'viewAreaIndex': 9})
-        request({'uuid': uuid, 'viewAreaIndex': 0})
+        if scenario == 'geometry':
+            l.ask('POST', '/command', {'type': 'requestUI'})  # icon in the live tile
+        else:
+            request({'uuid': uuid, 'viewAreaIndex': 0})
         reply(update(0))
         sync()
         request({'uuid': uuid, 'viewAreaIndex': 1})
@@ -292,7 +296,11 @@ try:
     for n in range(2):
         b = u.recv(3000); assert b[0] == 128 and b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*441) and struct.unpack('<Q', b[-8:])[0] == n, b[:12]
         assert struct.unpack('>441h', key.decrypt(bytes(4)+b[-8:], b[12:-8], b[4:12])) == tuple(range(n*441, n*441+441)) and len(b) < 1300
-    l.ask('POST', '/command', {'type': 'requestUI'}); l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'x'*3000}})
+    l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'videoplayback:'}})
+    if not tile:
+        l.ask('POST', '/command', {'type': 'requestUI'})
+        l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': ''}})
+        l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'x'*3000}})
     l.ask('POST', '/command', {'type': 'disableBluetooth', 'params': {'deviceID': 'AA:BB:CC:DD:EE:FF'}})
     owner = []
     while len(owner) < 7: owner.append(plistlib.loads(e.message()[2]))
@@ -309,8 +317,10 @@ finally:
     time.sleep(.2); open(work+'/data/stop', 'w').close(); out = prog.communicate(timeout=20)[0]; print(out)
 assert prog.returncode == 0
 for x in ('by -14 dB (1: not said) within 250 ms', 'by -144 dB (1: not said) within 0 ms', 'by 1 dB (1: not said) within 0 ms'): assert x in out, x
+assert out.count("asked for Home") == 1
+assert out.count("icon asks for settings") == (int(scenario == 'geometry') if tile else 2)
 if tile:
-    assert out.count("dock asks for full") == out.count("dock asks for Home") == 1
+    assert out.count("dock asks for full") == int(scenario != 'geometry')
     assert 'status 400 CSeq present value 900' in out and 'CSeq invalid' in out
     assert 'status 400 CSeq absent' in out and 'matched 3 via FIFO' in out
     assert '[view] area 0 accepted: 1' in out and 'VideoConfig canvas 912 x 856' in out

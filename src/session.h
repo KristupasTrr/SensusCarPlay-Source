@@ -266,7 +266,7 @@ static unsigned info() {
     display(a,false); display(a,true);
     a=w.set(r,"hidDevices",w.array());
     device(a,"2a2a2a2a","Touchscreen",offerTile ? WideTouch : Touch,sizeof Touch); device(a,"2a2a2a2c","Media",Media,sizeof Media);
-    // The car's icon among the apps on the phone's screen. A touch on it comes as "requestUI" (home.h)
+    // The SensusCarPlay icon sends requestUI without a URL.
     w.set(r,"oemIconVisible",w.truth(true)); w.set(r,"oemIconLabel",Name);
     a=w.add(w.set(r,"oemIcons",w.array()),w.dict());
     w.set(a,"imageData",w.data(CarIcon,sizeof CarIcon)); w.set(a,"widthPixels",120u); w.set(a,"heightPixels",120u); w.set(a,"prerendered",w.truth(true));
@@ -274,7 +274,7 @@ static unsigned info() {
 }
 // ---- the lines
 static volatile unsigned letGo;                           // the phone has said disableBluetooth
-static volatile unsigned carWanted;                       // the car's icon on the phone's screen was touched
+static volatile unsigned carWanted;                       // the dock or a car URL asks for Home
 struct Request { const char *method,*path; unsigned methodSize,pathSize,cseq,cseqSize,type; const char *cseqText; const u8 *body; unsigned size; };
 static bool begins(const char *s,unsigned n,const char *with) { const unsigned k=plist::length(with); return n>=k && !memcmp(s,with,k); }
 static bool ends(const char *s,unsigned n,const char *with) { const unsigned k=plist::length(with); return n>=k && !memcmp(s+n-k,with,k); }
@@ -479,7 +479,7 @@ static struct {
     unsigned pending,seq,sent,geometry;
     void reset(unsigned place=shared::Hidden) {
         pending=0;
-        __atomic_store_n(&shared::area->expand,0u,__ATOMIC_RELEASE);
+        __atomic_store_n(&shared::area->viewRequest,0u,__ATOMIC_RELEASE);
         __atomic_store_n(&shared::area->confirmed,place,__ATOMIC_RELEASE);
     }
     void request(const plist::Reader &p,Ref params) {
@@ -487,8 +487,8 @@ static struct {
         auto &a=*shared::area;
         if(!status->now || pending || !a.confirmed || __atomic_load_n(&a.place,__ATOMIC_ACQUIRE)!=a.confirmed ||
            !p.is(p.get(params,"uuid"),MainId) || !p.number(p.get(params,"viewAreaIndex"),index)) return;
-        if(index==0 && a.confirmed==shared::Tile) __atomic_store_n(&a.expand,1u,__ATOMIC_RELEASE);
-        if(index==1 && a.confirmed==shared::Whole) carWanted=1; // same Home path as the car icon
+        if(index==0 && a.confirmed==shared::Tile) __atomic_store_n(&a.viewRequest,shared::Expand,__ATOMIC_RELEASE);
+        if(index==1 && a.confirmed==shared::Whole) carWanted=1;
     }
     void ask(unsigned place,unsigned now) {
         // A gesture begun on the old surface cannot continue on the new one.
@@ -838,11 +838,15 @@ bool Line::handle(const Request &r) {
         }
         if(plist::length(t)==11 && !memcmp(t,"unduckAudio",11)) shared::area->duck=0;
         if(owner==this && p.is(p.get(p.root(),"type"),"requestViewArea")) resize.request(p,p.get(p.root(),"params"));
-        if(plist::length(t)==9 && !memcmp(t,"requestUI",9)) {                      // home.h
-            char url[16]={}; p.text(p.get(p.get(p.root(),"params"),"url"),url,sizeof url);
-            const bool video=begins(url,plist::length(url),"videoplayback");
-            ihu_log(L"[control]   for %s",video ? L"a video" : url[0] ? L"an address of the car's" : L"the car's screens");
-            if(!video) carWanted=1;
+        if(owner==this && status->now && p.is(p.get(p.root(),"type"),"requestUI")) {
+            const Ref address=p.get(p.get(p.root(),"params"),"url");
+            if(!address.at || p.is(address,"")) {
+                ihu_log(L"[control] SensusCarPlay icon: open settings");
+                __atomic_store_n(&shared::area->viewRequest,shared::OpenSettings,__ATOMIC_RELEASE);
+            } else {
+                char url[16]={};
+                if(p.text(address,url,sizeof url) && !begins(url,plist::length(url),"videoplayback")) carWanted=1;
+            }
         }
         if(plist::length(t)==16 && !memcmp(t,"disableBluetooth",16)) {               // release.h
             letGo=1;
