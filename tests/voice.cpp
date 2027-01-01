@@ -24,7 +24,32 @@ static std::atomic<int> named_[4],stall{-1},opened_{-1}; static std::atomic<bool
 // The media output of the car takes only buffers at a multiple of four. More is asked for here, or it could be so by chance
 static int p_ok(HANDLE,Header *h,unsigned) { return (size_t)h->data&63 ? 11 : 0; } static int p_ok1(HANDLE) { return 0; }
 static std::vector<Header*> line; static void player() { for(;;) { Header *h=0; { std::lock_guard<std::mutex> l(hm); if(!line.empty()) { h=line[0]; line.erase(line.begin()); heard.insert(heard.end(),(short*)h->data,(short*)(h->data+h->length)); } } Sleep(h && h->length==960 ? 20 : 10); if(h) __atomic_fetch_or(&h->flags,Done,__ATOMIC_RELEASE); } }
-static std::vector<Header*> held; static int p_write(HANDLE,Header *h,unsigned) { std::lock_guard<std::mutex> l(hm); if(stall>=0 && opened_==stall) { held.push_back(h); return 0; } line.push_back(h); return 0; }
+static std::vector<Header*> held;
+static std::atomic<bool> failMediaCleanup{false},mediaCleanupFailed{false};
+static Header *failedHeader;
+static std::vector<short> failedSamples;
+static int p_prepare(HANDLE h,Header *b,unsigned n) {
+    if(failMediaCleanup && opened_!=0) {
+        std::lock_guard<std::mutex> l(hm);
+        for(auto *heldHeader:held) {
+            assert(b!=heldHeader && b->data!=heldHeader->data);
+        }
+    }
+    return p_ok(h,b,n);
+}
+static int p_unprepare(HANDLE h,Header *b,unsigned n) {
+    if(failMediaCleanup && opened_==0) {
+        std::lock_guard<std::mutex> l(hm);
+        if(std::find(held.begin(),held.end(),b)!=held.end()) {
+            failedHeader=b;
+            failedSamples.assign((short*)b->data,(short*)(b->data+b->length));
+            mediaCleanupFailed=true;
+            return 33;                                    // WAVERR_STILLPLAYING
+        }
+    }
+    return p_ok(h,b,n);
+}
+static int p_write(HANDLE,Header *h,unsigned) { std::lock_guard<std::mutex> l(hm); if(stall>=0 && opened_==stall) { held.push_back(h); return 0; } line.push_back(h); return 0; }
 static std::string orders; static std::atomic<unsigned> micRate_{16000}; static int r_message(HANDLE h,unsigned what,DWORD v,DWORD) { assert(h==(HANDLE)10); char b[20]; snprintf(b,20,"%x:%u ",what,(unsigned)v); std::lock_guard<std::mutex> l(m); orders+=b; return 0; }
 static std::vector<Header*> empty_; static int r_open(HANDLE *h,unsigned d,const Format *f,DWORD,DWORD,DWORD) { assert(d==10 && f->rate==(area->sound[0].call ? 24000 : 16000) && f->channels==1); micRate_=f->rate; *h=(HANDLE)4; return 0; } static int r_add(HANDLE,Header *h,unsigned) { std::lock_guard<std::mutex> l(hm); empty_.push_back(h); return 0; } static int r_reset(HANDLE) { std::lock_guard<std::mutex> l(hm); empty_.clear(); return 0; }
 static void recorder() { int at=0; for(;;) { Sleep(20); std::lock_guard<std::mutex> l(hm); if(empty_.empty()) continue; auto h=empty_[0]; empty_.erase(empty_.begin()); for(unsigned i=0;i<h->length/2;i++) ((short*)h->data)[i]=(short)(8000*sin(2*M_PI*400*at++/micRate_)*micLoud/8000); h->recorded=h->length; __atomic_fetch_or(&h->flags,Done,__ATOMIC_RELEASE); } }
@@ -37,15 +62,77 @@ static void *i_me() { return process; } static void i_make(void*) { assert(0); }
 static int i_receive(void*,unsigned char *to,unsigned,unsigned *got,unsigned ms) { if(messages) { --messages; memset(to,7,60); *got=60; return 0; } Sleep(ms); return 3; }
 static unsigned w_count() { return 4; } static int w_about(unsigned i,void *to,unsigned size) { assert(size==84); const wchar_t *n[]={L"Compress Audio Output",L"RG Output",L"Voice Output",L"RG Output2"}; wcscpy((wchar_t*)((char*)to+8),n[i]); return 0; }
 static void *ipi(const std::wstring &s) { if(s.find(L"JEGGGF")!=s.npos) return (void*)i_statusTo; const std::pair<const wchar_t*,void*> f[]={{L"GetSoundOutStatus",(void*)i_status},{L"GetInstance@IPI",(void*)i_me},{L"??_FIPI",(void*)i_make},{L"??0NProc",(void*)i_queue},{L"?Create@NProc",(void*)i_create},{L"?ReceiveMsg",(void*)i_receive}}; for(auto &x:f) if(s.find(x.first)!=s.npos) return x.second; return 0; }
-void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::wstring s=n; if(s==L"waveOutGetNumDevs") return (void*)w_count; if(s==L"waveInMessage") return (void*)r_message; if(s==L"waveOutGetDevCaps") return (void*)w_about; if(s.find(L"IPI")!=s.npos || s.find(L"NProc")!=s.npos) return radio ? ipi(s) : 0; const std::pair<const wchar_t*,void*> f[]={{L"GetInstance",(void*)it},{L"SetOnEvent",(void*)o_listen},{L"RequestAudioOutputE",(void*)o_ask},{L"ReleaseAudioOutputE",(void*)o_release},{L"ReportStopped",(void*)o_stop},{L"RequestAudioOutputI",(void*)o_info},{L"ReleaseAudioOutputI",(void*)o_give},{L"RequestAudioInputI",(void*)o_mic2},{L"ReleaseAudioInputI",(void*)o_micgive2},{L"RequestAudioInputE",(void*)o_mic},{L"ReleaseAudioInputE",(void*)o_micgive},{L"GetWaveDeviceId",(void*)o_dev},{L"RequestSetMute",(void*)o_mute},{L"RequestStartNoise",(void*)o_stop},{L"GetAudioPriority",(void*)o_prio},{L"waveOutOpen",(void*)p_open},{L"waveOutWrite",(void*)p_write},{L"waveInOpen",(void*)r_open},{L"waveInAddBuffer",(void*)r_add},{L"waveInReset",(void*)r_reset},{L"waveInStart",(void*)p_ok1},{L"Reset",(void*)p_ok1},{L"Close",(void*)p_ok1},{L"repare",(void*)p_ok}}; for(auto &x:f) if(s.find(x.first)!=s.npos) return x.second; return 0; }
+void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::wstring s=n; if(s==L"waveOutGetNumDevs") return (void*)w_count; if(s==L"waveInMessage") return (void*)r_message; if(s==L"waveOutGetDevCaps") return (void*)w_about; if(s.find(L"IPI")!=s.npos || s.find(L"NProc")!=s.npos) return radio ? ipi(s) : 0; const std::pair<const wchar_t*,void*> f[]={{L"GetInstance",(void*)it},{L"SetOnEvent",(void*)o_listen},{L"RequestAudioOutputE",(void*)o_ask},{L"ReleaseAudioOutputE",(void*)o_release},{L"ReportStopped",(void*)o_stop},{L"RequestAudioOutputI",(void*)o_info},{L"ReleaseAudioOutputI",(void*)o_give},{L"RequestAudioInputI",(void*)o_mic2},{L"ReleaseAudioInputI",(void*)o_micgive2},{L"RequestAudioInputE",(void*)o_mic},{L"ReleaseAudioInputE",(void*)o_micgive},{L"GetWaveDeviceId",(void*)o_dev},{L"RequestSetMute",(void*)o_mute},{L"RequestStartNoise",(void*)o_stop},{L"GetAudioPriority",(void*)o_prio},{L"waveOutOpen",(void*)p_open},{L"waveOutWrite",(void*)p_write},{L"waveOutPrepareHeader",(void*)p_prepare},{L"waveOutUnprepareHeader",(void*)p_unprepare},{L"waveInOpen",(void*)r_open},{L"waveInAddBuffer",(void*)r_add},{L"waveInReset",(void*)r_reset},{L"waveInStart",(void*)p_ok1},{L"Reset",(void*)p_ok1},{L"Close",(void*)p_ok1},{L"repare",(void*)p_ok}}; for(auto &x:f) if(s.find(x.first)!=s.npos) return x.second; return 0; }
 static void open(int i,unsigned kind,unsigned rate,unsigned channels) { auto &s=area->sound[i]; s.rate=rate; s.channels=channels; s.kind=kind; s.on=1; __atomic_add_fetch(&s.turn,1,__ATOMIC_RELEASE); }
 static void feed(int i,unsigned ms,double hz,int loud) { auto &s=area->sound[i]; const unsigned part=s.rate/100; for(unsigned t=0;t<ms;t+=10) { unsigned in=s.in; for(unsigned k=0;k<part;k++) for(unsigned c=0;c<s.channels;c++) { s.data[in%shared::Sound::Size]=(short)((c?-1:1)*loud*sin(2*M_PI*hz*((t/10)*part+k)/s.rate)); in++; } __atomic_store_n(&s.in,in,__ATOMIC_RELEASE); Sleep(10); } }
 static std::vector<short> since(size_t from) { std::lock_guard<std::mutex> l(hm); return std::vector<short>(heard.begin()+from,heard.end()); } static size_t mark() { std::lock_guard<std::mutex> l(hm); return heard.size(); }
 static double power(const std::vector<short> &v,double hz,int c) { double a=0,b=0; size_t n=v.size()/2; for(size_t i=0;i<n;i++) { a+=v[2*i+c]*cos(2*M_PI*hz*i/48000); b+=v[2*i+c]*sin(2*M_PI*hz*i/48000); } return n?2*sqrt(a*a+b*b)/n:0; }
+// The cleanup calls may fail even when no samples were submitted.
+static std::string cleanupCalls;
+static int prepareFail,unprepareFail,resetFail,closeFail,prepareCount,unprepareCount;
+static int cleanupPrepare(HANDLE,Header *h,unsigned) {
+    assert((size_t)h->data%64==0);
+    cleanupCalls+='P'; return ++prepareCount==prepareFail ? 1 : 0;
+}
+static int cleanupUnprepare(HANDLE,Header*,unsigned) {
+    cleanupCalls+='U'; return ++unprepareCount==unprepareFail ? 33 : 0;
+}
+static int cleanupReset(HANDLE) { cleanupCalls+='R'; return resetFail; }
+static int cleanupClose(HANDLE) { cleanupCalls+='C'; return closeFail; }
+static void cleanupTest() {
+    wPrepare=cleanupPrepare; wUnprepare=cleanupUnprepare; wReset=cleanupReset; wClose=cleanupClose;
+    auto test=[&](DWORD device,int pf,int uf,int rf,int cf,bool attempted,const char *expect,bool ok) {
+        prepareFail=pf; unprepareFail=uf; resetFail=rf; closeFail=cf;
+        cleanupCalls.clear(); prepareCount=unprepareCount=0;
+        OutputBuffers *b=outputFor(device);
+        assert(b);
+        HANDLE out=(HANDLE)1;
+        const unsigned n=prepareOutput(out,*b,Frames*4);
+        assert(n==(pf ? (unsigned)(pf-1) : Buffers));
+        assert(closeOutput(out,*b,n,attempted)==ok);
+        assert(cleanupCalls==expect && b->quarantined==!ok);
+        if(ok) assert(outputFor(device)==b);
+        else {
+            assert(!outputFor(device));                 // any playback path must skip this device
+            auto *other=outputFor(device+100);
+            assert(other && other!=b && other->header!=b->header && other->samples!=b->samples);
+        }
+    };
+    test(1,0,0,0,0,true, "PPPPPPRUUUUUUC",true);
+    test(2,1,0,0,0,false,"PC",true);
+    test(3,3,0,0,0,false,"PPPUUC",true);
+    test(4,0,0,1,0,true, "PPPPPPR",false);
+    test(5,0,2,0,0,true, "PPPPPPRUU",false);
+    test(6,0,0,0,33,true,"PPPPPPRUUUUUUC",false);
+    test(7,3,1,0,0,false,"PPPU",false);
+    // Exhausting the bounded quarantine refuses new output rather than recycling unsafe storage.
+    for(auto &b:outputs) b.quarantined=true;
+    assert(!outputFor(900));
+    fwprintf(stdout,L"Audio output cleanup: OK\n");
+}
+static void mediaCleanupTest() {
+    radio=true; lent::looked=false; area->routed=1; area->source=0x1015d;
+    failMediaCleanup=true; stall=0;
+    open(0,1,44100,2);
+    feed(0,2300,400,10000);
+    const size_t from=mark();
+    feed(0,500,400,10000);
+    assert(mediaCleanupFailed && opened_==1 && mediaBad && area->soundReady);
+    assert(power(since(from),400,0)>7000);               // fallback still plays
+    { std::lock_guard<std::mutex> l(hm);
+      assert(failedHeader && std::equal(failedSamples.begin(),failedSamples.end(),(short*)failedHeader->data)); }
+    area->sound[0].on=0; Sleep(1300);
+    const int previous=named_[0];
+    open(0,1,44100,2); feed(0,900,400,10000);
+    assert(named_[0]==previous && opened_==1);           // failed device is never reopened
+    fwprintf(stdout,L"Media cleanup fallback: OK\n"); fflush(stdout); _Exit(0);
+}
 static void lentTest(); static void mediaTest(); static void noticeTest(); static void endTest();
 int main(int n,char **v_) {
+    if(n>1 && !strcmp(v_[1],"cleanup")) { cleanupTest(); return 0; }
     area=new shared::Area(); if(n>1 && !strcmp(v_[1],"end")) { radio=true; area->borrowed=lent::Phone; area->soundError=2; } std::thread(player).detach(); std::thread(recorder).detach(); begin(); while(!area->soundReady) Sleep(10);
     if(n>1 && !strcmp(v_[1],"media")) mediaTest();
+    if(n>1 && !strcmp(v_[1],"media-cleanup")) mediaCleanupTest();
     if(n>1 && !strcmp(v_[1],"notice")) noticeTest();
     if(n>1 && !strcmp(v_[1],"end")) endTest();
     if(n>1) lentTest();
