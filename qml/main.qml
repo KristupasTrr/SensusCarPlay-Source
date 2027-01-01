@@ -501,7 +501,7 @@ Item {
             x: Math.floor((parent.width-width)/2); y: tileVideo ? videoY : 0
             width: tileVideo ? videoWidth : parent.width; height: tileVideo ? videoHeight : parent.height
             visible: !!playing && !settings && (big || !!tileVideo); z: 1; color: "black"
-            Text { anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
+            Text { visible: !resizeEnabled || !mainPictures; anchors.centerIn: parent; font.pixelSize: 26; color: secondary; text: "Waiting for CarPlay…" }
             // As Qt 5.1 has it. It says nothing of a finger that leaves while there are more than maximumTouchPoints,
             // so let them all in and choose here which two go to the phone.
             MultiPointTouchArea {
