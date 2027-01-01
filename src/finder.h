@@ -247,8 +247,8 @@ static DWORD run(void*) {
                 Sleep(1000);
             }
         }
-        // Keep initial discovery unchanged. After RECORD, space out recovery requests
-        // without giving up, even if the phone accepts but never becomes live.
+        // Keep initial discovery unchanged. After RECORD, ask as often for half a minute, then
+        // space out the requests without giving up, even if the phone accepts but never becomes live.
         const unsigned now=GetTickCount(), state=connectionState();
         const bool joined=(state&Transport)!=0, live=(state&Live)!=0;
         recovery.observe(now,live,joined,stage!=0);

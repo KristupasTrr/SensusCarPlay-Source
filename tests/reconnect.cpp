@@ -1,68 +1,74 @@
 #include "../src/reconnect.h"
 #include <cassert>
 #include <cstdio>
+#include <vector>
 using reconnect::Wired;
 
-int main() {
+// Asks whenever it may, as finder.h does every 100 ms, and returns when that was, in ms after `from`.
+static std::vector<unsigned> asks(Wired &r,unsigned from,unsigned ms,bool accepted) {
+    std::vector<unsigned> at;
+    for(unsigned t=0;t<ms;t+=100) {
+        r.observe(from+t,false,false,true);
+        if(r.mayAsk(from+t,true,false,false,false)) { r.attempted(from+t,accepted); at.push_back(t); }
+    }
+    return at;
+}
+static Wired ended(unsigned at) {                         // a session that ended then
     Wired r;
-    auto can=[&](unsigned t) { return r.mayAsk(t,true,false,false,false); };
-    r.observe(0,false,false,true);
-    assert(!can(10000));                         // First connection uses the existing policy.
-    r.observe(10000,true,true,true);
-    assert(!r.mayAsk(20000,true,true,true,false));
-    r.observe(11000,false,false,true);
-    assert(!can(13999));
-    assert(can(14000));
-    assert(!r.mayAsk(14000,true,false,false,true)); // Manual Stop wins.
-    assert(!r.mayAsk(14000,false,false,false,false));
-    r.attempted(14000,true);
-    assert(r.tries==1 && r.delay==8000);
-    assert(!can(21999) && can(22000));
-    r.observe(22000,false,true,true);            // Incomplete transport.
-    assert(!r.mayAsk(34000,true,true,false,false));
-    r.observe(23000,false,false,true);
-    assert(r.tries==1 && !can(25999) && can(26000));
-    r.attempted(26000,false);
-    assert(r.delay==8000);                        // A refusal does not shorten an accepted wait.
-
-    unsigned t=26000;
-    while(r.tries<Wired::BackoffSteps) {
-        t+=r.delay;
-        assert(can(t));
-        r.attempted(t,false);
-        assert(r.delay<=Wired::Ceiling);
+    r.observe(at-40000,true,true,true);
+    r.observe(at-100,true,true,true);
+    return r;
+}
+int main() {
+    {
+        Wired r;
+        r.observe(0,false,false,true);
+        assert(!r.mayAsk(10000,true,false,false,false));  // First connection uses the existing policy.
+        r.observe(10000,true,true,true);
+        assert(!r.mayAsk(20000,true,true,true,false));
+        r.observe(11000,false,false,true);
+        assert(!r.mayAsk(13999,true,false,false,false) && r.mayAsk(14000,true,false,false,false));
+        assert(!r.mayAsk(14000,true,false,false,true));   // Manual Stop wins.
+        assert(!r.mayAsk(14000,false,false,false,false));
     }
-    // Keep asking indefinitely at the capped delay; saturation avoids overflow.
-    assert(r.delay==Wired::Ceiling);
-    for(unsigned i=0;i<10000;i++) {
-        assert(!can(t+Wired::Ceiling-1) && can(t+Wired::Ceiling));
-        t+=Wired::Ceiling;
-        r.attempted(t,true);
-        assert(r.tries==Wired::BackoffSteps && r.delay==Wired::Ceiling);
+    for(unsigned start:{100000u,0xffffc000u,0xfffff000u}) {        // also where the clock begins anew
+        // Refused: every 1.5 s for half a minute, then 3, 6, 12, 24 and 30 s apart.
+        Wired r=ended(start);
+        auto at=asks(r,start,200000,false);
+        unsigned i=0;
+        assert(at[0]==3000);
+        for(;at[i]<33000;i++) assert(at[i+1]-at[i]==1500);
+        for(unsigned gap:{3000u,6000u,12000u,24000u,30000u,30000u}) { assert(at[i+1]-at[i]==gap); ++i; }
+        // Accepted, but it never joins: 8 s each time, then slower as well.
+        r=ended(start);
+        at=asks(r,start,200000,true);
+        const unsigned expect[]={3000,11000,19000,27000,35000,43000,51000,63000,87000,117000,147000,177000};
+        assert(at.size()==sizeof expect/sizeof *expect);
+        for(i=0;i<at.size();i++) assert(at[i]==expect[i]);
+        // It never gives up, and never asks more often than at the ceiling.
+        at=asks(r,start+200000,3000000,true);
+        assert(at.size()==100 && r.steps==Wired::BackoffSteps && r.delay==Wired::Ceiling);
+        // Unplugged for a moment: asked as soon as it is back, and quickly again.
+        unsigned t=start+3200000;
+        r.observe(t,false,false,false);
+        at=asks(r,t+1000,20000,false);
+        assert(at.size()>10 && at[0]==0 && at[1]==1500);
     }
-    assert(!r.mayAsk(t+Wired::Ceiling,true,false,false,true)); // Stop even at the ceiling.
-    r.observe(t+1000,true,true,true);            // Short-lived RECORD does not reset the backoff.
-    r.observe(t+2000,false,false,true);
-    assert(r.tries==Wired::BackoffSteps && !can(t+6000) && can(t+Wired::Ceiling));
-    r.observe(t+7000,false,false,false);
-    r.observe(t+9000,false,false,true);           // Brief DNS disappearance does not reset.
-    assert(r.tries==Wired::BackoffSteps);
-    r.observe(t+10000,false,false,false);
-    r.observe(t+20000,false,false,true);          // Sustained disappearance permits a new round.
-    assert(r.tries==0 && !can(t+22999) && can(t+23000));
-    r.attempted(t+23000,false);
-    r.observe(t+24000,true,true,true);
-    r.observe(t+53999,true,true,true);
-    assert(r.tries==1);
-    r.observe(t+54000,true,true,true);
-    assert(r.tries==0);
-    r.observe(t+55000,false,false,true);
-    assert(can(t+58000));
-
-    Wired wrap;
-    wrap.observe(0xfffff000u,true,true,true);
-    wrap.observe(0xffffff00u,false,false,true);
-    assert(!wrap.mayAsk(0x00000000u,true,false,false,false));
-    assert(wrap.mayAsk(0xffffff00u+Wired::Settle,true,false,false,false));
+    {
+        // A short session or an incomplete transport does not start the quick part anew, a lasting one does.
+        Wired r=ended(100000);
+        asks(r,100000,200000,false);
+        unsigned t=300000;
+        const unsigned last=r.lastAsk;
+        r.observe(t,false,true,true); r.observe(t+500,true,true,true); r.observe(t+1000,false,false,true);
+        assert(r.steps==Wired::BackoffSteps && !r.mayAsk(last+Wired::Ceiling-1,true,false,false,false));
+        r.observe(t+40000,true,true,true); r.observe(t+69999,true,true,true); assert(r.steps);
+        r.observe(t+70000,true,true,true); assert(!r.steps && !r.asked);
+        // Unplugged while the connection is still seen: the phone is back before it has settled.
+        asks(r,t+71000,100000,false); assert(r.steps);
+        t+=171000;
+        r.observe(t,false,true,false); r.observe(t+500,false,true,true); r.observe(t+1000,false,false,true);
+        assert(!r.mayAsk(t+3999,true,false,false,false) && r.mayAsk(t+4000,true,false,false,false));
+    }
     std::puts("wired reconnect policy: passed");
 }
