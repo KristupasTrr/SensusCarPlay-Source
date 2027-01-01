@@ -6,6 +6,13 @@
  * written anew. No Volvo files and no Qt headers are needed to build it. It is the host of apps/slint-showcase without
  * the drawing. */
 #include "qt51.h"
+// Read the same integer declarations as the Qt 5.1 script import.
+namespace action {
+#define var constexpr int
+#include "../qml/actions.js"
+#undef var
+}
+
 enum { SCREEN_W = 768, SCREEN_H = 1024 };
 
 void operator delete(void *) noexcept {}                 /* Qt objects here live as long as the process */
@@ -226,11 +233,13 @@ public:
     hw::tile.put(tile);
     set("tileVideo",tile);
   }
+  bool settings=false, settingsPending=false;
   void watch() {
     const unsigned confirmed=currentArea();
     const bool tile=last.state==TILE && confirmed==shared::Tile;
     const bool live=shared::area && running==1 && shown && shared::area->status.now && !hw::ended.get() && !hw::broken.get();
-    const auto video=shared::mainVideo(!live ? shared::Hidden : last.state==TILE ? shared::Tile : shared::Whole,confirmed);
+    auto video=shared::mainVideo(!live ? shared::Hidden : last.state==TILE ? shared::Tile : shared::Whole,confirmed);
+    if(settings) video.show=false;                       // keep decoding behind the settings, without drawing or sending touches
     // How much of the picture is shown, and what a touch at the right edge stands for. A phone without areas uses all of it
     const int across=tile || (shared::area && shared::area->status.mainWidth==shared::Canvas && shared::area->across==shared::Canvas) ? shared::Canvas : shared::MainWidth;
     if(across!=touchWide) { touchWide=across; hw::across.put(across); set("touchWide",across); }
@@ -260,7 +269,7 @@ public:
       const bool serving=shared::area && shared::area->serving && (int)(now-shared::area->serving)<5000;
       const int how=boot::opened(g_base,g_dir,serving);
       set("autoStart",how==1); set("autoFailed",how==2 ? 2 : 0);
-      if(how==1 && !running && blue!=1) { ihu_log(L"[host] start with the car: listening for the phone"); onProbe(1); }
+      if(how==1 && !running && blue!=1) { ihu_log(L"[host] start with the car: listening for the phone"); onProbe(action::Connect); }
     }
     if(!shared::area) return;
     const bool with=running==1 && shared::area->status.now;
@@ -268,7 +277,17 @@ public:
       if(dynamic()) { whole.there(); whole.cameAt=0; }
       else whole.came(now);
     }
-    if(__atomic_exchange_n(&shared::area->expand,0u,__ATOMIC_ACQ_REL) && dynamic() && shown && last.state==TILE) onFull();
+    const unsigned request=__atomic_exchange_n(&shared::area->viewRequest,0u,__ATOMIC_ACQ_REL);
+    if(request && shown && with) {
+      settingsPending=request==shared::OpenSettings;
+      if(last.state==TILE && dynamic()) onFull();
+    }
+    // Wait for the radio to expand a live tile and for QML to know the phone is connected.
+    if(!shown || !with || (last.state==TILE && !whole.left && !whole.moving)) settingsPending=false;
+    if(settingsPending && last.state==FULL && seen.now) {
+      settingsPending=false;
+      set("page",1);
+    }
     phone=with;
     const unsigned asks=shared::area->wantFull;
     if(asks!=fullSeen) {
@@ -281,48 +300,49 @@ public:
   void showMap() { static const char *const names[]={"mapView","mapSide","mapEta","mapSize","mapZoom","mapSong"}; for(unsigned i=0;i<cluster::Count;i++) set(names[i],(int)cluster::now[i]); }
   void showLibraries() { set("libraryDone",(int)libraries::done); set("libraryCount",(int)libraries::count); set("libraryKept",(int)libraries::kept); set("libraryCopying",(int)libraries::copying); set("libraries",(int)libraries::state); }
   void onProbe(int what) {
-    if(what>=0x1000000) { if(shared::area && watching.get() && currentArea()!=shared::Unknown) shared::touch((unsigned)what&0xffffff); return; }
+    if(what>=action::Touch) { if(shared::area && watching.get() && currentArea()!=shared::Unknown) shared::touch((unsigned)what&0xffffff); return; }
+    if(what==action::ShowSettings || what==action::HideSettings) { settings=what==action::ShowSettings; watch(); return; }
     if(libraries::state==libraries::Working || saver::state) return;
-    if(what==6) { if(running!=1 && blue!=1) { libraries::start(g_base); showLibraries(); } return; }
-    if(what==7 || what==8) {
-      const bool done=boot::set(g_base,g_dir,what==7),now=boot::wanted(g_base);
+    if(what==action::CopyPrograms) { if(running!=1 && blue!=1) { libraries::start(g_base); showLibraries(); } return; }
+    if(what==action::EnableAutoStart || what==action::DisableAutoStart) {
+      const bool done=boot::set(g_base,g_dir,what==action::EnableAutoStart),now=boot::wanted(g_base);
       ihu_log(L"[host] start with the car: %s%s",now ? L"on" : L"off",done ? L"" : L", it could not be changed");
       set("autoStart",now); set("autoFailed",!done); autoAt=0;
-      if(what==7 && done && running!=1 && blue!=1) onProbe(1);      // from now on, not only from the next start
+      if(what==action::EnableAutoStart && done && running!=1 && blue!=1) onProbe(action::Connect);      // from now on, not only from the next start
       return;
     }
-    if(what==11 || what==12) {
+    if(what==action::EnableLiveTile || what==action::DisableLiveTile) {
       if(running==1 || blue==1) return;
       const wchar_t *file=boot::in(g_base,L"tile-video");
-      if(what==11) boot::put(file,1); else DeleteFileW(file);
+      if(what==action::EnableLiveTile) boot::put(file,1); else DeleteFileW(file);
       set("resizeEnabled",boot::there(file));
       return;
     }
-    if(what>=0x100) {
-      // What the driver display shows (cluster.h): 256, 16 for each setting, and what was chosen
-      const unsigned k=(what-0x100)>>4,v=what&15;
+    if(what>=action::DriverDisplay) {
+      // What the driver display shows (cluster.h): 16 codes for each setting, starting with View
+      const unsigned k=(what-action::DriverDisplay)>>4,v=what&15;
       ihu_log(L"[host] driver display, setting %u: %u, %s",k,v,cluster::set(k,v) ? L"kept" : L"NOT kept");
       showMap();
       return;
     }
-    if(what==9 || what==10) {
+    if(what==action::MediaOutput || what==action::LegacyOutput) {
       // The way music is played (voice.h), kept for the next start
       const wchar_t *file=boot::in(g_base,L"music-old");
-      if(what==10) boot::put(file,4); else DeleteFileW(file);
+      if(what==action::LegacyOutput) boot::put(file,4); else DeleteFileW(file);
       voice::old=boot::there(file);
       ihu_log(L"[host] music goes %s",voice::old ? L"the old way" : L"to the output for media");
       set("oldMusic",voice::old);
       return;
     }
-    if(what==2) { set("exported",saver::start() ? 4 : 3); return; }     // 4: it goes on
-    if(what==3) { if(shared::area) shared::area->stop=1; return; }
-    if(what==5) {
+    if(what==action::SaveReport) { set("exported",saver::start() ? 4 : 3); return; }     // 4: it goes on
+    if(what==action::Stop) { if(shared::area) shared::area->stop=1; return; }
+    if(what==action::WirelessTest) {
       if(!shared::area) return;
       if(blue==1) { shared::area->blue.stop=1; return; }
       if(running==1) return;
     }
     if(blue==1) return;
-    if(what==4) {
+    if(what==action::ClearData) {
       // Not while a receiver works, also one that this app has not noticed yet.
       if(running==1 || (!running && shared::area && shared::area->status.step && shared::area->status.step!=check::StepDone)) return;
       ihu_log_end();
@@ -333,8 +353,8 @@ public:
       set("wiped",left ? 2 : 1);
       return;
     }
-    if((what!=1 && what!=5) || running==1) return;
-    const bool air=what==5;
+    if((what!=action::Connect && what!=action::WirelessTest) || running==1) return;
+    const bool air=what==action::WirelessTest;
     set("wiped",0); blue=0; set("blue",0);
     wchar_t path[320];
     if(!shared::area) { state(4); return; }

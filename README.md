@@ -51,7 +51,8 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Sound after the phone is connected again | works |
 | Start with the car | works in the car (1.0.6): see [boot.h](src/boot.h) |
 | Play, next and previous buttons of the car | work in the car, with 0.17.0 also while CarPlay is the source |
-| Other cars and IHU versions | not tried |
+| IHU 3.1 | reported working in three cars: [#27](https://github.com/klusekP/SensusCarPlay-Source/issues/27), [#57](https://github.com/klusekP/SensusCarPlay-Source/issues/57) and an XC90 of 2018 |
+| IHU 3.0 | not tried |
 
 Calls and the place of the map were confirmed in the car with 0.21.0. The Bluetooth part of the wireless test was tried up to 0.11.1.
 
@@ -61,7 +62,9 @@ Calls and the place of the map were confirmed in the car with 0.21.0. The Blueto
 2. Unlock the iPhone, plug it in with a cable and allow CarPlay.
 3. To end it, tap **Stop** and plug the iPhone in again: the car's own CarPlay is back. If not, restart the head unit.
 
-The gear at the top right, there while no iPhone is connected, opens the settings.
+Tap **SensusCarPlay** on the CarPlay Home screen to open **Settings**. From the live tile, the app opens on the full screen first.
+Use the car’s physical Home button to return to Sensus.
+Tap **Done** to return to CarPlay without disconnecting. With no iPhone connected, tap **Settings** at the top right.
 
 The tab **Test** shows how far the connection came. **Save to USB** writes the report (`odbiornik.txt`, Polish for "receiver") to a stick. **Clear data** deletes everything the app has
 stored, also the keys of paired phones.
