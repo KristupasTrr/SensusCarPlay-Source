@@ -98,8 +98,18 @@ CarPlay stays visible and usable in the open tile on the home screen, and not on
 
 ### The map on the driver display
 
-The size of the directions, the zoom of the map, the arrival time, the speed limit sign and what else is shown on the driver display are chosen in
-**Settings → Driver display**, most of it also while CarPlay is on. [What each of them does](docs/driver-display.md).
+What is shown there is chosen in **Settings → Driver display**, most of it also while CarPlay is on. [What each of them does](docs/driver-display.md).
+
+- the map with or without the next turn, the next turn alone, or what is playing
+- where the directions stand, how large they are, and how far the map is zoomed
+- the arrival time, on the map or under it with the next turn and its lanes
+- the speed limit sign, the compass, and the notice of a new song
+
+### Steering wheel on the right
+
+**Settings → General → Steering wheel** tells the iPhone on which side the driver sits. Choose it before the iPhone is connected.
+
+[All the settings](docs/settings.md)
 
 ## How we made it
 

@@ -193,6 +193,8 @@ LIVI leaves this way alone on a cable. If the phone does not answer there within
 
 The lanes come over the same way (`5204`, and with the route which of them counts just now). [lanes.h](../src/lanes.h) makes a PNG of them, as the display takes one in the fifth line of its directions.
 
+The other choices are in what the phone reads when it connects (`/info`): the side of the steering wheel is `rightHandDrive`, **Text size** changes the millimetres of the display, **Map content** its `safeArea`. The compass, the arrival time and the sign are parts of the map's address, which can be sent anew at any time.
+
 **Now playing** in place of the map is `nowplaying://`, which the iPhone names among the addresses for this display (luka-dev/mib2q-carplay-rgi). The session still begins with a map and asks for it right after, as an address the iPhone does not know might leave the display black.
 
 **The place under the map** ([under.h](../src/under.h)). Where the car's navigation writes "Position" and the street, the HMI calls a function of `DIMManager.exe` through
