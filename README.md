@@ -61,7 +61,9 @@ Calls and the place of the map were confirmed in the car with 0.21.0. The Blueto
 2. Unlock the iPhone, plug it in with a cable and allow CarPlay.
 3. To end it, tap **Stop** and plug the iPhone in again: the car's own CarPlay is back. If not, restart the head unit.
 
-The gear at the top right, there while no iPhone is connected, opens the settings.
+Tap **SensusCarPlay** on the CarPlay Home screen to open **Settings**. From the live tile, the app opens on the full screen first.
+Use the car’s physical Home button to return to Sensus.
+Tap **Done** to return to CarPlay without disconnecting. With no iPhone connected, tap **Settings** at the top right.
 
 The tab **Test** shows how far the connection came. **Save to USB** writes the report (`odbiornik.txt`, Polish for "receiver") to a stick. **Clear data** deletes everything the app has
 stored, also the keys of paired phones.
