@@ -45,6 +45,16 @@ of two displays:
 
 With that address the phone chooses the driver display's content itself. Google Maps brings its own picture there, with its information.
 
+**Day and night** ([night.h](../src/night.h)). As in SensusAndroidAutoPlus, the window reads the first word of
+`QVICIFCarSignal::GetInfo()` once a second. It can already say day (1) or night (2) while the general update notification
+is still waiting for other signals. The first reading counts at once. Until then, the receiver can use the radio's stored
+night mode, even when it starts before the window. A manual choice in `data\theme` takes precedence and survives Clear data.
+
+Both displays report the current theme in `/info`. After RECORD and whenever the theme changes, the receiver follows
+[LIVI](https://github.com/f-io/LIVI/blob/3fc3df441745535061249e5487ababaa4c39f4b5/native/crates/livi-cp/src/stack/events.rs#L110-L149).
+It sends `setNightMode` for the main map and `uiAppearanceUpdate` to each display. The driver display also gets
+`mapAppearanceUpdate` with its own UUID so the navigation app can redraw the map during the session.
+
 ## 4. The pictures
 
 [decoder.h](../src/decoder.h), [paint.h](../src/paint.h)
@@ -89,7 +99,19 @@ old way. "Music output" in the tab Test chooses the old way by hand (the file `d
 
 For navigation prompts the radio's own CarPlay offers the iPhone 44.1 and 48 kHz only. The iPhone takes the lowest format it is offered, so an app that also offers 8 kHz gets the
 quality of a telephone call. The iPhone sends `duckAudio` with a time and a level in decibels before a prompt, and `unduckAudio` after it. The factory CarPlay
-hands both to `GetSoundOutStatus` with the kind `0x13` and speaks on "RG Output2"; the radio then turns down what it plays and does not mute it.
+can request a notice with `GetSoundOutStatus` (kind `0x13`) and speaks on "RG Output2".
+
+While the phone plays music on the media output, the app keeps stream 100 there and sends stream 101 to "RG Output2" for each prompt.
+This gives the car separate audio to adjust with the volume knob. Music keeps playing while the app waits for the notice.
+The radio lowers the current source, including FM, by the amount requested with the notice.
+Releasing the notice alone can leave the source quiet on IHU 3.2. [restore.h](../src/restore.h) sends one request to clear
+the attenuation after release. It runs on its own thread so a slow reply cannot interrupt playback.
+The phone can send silence between prompts, so the app releases the notice after speech and ducking end, even if stream 101 stays open.
+If `unduckAudio` is lost, two seconds of silence are enough to start bringing the music back.
+If the radio cannot restore the level, the notice fails or the output stalls, the app mixes directions into CarPlay music and lowers it locally.
+After two consecutive failures the app mixes subsequent prompts immediately. A successful prompt clears the count.
+Reconnecting the phone or restarting the receiver enables separate output again. Restarting an audio stream alone keeps the count.
+The old music output still uses that mix because it already holds the radio's short sound request.
 
 While CarPlay is the source, the radio hands the buttons for next, previous and play only to its own CarPlay; to the app comes no key at all (seen in the
 car with 0.16.0). Since 0.17.0 they are read along where the radio's programs call each other (`src/wheel.h`). The radio's own CarPlay also tells
@@ -130,7 +152,9 @@ that we know; otherwise everything is as described above. 1.0.9 refused the tabl
 **Two fingers** (since 1.0.14, [session.h](../src/session.h)). The touch HID the phone is given (after info.rs of LIVI) describes two fingers; the QML passes up to two touch points, each with its place and whether it is down, through shared memory (`x | y<<10 | down<<20 | id<<23`). The session keeps both and sends one report of both whenever either changes, so the phone can zoom and turn the map as it does in a factory CarPlay. 1.0.13 only counted how many the screen notices (the car reported two).
 The radio has Qt 5.1, and one property it does not know keeps the whole screen from loading: 1.0.14 had `mouseEnabled`, from Qt 5.3. [tests/qml51.py](../tests/qml51.py) compares the QML with what 5.1.1 has, and [problem.qml](../qml/problem.qml) is shown if it does not load all the same.
 
-**The car's icon** (since 1.0.12, [home.h](../src/home.h); not tried in the car yet). iOS shows an icon of the car among its apps and sends `requestUI` when it is touched. The app then tells the HMI of the car's Home button, with `NotifyRmtCtlEvent` of `IPILib.dll`: its number, and 0 when it is let go. The number is read from the HMI's table `keyTable` in `\windows\initDB.dat`, where Home is called `cancel`. If the table is not as known, nothing is pressed.
+**The SensusCarPlay icon** ([session.h](../src/session.h)). iOS sends `requestUI` without a URL when the icon is tapped. The receiver asks the window to open Settings. In the live tile the window first asks for the whole screen. Video keeps decoding while Settings is open. **Done** brings the picture back.
+
+**Home** ([home.h](../src/home.h)). The dock can still ask to go Home with `requestViewArea`. The app then tells the HMI of the car's Home button, with `NotifyRmtCtlEvent` of `IPILib.dll`: its number, and 0 when it is let go. The number is read from the HMI's table `keyTable` in `\windows\initDB.dat`, where Home is called `cancel`. If the table is not as known, nothing is pressed.
 
 **Calls** (since 0.21.0 as the radio's own CarPlay has them; they work in the car, a V90CC with IHU 3.2). The iPhone is offered 8, 16 and 24 kHz only: with 32 kHz, which it chose before,
 the "Voice Output" refused the format, took 48 kHz instead and then stopped after a second. The radio is asked for its sound (kind `0x11`), the microphone's driver is told of the
