@@ -27,6 +27,9 @@ int main() {
     disk.clear(); read(); assert(set(Song,3) && one(Song)==Silent && usual() && url()==first); now[Song]=0; assert(one(Song)==Silent); read(); assert(now[Song]==Silent && set(Song,0) && !one(Song));
     // Up to 1.0.21 it could stand there all the time: now only when it changes
     for(const char *old:{"AABAFB","AABAFC"}) { disk[L"\\a\\data\\map-view"]=old; read(); assert(!now[Song] && !one(Song) && usual()); }
+    // The sign with the speed limit: a file without it counts, and the phone is told of it
+    disk.clear(); read(); assert(!now[Limit] && set(Limit,1) && !usual() && std::string(url()).find("&showSpeedLimit=yes")!=std::string::npos && set(Limit,2) && std::string(url())=="maps:/car/instrumentcluster?showCompass=no&showETA=yes&showSpeedLimit=no" && !set(Limit,3) && one(Limit)==2);
+    disk[L"\\a\\data\\map-view"]="AABAFD"; read(); assert(!now[Limit] && now[Song]==Silent && usual());
     // The arrival time under the map: then the phone draws none
     disk.clear(); read(); assert(set(Song,3) && set(Eta,Below) && one(Song)==Silent && one(Eta)==Below && !set(Eta,3) && std::string(url()).find("showETA=no")!=std::string::npos && !usual()); disk.clear(); read();
     // The zoom: nothing before the first picture, then slowly, again in the next session, also when the clock of the radio starts over

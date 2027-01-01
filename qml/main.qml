@@ -120,6 +120,7 @@ Item {
     property int mapSize: 0
     property int mapZoom: 5
     property int mapSong: 0
+    property int mapLimit: 0
     // The driver display only (only.h): 1 it is chosen; held: CarPlay is kept off this screen now
     property int mapOnly: 0
     property int held: 0
@@ -375,10 +376,15 @@ Item {
             text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
         }
         // ---- the map on the driver display. Each setting has room for 16 choices
-        Item {
+        Flickable {
+            id: mapList; objectName: "mapList"
             visible: big && page===3
             x: 32; y: 194; width: parent.width-64; height: parent.height-194
+            clip: true; contentWidth: width; contentHeight: mapColumn.height+32
+            flickableDirection: Flickable.VerticalFlick; boundsBehavior: Flickable.StopAtBounds
+            onVisibleChanged: contentY=0
             Column {
+                id: mapColumn
                 width: parent.width; spacing: 8
                 Repeater {
                     model: 3
@@ -441,6 +447,21 @@ Item {
                     }
                 }
                 Rectangle {
+                    objectName: "mapLimit"
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Speed limit sign" }
+                    Repeater {
+                        model: [2,0,1]
+                        Rectangle {
+                            objectName: "map6"+modelData
+                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
+                            color: mapLimit===modelData ? "#076bdf" : limitTap.pressed ? "#39393d" : "#2c2c30"
+                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapLimit===modelData; color: "white"; text: ["Off","Auto","On"][index] }
+                            MouseArea { id: limitTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.SpeedLimit+modelData) }
+                        }
+                    }
+                }
+                Rectangle {
                     objectName: "mapSong"
                     width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Song under the map" }
@@ -458,9 +479,16 @@ Item {
                 Text {
                     objectName: "mapWords"
                     x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
-                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom and gives no directions for under the map."
+                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom and gives no directions for under the map. Speed limit sign: Auto leaves it to the iPhone. It is up to the navigation app whether there is one."
                 }
             }
+        }
+        // How far the list is: it goes on below
+        Rectangle {
+            objectName: "mapBar"
+            visible: mapList.visible && mapList.contentHeight>mapList.height
+            x: parent.width-18; width: 6; radius: 3; color: "#85858f"
+            y: mapList.y+mapList.visibleArea.yPosition*(mapList.height-16); height: mapList.visibleArea.heightRatio*(mapList.height-16)
         }
         // ---- the test: how far it has come, and the reports
         Item {

@@ -34,6 +34,7 @@ var MapEta = DriverDisplay + 2*16;
 var MapSize = DriverDisplay + 3*16;
 var MapZoom = DriverDisplay + 4*16;
 var Song = DriverDisplay + 5*16;
+var SpeedLimit = DriverDisplay + 6*16;
 
 // The low 24 bits carry one finger report.
 var Touch = 0x1000000;

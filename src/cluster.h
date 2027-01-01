@@ -5,19 +5,19 @@
 // harman-f/mhi2_altscreen_carplay have found out. Apple Maps and Google Maps follow the zoom, Waze does not.
 namespace cluster {
 // Eta: 0 no arrival time, 1 the phone draws it on the map, 2 it stands under the map with the next turn (guide.h, under.h)
-enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Silent=3, Count=6, Middle=5, Below=2 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0
-static const unsigned char Most[Count]={2,3,2,2,10,3},Usual[Count]={0,0,1,0,Middle,0};
-static unsigned char now[Count]={0,0,1,0,Middle,0};
+enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Limit=6, Silent=3, Count=7, Middle=5, Below=2 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0. Limit: the sign with the speed limit on the phone's map, 0 as it is set in the phone, 1 on, 2 off
+static const unsigned char Most[Count]={2,3,2,2,10,3,2},Usual[Count]={0,0,1,0,Middle,0,0};
+static unsigned char now[Count]={0,0,1,0,Middle,0,0};
 static const wchar_t *home;                               // our folder in the radio; none: the usual
 static const wchar_t *file() { static wchar_t w[340]; wsprintfW(w,L"%sdata\\map-view",home); return w; }
-static bool usual() { for(unsigned i=0;i<Song;i++) if(now[i]!=Usual[i]) return false; return true; }
+static bool usual() { for(unsigned i=0;i<Count;i++) if(i!=Song && now[i]!=Usual[i]) return false; return true; }
 static void load(unsigned char (&to)[Count]) {
     for(unsigned i=0;i<Count;i++) to[i]=Usual[i];
     if(!home) return;
     HANDLE h=CreateFileW(file(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0);
     if(h==INVALID_HANDLE_VALUE) return;
     unsigned char got[Count]; DWORD n=0;
-    const bool ok=ReadFile(h,got,Count,&n,0) && n>=Song;    // before 1.0.20 there was no Song
+    const bool ok=ReadFile(h,got,Count,&n,0) && n>=Song;    // before 1.0.20 there was no Song, and up to 1.0.21 no Limit
     CloseHandle(h);
     for(unsigned i=0;ok && i<n;i++) if(got[i]>='A' && got[i]-'A'<=(int)Most[i]) to[i]=(unsigned char)(got[i]-'A');
     if(to[Song]!=Silent) to[Song]=0;
@@ -44,9 +44,9 @@ static unsigned width() { static const unsigned short w[]={640,720,800}; return 
 static unsigned of(unsigned v) { return (v*width()+320)/640; }
 static const char *url() {
     static char all[160];
-    static const char *const view[]={"","/map","/instructioncard"},*const side[]={"","&maneuverLayout=leftAligned","&maneuverLayout=rightAligned","&maneuverLayout=topAligned"};
+    static const char *const view[]={"","/map","/instructioncard"},*const limit[]={"user","yes","no"},*const side[]={"","&maneuverLayout=leftAligned","&maneuverLayout=rightAligned","&maneuverLayout=topAligned"};
     unsigned n=0;
-    const char *const parts[]={"maps:/car/instrumentcluster",view[now[View]],"?showCompass=no&showETA=",now[Eta]==1 ? "yes" : "no","&showSpeedLimit=user",now[View] ? "" : side[now[Side]]};
+    const char *const parts[]={"maps:/car/instrumentcluster",view[now[View]],"?showCompass=no&showETA=",now[Eta]==1 ? "yes" : "no","&showSpeedLimit=",limit[now[Limit]],now[View] ? "" : side[now[Side]]};
     for(const char *part:parts) while(*part) all[n++]=*part++;
     all[n]=0;
     return all;

@@ -139,17 +139,29 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             for k in range(3):
                 segment, reference = find(root, 'theme'+str(k)), find(root, 'map0'+str(k))
                 assert segment.mapToItem(reference, QPointF()) == QPointF() and segment.size() == reference.size()
-            words = find(root, 'mapWords'); assert words.mapToItem(root, QPointF(0, words.height())).y() <= 56+856-12, words.mapToItem(root, QPointF(0, words.height()))
+            # The list goes on below: a finger moves it, and presses nothing on its way; each page begins at its top
+            flick, words, bar = find(root, 'mapList'), find(root, 'mapWords'), find(root, 'mapBar'); calls.clear()
+            most = flick.property('contentHeight')-flick.height(); assert most > 0 and bar.isVisible() and not flick.property('contentY') and flick.y()+flick.height() == 856
+            top = bar.y(); b = find(root, 'map01'); a = b.mapToItem(root, QPointF(b.width()/2, b.height()/2)).toPoint()+QPoint(0, 400)
+            QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, a)
+            for k in range(1, 21): QTest.mouseMove(view, a-QPoint(0, 20*k)); QTest.qWait(5)
+            QTest.qWait(150); QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, a-QPoint(0, 400)); QTest.qWait(300)
+            assert abs(flick.property('contentY')-most) < 1 and not calls and bar.y() > top and bar.y()+bar.height() <= 856, (flick.property('contentY'), most, calls)
+            assert words.mapToItem(root, QPointF(0, words.height())).y() <= 56+856-12
+            if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-below.png'))
+            press('tab0'); press('tab2'); QTest.qWait(20); assert not flick.property('contentY')
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
             calls.clear()
-            for setting, all_ in ((0, (0, 1, 2)), (1, (0, 1, 2, 3)), (3, (0, 1, 2)), (2, (0, 1, 2)), (5, (0, 3))):
+            for setting, all_ in ((0, (0, 1, 2)), (1, (0, 1, 2, 3)), (3, (0, 1, 2)), (2, (0, 1, 2)), (6, (0, 1, 2)), (5, (0, 3))):
+                flick.setProperty('contentY', most if setting > 4 else 0)
                 for k in all_:
                     b = find(root, f'map{setting}{k}'); assert b.childItems()[0].property('paintedWidth') < b.width()-8, (setting, k); press(f'map{setting}{k}')
-            press('zoom0'); press('zoom1')
+            flick.setProperty('contentY', 0); press('zoom0'); press('zoom1')
             assert calls == [action.MapView, action.MapView+1, action.MapView+2,
                              action.MapSide, action.MapSide+1, action.MapSide+2, action.MapSide+3,
                              action.MapSize, action.MapSize+1, action.MapSize+2,
                              action.MapEta, action.MapEta+1, action.MapEta+2,
+                             action.SpeedLimit, action.SpeedLimit+1, action.SpeedLimit+2,
                              action.Song, action.Song+3, action.MapZoom+4, action.MapZoom+6], calls
             for key, value in dict(mapView=1, mapSide=3, mapEta=0, mapSize=2, mapZoom=0).items(): root.setProperty(key, value)
             QTest.qWait(20); calls.clear(); press('map12'); press('zoom0'); press('zoom1'); assert calls == [action.MapZoom+1], calls

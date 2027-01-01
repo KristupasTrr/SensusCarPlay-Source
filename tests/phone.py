@@ -229,7 +229,7 @@ try:
             assert area['safeArea']['drawUIOutsideSafeArea'] is False      # true takes the round corners away
             for rect, y in ((area, 0), (area['safeArea'], top)):
                 assert (rect['originXPixels'], rect['originYPixels'], rect['widthPixels'], rect['heightPixels']) == (0, y, 912 if i else 748, height-y)
-    chosen = bool(os.environ.get('CHOSEN')); led = bool(os.environ.get('ROUTE')); view = 'maps:/car/instrumentcluster?showCompass=no&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'no&showSpeedLimit=user' if led else 'yes&showSpeedLimit=user')
+    chosen = bool(os.environ.get('CHOSEN')); led = bool(os.environ.get('ROUTE')); view = 'maps:/car/instrumentcluster?showCompass=no&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'no&showSpeedLimit=yes' if led else 'yes&showSpeedLimit=user')
     def check_theme(info, dark):
         assert info['nightMode'] is dark
         assert {screen['type'] for screen in info['displays']} == {110, 111}
