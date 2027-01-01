@@ -51,7 +51,10 @@ int main(int,char **a) {
     while(GetTickCount()-begun<(unsigned)atoi(a[2])*1000) {
         session::step(20);
         { static unsigned seen; if(guide::told_!=seen) { seen=guide::told_; const auto &o=guide::words[seen&1]; if(seen) { std::string t; for(const wchar_t *k:{o.arrival,o.far,o.street}) { for(;*k;k++) { if(*k<128) t+=(char)*k; else { char u[9]; snprintf(u,9,"<%x>",(unsigned)*k); t+=u; } } t+="|"; } printf("LED %s%u\n",t.c_str(),o.arrow); } else puts("LED nowhere"); fflush(stdout); } }
-        if(s.map && !moved) { shared::area->place=shared::Tile; moved=true; }
+        if(s.map && !moved) {
+            if(chosen) shared::area->theme=shared::Dark;  // night falls with both pictures running
+            shared::area->place=shared::Tile; moved=true;
+        }
         // A live tile expands for either request. Only the app icon asks for Settings.
         const unsigned view=early && shared::area->confirmed!=shared::Whole ? 0 : __atomic_exchange_n(&shared::area->viewRequest,0u,__ATOMIC_ACQ_REL);
         if(view) {
