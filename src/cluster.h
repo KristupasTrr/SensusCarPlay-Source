@@ -4,10 +4,13 @@
 // The phone draws all of it. The names in the address are those LIVI uses, and maneuverLayout from what luka-dev/mib2q-carplay-rgi and
 // harman-f/mhi2_altscreen_carplay have found out. Apple Maps and Google Maps follow the zoom, Waze does not.
 namespace cluster {
-// Eta: 0 no arrival time, 1 the phone draws it on the map, 2 it stands under the map with the next turn (guide.h, under.h)
-enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Limit=6, Silent=3, Count=7, Middle=5, Below=2 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0. Limit: the sign with the speed limit on the phone's map, 0 as it is set in the phone, 1 on, 2 off
-static const unsigned char Most[Count]={2,3,2,2,10,3,2},Usual[Count]={0,0,1,0,Middle,0,0};
-static unsigned char now[Count]={0,0,1,0,Middle,0,0};
+// View: 3 is what plays in place of the map, drawn by the phone as well. Its address is one the phone offers for this display itself (luka-dev).
+// Eta: 0 no arrival time, 1 the phone draws it on the map, 2 it stands under the map with the next turn (guide.h, under.h), 3 as it is set in the phone
+// Compass: 0 none, 1 as it is set in the phone, 2 on. Place: 1 the directions and the middle of the map higher, 2 lower. Text: 1 smaller, 2 larger.
+// Lanes: 1 the lanes stand under the map as well, with Eta 2
+enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Limit=6, Compass=7, Place=8, Text=9, Lanes=10, Silent=3, Count=11, Middle=5, Below=2, Music=3 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0. Limit: the sign with the speed limit on the phone's map, 0 as it is set in the phone, 1 on, 2 off
+static const unsigned char Most[Count]={3,3,3,2,10,3,2,2,2,2,1},Usual[Count]={0,0,1,0,Middle,0,0,0,0,0,0};
+static unsigned char now[Count]={0,0,1,0,Middle,0,0,0,0,0,0};
 static const wchar_t *home;                               // our folder in the radio; none: the usual
 static const wchar_t *file() { static wchar_t w[340]; wsprintfW(w,L"%sdata\\map-view",home); return w; }
 static bool usual() { for(unsigned i=0;i<Count;i++) if(i!=Song && now[i]!=Usual[i]) return false; return true; }
@@ -17,7 +20,7 @@ static void load(unsigned char (&to)[Count]) {
     HANDLE h=CreateFileW(file(),GENERIC_READ,FILE_SHARE_READ|FILE_SHARE_WRITE,0,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,0);
     if(h==INVALID_HANDLE_VALUE) return;
     unsigned char got[Count]; DWORD n=0;
-    const bool ok=ReadFile(h,got,Count,&n,0) && n>=Song;    // before 1.0.20 there was no Song, and up to 1.0.21 no Limit
+    const bool ok=ReadFile(h,got,Count,&n,0) && n>=Song;    // before 1.0.20 there was no Song, and up to 1.0.21 nothing behind it
     CloseHandle(h);
     for(unsigned i=0;ok && i<n;i++) if(got[i]>='A' && got[i]-'A'<=(int)Most[i]) to[i]=(unsigned char)(got[i]-'A');
     if(to[Song]!=Silent) to[Song]=0;
@@ -42,22 +45,30 @@ static bool set(unsigned what,unsigned value) {
 // more of the map. The millimetres grow with them, or the phone would only draw everything finer.
 static unsigned width() { static const unsigned short w[]={640,720,800}; return w[now[Size]]; }
 static unsigned of(unsigned v) { return (v*width()+320)/640; }
+// How large the phone believes the picture to be: the smaller, the larger it draws letters and directions
+static unsigned millimetres(unsigned v) { static const unsigned char quarters[]={4,5,3}; return (of(v)*quarters[now[Text]]+2)/4; }
+// The part it keeps free for the directions. Shorter at the one end, its middle moves to the other
+static unsigned top() { return of(now[Place]==2 ? 86 : 42); }
+static unsigned high() { return of(now[Place] ? 326 : 370); }
 static const char *url() {
+    if(now[View]==Music) return "nowplaying://";
     static char all[160];
-    static const char *const view[]={"","/map","/instructioncard"},*const limit[]={"user","yes","no"},*const side[]={"","&maneuverLayout=leftAligned","&maneuverLayout=rightAligned","&maneuverLayout=topAligned"};
+    static const char *const view[]={"","/map","/instructioncard"},*const limit[]={"user","yes","no"},*const eta[]={"no","yes","no","user"},*const compass[]={"no","user","yes"},*const side[]={"","&maneuverLayout=leftAligned","&maneuverLayout=rightAligned","&maneuverLayout=topAligned"};
     unsigned n=0;
-    const char *const parts[]={"maps:/car/instrumentcluster",view[now[View]],"?showCompass=no&showETA=",now[Eta]==1 ? "yes" : "no","&showSpeedLimit=",limit[now[Limit]],now[View] ? "" : side[now[Side]]};
+    const char *const parts[]={"maps:/car/instrumentcluster",view[now[View]],"?showCompass=",compass[now[Compass]],"&showETA=",eta[now[Eta]],"&showSpeedLimit=",limit[now[Limit]],now[View] ? "" : side[now[Side]]};
     for(const char *part:parts) while(*part) all[n++]=*part++;
     all[n]=0;
     return all;
 }
-// Chosen while a phone is with us. True: it has to be told the address anew. Two things are settled when it connects and stay as they are:
-// the size of the picture, and whether it tells us of its route
+// With what it is to begin: always a map, for an address it does not know might leave the display black. What plays is asked for right after that
+static const char *first() { return now[View]==Music ? "maps:/car/instrumentcluster/map" : url(); }
+// Chosen while a phone is with us. True: it has to be told the address anew. Some things are settled when it connects and stay as they are:
+// the picture with its size, its free part and its millimetres, and whether the phone tells us of its route
 static bool live() {
     static char before[160]; unsigned char to[Count];
     const char *u=url(); for(unsigned i=0;i<sizeof before;i++) before[i]=u[i];
     load(to);
-    to[Size]=now[Size]; if(to[Eta]==Below) to[Eta]=now[Eta];
+    to[Size]=now[Size]; to[Place]=now[Place]; to[Text]=now[Text]; if(to[Eta]==Below) to[Eta]=now[Eta];
     for(unsigned i=0;i<Count;i++) now[i]=to[i];
     u=url(); for(unsigned i=0;;i++) { if(u[i]!=before[i]) return true; if(!u[i]) return false; }
 }
@@ -73,6 +84,7 @@ static unsigned due(unsigned pictures,unsigned t) {
     if(!pictures) return 0;
     if(!begun) begun=t|1;
     if(!asked) { asked=true; if(!usual()) return 1; }      // seen elsewhere: some phones take the choice only from this, not from the first address
+    if(now[View]==Music) return 0;                         // no map that could be zoomed
     const int want=(int)now[Zoom]-(int)Middle;
     if(stands==want || (int)(t-begun)<(int)First || (stepped && (int)(t-lastStep)<(int)Pace)) return 0;
     lastStep=t; stepped=true;

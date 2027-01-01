@@ -5,6 +5,7 @@
 // goes as commands (session.h). There we are one more accessory: who we are, the proof of the car's chip, and then the question for the route.
 // After LIVI (route_guidance.rs, ident.rs, iap_tunnel.rs) and luka-dev/mib2q-carplay-rgi (rgd_tlv.h). Apple Maps and Google Maps tell it, Waze does not.
 // The report gets kinds and sizes of messages and which values they have. No street, no goal and no time.
+#include "lanes.h"
 namespace guide {
 using U=unsigned; using u8=unsigned char;
 static bool (*put)(const u8*,U);                          // to the phone
@@ -12,7 +13,7 @@ static U (*certificate)(const u8*&); static U (*sign)(const u8*,u8*,U);
 enum : U { Streets=24, Letters=64, Starts=20, Step=1000 };
 enum Arrow : U { Ahead, Left, Right, SlightLeft, SlightRight, SharpLeft, SharpRight, Back, Goal, Ring };      // Ring+n: the exit n, up to 9
 // What is to be written. told_ is another one with each change, its lowest bit says which of the two holds it; 0: the phone leads nowhere
-struct Words { wchar_t arrival[Letters],far[24],street[Letters]; U arrow; };
+struct Words { wchar_t arrival[Letters],far[24],street[Letters]; U arrow,lanes; lanes::Lane lane[lanes::Most]; };   // lanes: how many, 0 none to show
 static Words words[2];
 static volatile U told_; static U count;
 // ---- the line: packets of iAP2
@@ -65,7 +66,7 @@ static void identify() {
     U at=m.open(17); m.two(0,0); m.word(1,"blue"); m.flag(2); m.bytes(3,mac,6); m.shut(at);
     if(air) { at=m.open(24); m.two(0,1); m.word(1,Name); m.flag(2); m.flag(4); m.shut(at); }
     // The place for directions: how long its texts may be, and how many turns it keeps
-    at=m.open(30); m.two(0,2); m.word(1,Name); for(U i=2;i<6;i++) m.two(i,128); m.two(6,Streets); m.two(7,128); m.two(8,1); m.shut(at);
+    at=m.open(30); m.two(0,2); m.word(1,Name); for(U i=2;i<6;i++) m.two(i,128); m.two(6,Streets); m.two(7,128); m.two(8,Streets); m.shut(at);
     ihu_log(L"[guide] tells who we are, way %u",link.variant);
     m.send();
 }
@@ -81,9 +82,11 @@ struct Parts {
     U number() const { U v=0; for(U i=size>4 ? size-4 : 0;i<size;i++) v=v<<8|at[i]; return v; }        // of a longer one its end: seconds since 1970 have room there
 };
 // ---- the route. The phone only tells what is another than before
-static struct { U state,arrives,left,far,turn,turns,unit[2]; int zone; bool zoned,timed,supports,toGo,toTurn; wchar_t word[2][24]; } route;
+static struct { U state,arrives,left,far,turn,turns,unit[2],lane,showing; int zone; bool zoned,timed,supports,toGo,toTurn; wchar_t word[2][24]; } route;
 struct Turn { U index,kind; bool there; wchar_t street[Letters],words[Letters]; };
 static Turn turns[Streets]; static U turnAt;
+struct Set { U index,many; bool there; lanes::Lane lane[lanes::Most]; };
+static Set sets[Streets]; static U setAt;
 static bool fresh;                                        // something has changed since it was last put together
 static U wroteAt;
 static void letters(const Parts &p,wchar_t *to,U room) {
@@ -95,7 +98,7 @@ static void letters(const Parts &p,wchar_t *to,U room) {
     }
     to[n]=0;
 }
-static void forget() { memset(&route,0,sizeof route); route.supports=true; route.turn=~0u; memset(turns,0,sizeof turns); turnAt=0; fresh=true; }
+static void forget() { memset(&route,0,sizeof route); route.supports=true; route.turn=~0u; memset(turns,0,sizeof turns); turnAt=0; memset(sets,0,sizeof sets); setAt=0; route.lane=~0u; fresh=true; }
 static void onRoute(Parts p) {
     U had=0; static U said,last;
     while(p.next()) {
@@ -111,6 +114,8 @@ static void onRoute(Parts p) {
             case 11: letters(p,route.word[1],24); break;
             case 12: route.unit[1]=p.number(); break;
             case 13: route.turn=p.size>1 ? (U)(p.at[0]<<8|p.at[1]) : ~0u; break;
+            case 16: route.lane=p.number(); break;
+            case 18: route.showing=p.number(); break;
             case 20: route.supports=p.number(); break;
             case 21: route.zone=(short)p.number(); route.zoned=true; break;
         }
@@ -132,6 +137,32 @@ static void onTurn(Parts p) {
     if(!to) to=&turns[turnAt++%Streets];
     *to=t; fresh=true;
     static U lines; if(lines<30) { ++lines; ihu_log(L"[guide] a turn of kind %u, values %x",t.kind,had); }
+}
+// The lanes before a turn: for each one where it leads, and, if it is a good one, the way to take. Angles as on a clock, 90 is right; 1000: none
+static void onLanes(Parts p) {
+    static Set t; memset(&t,0,sizeof t); t.there=true; bool good=true,known=false; U had=0;
+    while(p.next()) {
+        if(p.id<32) had|=1u<<p.id;
+        if(p.id==1) { t.index=p.number(); known=true; }
+        if(p.id!=2) continue;
+        Parts q={p.at,p.size,0,0,0}; lanes::Lane *l=0; U state[lanes::Most]={};
+        const U from=t.many;
+        while(good && q.next()) {
+            if(!q.id || !l) { if(t.many>=lanes::Most) { good=false; break; } l=&t.lane[t.many++]; }
+            if(q.id==1) state[l-t.lane]=q.number();
+            if(q.id==2) for(U i=0;i+1<q.size;i+=2) l->all|=lanes::way(q.at[i]<<8|q.at[i+1]);
+            if(q.id==3) l->lit=lanes::way(q.number());
+        }
+        for(U i=from;i<t.many;i++) { lanes::Lane &k=t.lane[i]; k.all|=k.lit; k.lit=!state[i] ? 0 : k.lit ? k.lit : k.all; }
+    }
+    if(!known) return;
+    for(U i=0;i<t.many;i++) good=good && t.lane[i].all;
+    if(!good) t.many=0;                                   // rather none than half of them
+    Set *to=0;
+    for(Set &k:sets) if(k.there && k.index==t.index) to=&k;
+    if(!to) to=&sets[setAt++%Streets];
+    *to=t; fresh=true;
+    static U lines; if(lines<30) { ++lines; ihu_log(L"[guide] %u lanes, values %x",t.many,had); }
 }
 static U arrow(U kind) {
     static const u8 all[]={Ahead,Left,Right,Ahead,Back,Ahead,Ring,Ring,SlightRight,SlightRight,Goal,Ahead,Goal,SlightLeft,SlightRight,Ahead,Ahead,Ahead,Back,Back,Left,Right,SlightLeft,SlightRight,Goal,Goal,Back,Goal};
@@ -175,9 +206,10 @@ static void gather() {
     }
     if(route.toTurn || route.word[1][0]) length(n.far,24,route.word[1],route.unit[1],route.turns);
     for(const Turn &t:turns) if(t.there && t.index==route.turn) { n.arrow=arrow(t.kind); add(n.street,Letters,t.street[0] ? t.street : t.words); }
+    if(route.showing) for(const Set &s:sets) if(s.there && s.index==route.lane) { n.lanes=s.many; memcpy(n.lane,s.lane,sizeof n.lane); }
     if(!n.arrival[0] && !n.far[0] && !n.street[0]) return;
     const Words &o=words[count&1];
-    if(told_ && o.arrow==n.arrow && same(o.arrival,n.arrival) && same(o.far,n.far) && same(o.street,n.street)) return;
+    if(told_ && o.arrow==n.arrow && o.lanes==n.lanes && !memcmp(o.lane,n.lane,sizeof n.lane) && same(o.arrival,n.arrival) && same(o.far,n.far) && same(o.street,n.street)) return;
     if(!told_) ihu_log(L"[guide] the phone leads: arrival %u, distance %u, street %u (1 is there)",(U)(n.arrival[0]!=0),(U)(n.far[0]!=0),(U)(n.street[0]!=0));
     if(!++count) count=2;
     words[count&1]=n;
@@ -215,6 +247,7 @@ static void message(const u8 *b,U n) {
     else if(id==0xaa05) { link.trusted=true; ask(); }
     else if(link.asked && id==0x5201) onRoute(p);
     else if(link.asked && id==0x5202) onTurn(p);
+    else if(link.asked && id==0x5204) onLanes(p);
 }
 static void messages(const u8 *p,U n) {
     if(n>sizeof text-textSize) { textSize=0; if(n>sizeof text) return; }

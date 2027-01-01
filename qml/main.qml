@@ -121,6 +121,10 @@ Item {
     property int mapZoom: 5
     property int mapSong: 0
     property int mapLimit: 0
+    property int mapCompass: 0
+    property int mapPlace: 0
+    property int mapText: 0
+    property int mapLanes: 0
     // The driver display only (only.h): 1 it is chosen; held: CarPlay is kept off this screen now
     property int mapOnly: 0
     property int held: 0
@@ -387,32 +391,39 @@ Item {
                 id: mapColumn
                 width: parent.width; spacing: 8
                 Repeater {
-                    model: 3
+                    model: 4
                     Rectangle {
                         id: choice
-                        property int action: [Action.MapView,Action.MapSide,Action.MapSize][index]
-                        property int chosen: [mapView,mapSide,mapSize][index]
-                        property var words: [["Map + directions","Map only","Directions"],["Auto","Left","Right","Top"],["640 × 480","720 × 540","800 × 600"]][index]
-                        property bool can: libraries!==1 && (index!==1 || mapView===0) && (index!==2 || !now)     // the size is settled when the phone connects
+                        property int action: [Action.MapView,Action.MapSide,Action.MapEta,Action.MapSize][index]
+                        property int chosen: [mapView,mapSide,mapEta,mapSize][index]
+                        property var words: [["Map + directions","Map only","Directions","Now playing"],["Auto","Left","Right","Top"],["Off","Auto","On map","Under map"],["640 × 480","720 × 540","800 × 600"]][index]
+                        property var values: index===2 ? [0,3,1,2] : [0,1,2,3]
+                        property bool can: libraries!==1 && (index!==1 || mapView===0) && (index!==3 || !now)     // the size is settled when the phone connects
+                        objectName: "setting"+((action-Action.DriverDisplay)>>4)
                         width: parent.width; height: 104; radius: 22; color: surface; opacity: can ? 1 : 0.5
-                        Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Resolution"][index] }
-                        Text { visible: index===2; anchors.right: parent.right; anchors.rightMargin: 22; y: 10; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: now ? "disconnect the iPhone to change it" : "higher: smaller directions, more map" }
+                        Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: ["Show","Position of directions","Arrival time","Resolution"][index] }
+                        Text { visible: index===3; anchors.right: parent.right; anchors.rightMargin: 22; y: 10; width: parent.width-210; horizontalAlignment: Text.AlignRight; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 20; color: secondary; text: now ? "disconnect the iPhone to change it" : "higher: smaller directions, more map" }
                         Repeater {
                             model: choice.words.length
                             Rectangle {
-                                objectName: "map"+((choice.action-Action.DriverDisplay)>>4)+index
+                                property int value: choice.values[index]
+                                // Under the map: the phone is asked for its route when it connects
+                                property bool can: choice.can && (choice.action!==Action.MapEta || value!==2 || !now || mapEta===2)
+                                objectName: "map"+((choice.action-Action.DriverDisplay)>>4)+value
+                                opacity: can || !choice.can ? 1 : 0.4
                                 width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 54; radius: 16
                                 x: 10+index*(width+8); y: 42
-                                color: choice.chosen===index ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
-                                Text { anchors.centerIn: parent; width: parent.width-16; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===index; color: "white"; text: choice.words[index] }
-                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(choice.action+index) }
+                                color: choice.chosen===value ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
+                                Text { anchors.centerIn: parent; width: parent.width-16; height: parent.height; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===parent.value; color: "white"; text: choice.words[index] }
+                                MouseArea { id: pick; anchors.fill: parent; enabled: parent.can; onClicked: root.probe(choice.action+parent.value) }
                             }
                         }
                     }
                 }
                 Rectangle {
                     objectName: "mapZoom"
-                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
+                    width: parent.width; height: 70; radius: 22; color: surface; opacity: can ? 1 : 0.5
+                    property bool can: libraries!==1 && mapView!==3
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Map zoom" }
                     Text {
                         objectName: "zoomWords"
@@ -427,61 +438,40 @@ Item {
                             width: 84; height: 54; radius: 18; y: 8; x: index ? parent.width-width-10 : parent.width-408
                             color: zoomTap.pressed ? "#39393d" : "#2c2c30"
                             Text { anchors.centerIn: parent; font.pixelSize: 36; color: zoomTap.enabled ? "white" : "#85858f"; text: index ? "+" : "−" }
-                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: libraries!==1 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(Action.MapZoom+mapZoom+(index ? 1 : -1)) }
+                            MouseArea { id: zoomTap; anchors.fill: parent; enabled: root.libraries!==1 && mapView!==3 && (index ? mapZoom<10 : mapZoom>0); onClicked: root.probe(Action.MapZoom+mapZoom+(index ? 1 : -1)) }
                         }
                     }
                 }
-                Rectangle {
-                    objectName: "mapEta"
-                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Arrival time" }
-                    Repeater {
-                        model: 3
-                        Rectangle {
-                            objectName: "map2"+index
-                            property bool can: index!==2 || !now || mapEta===2       // the phone is asked for its route when it connects
-                            opacity: can ? 1 : 0.4
-                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
-                            color: mapEta===index ? "#076bdf" : etaTap.pressed ? "#39393d" : "#2c2c30"
-                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapEta===index; color: "white"; text: ["Off","On map","Under map"][index] }
-                            MouseArea { id: etaTap; anchors.fill: parent; enabled: libraries!==1 && parent.can; onClicked: root.probe(Action.MapEta+index) }
-                        }
-                    }
-                }
-                Rectangle {
-                    objectName: "mapLimit"
-                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Speed limit sign" }
-                    Repeater {
-                        model: [2,0,1]
-                        Rectangle {
-                            objectName: "map6"+modelData
-                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
-                            color: mapLimit===modelData ? "#076bdf" : limitTap.pressed ? "#39393d" : "#2c2c30"
-                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapLimit===modelData; color: "white"; text: ["Off","Auto","On"][index] }
-                            MouseArea { id: limitTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.SpeedLimit+modelData) }
-                        }
-                    }
-                }
-                Rectangle {
-                    objectName: "mapSong"
-                    width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
-                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Song under the map" }
-                    Repeater {
-                        model: [3,0]
-                        Rectangle {
-                            objectName: "map5"+modelData
-                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(2-index)*width-(1-index)*8
-                            color: mapSong===modelData ? "#076bdf" : songTap.pressed ? "#39393d" : "#2c2c30"
-                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change"][index] }
-                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.Song+modelData) }
+                Repeater {
+                    model: 6
+                    Rectangle {
+                        id: line
+                        property int action: [Action.TextSize,Action.MapPlace,Action.SpeedLimit,Action.Compass,Action.Lanes,Action.Song][index]
+                        property int chosen: [mapText,mapPlace,mapLimit,mapCompass,mapLanes,mapSong][index]
+                        property var words: [["Smaller","Standard","Larger"],["Higher","Standard","Lower"],["Off","Auto","On"],["Off","Auto","On"],["Off","On"],["Off","On change"]][index]
+                        property var values: [[1,0,2],[1,0,2],[2,0,1],[0,1,2],[0,1],[3,0]][index]
+                        // The first two are settled when the phone connects, the next two are parts of the map, and the lanes stand with the directions under it
+                        property bool can: libraries!==1 && (index>1 || !now) && ((index!==2 && index!==3) || mapView!==3) && (index!==4 || mapEta===2)
+                        objectName: "setting"+((action-Action.DriverDisplay)>>4)
+                        width: parent.width; height: 70; radius: 22; color: surface; opacity: can ? 1 : 0.5
+                        Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: ["Text size","Map content","Speed limit sign","Compass","Lanes under the map","Song under the map"][index] }
+                        Repeater {
+                            model: line.words.length
+                            Rectangle {
+                                property int value: line.values[index]
+                                objectName: "map"+((line.action-Action.DriverDisplay)>>4)+value
+                                width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(line.words.length-index)*width-(line.words.length-1-index)*8
+                                color: line.chosen===value ? "#076bdf" : tap.pressed ? "#39393d" : "#2c2c30"
+                                Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: line.chosen===parent.value; color: "white"; text: line.words[index] }
+                                MouseArea { id: tap; anchors.fill: parent; enabled: line.can; onClicked: root.probe(line.action+parent.value) }
+                            }
                         }
                     }
                 }
                 Text {
                     objectName: "mapWords"
                     x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
-                    text: "Resolution and Under map can only be chosen while the iPhone is disconnected. Waze ignores the zoom and gives no directions for under the map. Whether there is a speed limit sign is up to the navigation app."
+                    text: "Resolution, Text size, Map content and Under map can only be chosen while the iPhone is disconnected. Waze ignores the zoom and gives no directions for under the map. Whether there is a speed limit sign or a compass is up to the navigation app."
                 }
             }
         }

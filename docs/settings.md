@@ -26,17 +26,21 @@ The list is longer than the screen: move it with a finger. The bar on the right 
 
 | Setting | Choices | With the iPhone connected |
 | --- | --- | --- |
-| **Show** | Map + directions, Map only, Directions | at once |
+| **Show** | Map + directions, Map only, Directions, Now playing | at once |
 | **Position of directions** | Auto, Left, Right, Top | at once |
 | **Resolution** | 640 × 480, 720 × 540, 800 × 600 | greyed out |
+| **Text size** | Smaller, Standard, Larger | greyed out |
+| **Map content** | Higher, Standard, Lower | greyed out |
 | **Map zoom** | five steps each way | at once, step by step |
-| **Arrival time** | Off, On map, Under map | **Off** and **On map** at once; **Under map** is greyed out, unless it was chosen before the iPhone was connected |
+| **Arrival time** | Off, Auto, On map, Under map | at once; **Under map** is greyed out, unless it was chosen before the iPhone was connected |
 | **Speed limit sign** | Off, Auto, On | at once |
+| **Compass** | Off, Auto, On | at once |
+| **Lanes under the map** | Off, On; only with **Arrival time: Under map** | within some seconds |
 | **Song under the map** | Off, On change | within some seconds |
 
 What is greyed out is settled when the iPhone connects. Disconnect it, choose, and connect it again.
 
-<img src="driver-display-connected.png" width="380" alt="Settings, Driver display, with the iPhone connected: Resolution and Under map are greyed out">
+<img src="driver-display-connected.png" width="380" alt="Settings, Driver display, with the iPhone connected: what is settled at the connection is greyed out">
 
 [What each of them does, and which navigation app follows it](driver-display.md).
 

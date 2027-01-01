@@ -89,6 +89,8 @@ class Led:
         two = lambda v: struct.pack('>H', v); four = lambda v: struct.pack('>I', v)
         s.say(0x5202, (1, two(3)), (3, b'\2'), (4, 'Nowa Łąka\0'.encode()))
         s.say(0x5201, (1, b'\1'), (5, struct.pack('>Q', 1798800000)), (6, struct.pack('>Q', 1500)), (7, four(12400)), (8, b'12\0'), (9, b'\0'), (10, four(350)), (11, b'350\0'), (12, b'\2'), (13, two(3)+two(4)), (20, b'\1'), (21, two(60)))
+        part = lambda k, v: struct.pack('>HH', 4+len(v), k)+v
+        s.say(0x5204, (1, two(5)), (2, part(0, two(0))+part(1, b'\0')+part(2, two(0))+part(3, two(1000))+part(0, two(1))+part(1, b'\1')+part(2, two(90))+part(3, two(90)))); s.say(0x5201, (16, two(5)), (18, b'\1'))
         time.sleep(.6); s.say(0x5201, (1, b'\0')); s.packet(0x10); time.sleep(.2)
 class Line:
     def __init__(s, port):
@@ -229,7 +231,7 @@ try:
             assert area['safeArea']['drawUIOutsideSafeArea'] is False      # true takes the round corners away
             for rect, y in ((area, 0), (area['safeArea'], top)):
                 assert (rect['originXPixels'], rect['originYPixels'], rect['widthPixels'], rect['heightPixels']) == (0, y, 912 if i else 748, height-y)
-    chosen = bool(os.environ.get('CHOSEN')); led = bool(os.environ.get('ROUTE')); view = 'maps:/car/instrumentcluster?showCompass=no&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'no&showSpeedLimit=yes' if led else 'yes&showSpeedLimit=user')
+    chosen = bool(os.environ.get('CHOSEN')); led = bool(os.environ.get('ROUTE')); view = 'maps:/car/instrumentcluster?showCompass=' + ('yes' if led else 'no') + '&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'no&showSpeedLimit=yes' if led else 'yes&showSpeedLimit=user')
     def check_theme(info, dark):
         assert info['nightMode'] is dark
         assert {screen['type'] for screen in info['displays']} == {110, 111}
@@ -243,8 +245,8 @@ try:
                 appearance('uiAppearanceUpdate', 110),
                 appearance('uiAppearanceUpdate', 111),
                 appearance('mapAppearanceUpdate', 111)]
-    a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == ((110, 53, 580, 463) if chosen else (88, 42, 464, 370)), a
-    assert (d[111]['widthPhysical'], d[111]['heightPhysical']) == ((138, 104) if chosen else (110, 83))
+    a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == ((110, 53, 580, 408) if chosen else (88, 42, 464, 370)), a
+    assert (d[111]['widthPhysical'], d[111]['heightPhysical']) == ((104, 78) if chosen else (110, 83))
     assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (912 if tile else 748, 856, *((800, 600) if chosen else (640, 480))) and d[111]['initialURL'].startswith('maps:')
     assert all(x['audioOutputFormats'] == 0x800 for x in info['audioFormats'] if x['type'] == 101)    # of several the phone takes the lowest
     assert info['features'] == 0x6144540380 and info['modes']['appStates'][1]['speechMode'] == -1.0 and len(info['audioFormats']) == 8 and all(x['type'] < 102 and x['audioOutputFormats'] < 0x1000 for x in info['audioFormats']) and len(info['hidDevices'][0]['hidDescriptor']) == 109
@@ -311,7 +313,7 @@ try:
         while len(later) < 2:
             x = plistlib.loads(e.message()[2])
             if x['type'] in ('showUI', 'changeMapZoomLevel'): later.append(x['params'])
-        over.append(1); assert {'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster/map?showCompass=no&showETA=yes&showSpeedLimit=no'} in later and {'uuid': d[111]['uuid'], 'zoomDirection': 0} in later, later
+        over.append(1); assert {'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster/map?showCompass=yes&showETA=yes&showSpeedLimit=no'} in later and {'uuid': d[111]['uuid'], 'zoomDirection': 0} in later, later
         assert [x['widthPixels'] for x in l.ask('GET', '/info')['displays'] if x['type'] == 111] == [800]
         print('OK'); sys.exit()
     if tile:

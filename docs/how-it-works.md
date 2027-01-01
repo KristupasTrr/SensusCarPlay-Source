@@ -191,6 +191,10 @@ a stream of type 130, encrypted as the others, with packages of a head of 32 byt
 `0x5200`. The phone answers with `0x5201` (state, arrival, distances, which turn) and `0x5202` (one turn: kind and street), and then only with what changes. The display gets it in its lines for directions, at most once a second, the arrow as a PNG from `data`.
 LIVI leaves this way alone on a cable. If the phone does not answer there within 20 seconds, nothing more is tried and the rest of CarPlay goes on.
 
+The lanes come over the same way (`5204`, and with the route which of them counts just now). [lanes.h](../src/lanes.h) makes a PNG of them, as the display takes one in the fifth line of its directions.
+
+**Now playing** in place of the map is `nowplaying://`, which the iPhone names among the addresses for this display (luka-dev/mib2q-carplay-rgi). The session still begins with a map and asks for it right after, as an address the iPhone does not know might leave the display black.
+
 **The place under the map** ([under.h](../src/under.h)). Where the car's navigation writes "Position" and the street, the HMI calls a function of `DIMManager.exe` through
 the shared memory `UI_FUNCDB_QUEUE_FUNCTION_nn`. We put the same call with the route, in the lines for directions, which are wide and have an arrow but are higher than the street's. So that no street flashes up in between, the HMI's own call is turned aside: in the program's table of
 functions its line gets the address of a function that only empties the call, and the real address stands in the free line 20, which only we call. What the HMI wanted to write stays readable. The last

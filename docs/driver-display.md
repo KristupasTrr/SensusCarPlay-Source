@@ -8,11 +8,11 @@ What the iPhone shows between the gauges can be chosen in the app: how much of t
 
 1. Open the settings: with the gear at the top right, or, while CarPlay is on, with the **SensusCarPlay** icon on its home screen.
 2. Open **Driver display** and choose. Each choice is kept at once, and **Clear data** leaves it alone. With the iPhone connected the map follows at once.
-3. **Resolution** and **Under map** are greyed out while the iPhone is connected: both are settled when it connects. Disconnect it, choose, and connect it again.
+3. **Resolution**, **Text size**, **Map content** and **Under map** are greyed out while the iPhone is connected: they are settled when it connects. Disconnect it, choose, and connect it again.
 
 | With the iPhone connected | Arrival time under the map |
 | --- | --- |
-| <img src="driver-display-connected.png" width="380" alt="Settings, Driver display, with the iPhone connected: Resolution and Under map are greyed out"> | <img src="driver-display-under.png" width="380" alt="Settings, Driver display: Arrival time, Under map is chosen"> |
+| <img src="driver-display-connected.png" width="380" alt="Settings, Driver display, with the iPhone connected: what is settled at the connection is greyed out"> | <img src="driver-display-under.png" width="380" alt="Settings, Driver display: Arrival time, Under map is chosen"> |
 
 [All the settings of the app](settings.md)
 
@@ -20,15 +20,19 @@ What the iPhone shows between the gauges can be chosen in the app: how much of t
 
 | Setting | What it does |
 | --- | --- |
-| **Show** | **Map + directions**: the map with the next turn. **Map only**: no directions. **Directions**: the next turn without a map. |
+| **Show** | **Map + directions**: the map with the next turn. **Map only**: no directions. **Directions**: the next turn without a map. **Now playing**: what the iPhone plays, drawn by the iPhone, in place of the map. If the place stays black, the iPhone does not offer it: choose one of the others. |
 | **Position of directions** | Where the next turn stands on the map: **Left**, **Right** or **Top**. **Auto** leaves it to the iPhone. Only with **Map + directions**. |
 | **Resolution** | How large the picture is that the iPhone draws. **640 × 480** is the size of the display itself and the sharpest. With **720 × 540** and **800 × 600** the app makes the picture smaller to fit: directions and letters shrink by 11% and 20%, and more of the map is seen. Small letters get a little less sharp, and the radio has more to do. |
+| **Text size** | **Smaller** and **Larger** tell the iPhone that the display is larger or smaller than it is, so that it draws letters and directions smaller or larger, as sharp as before. How much of it an app follows is up to the iPhone. |
+| **Map content** | Where the directions and the middle of the map stand. **Higher** keeps the lower edge free, which goes well with **Under map**; **Lower** keeps the upper edge free. |
 | **Map zoom** | **−** shows more of the surroundings, **+** goes closer, up to five steps each way. The steps follow about six seconds after the map appears, one after the other; changed later, they follow at once. |
-| **Arrival time** | **Off**: not shown. **On map**, the default: the iPhone draws it on the map. **Under map**: it stands under the map with the distance still to go, the next turn with its arrow, and the street. That strip covers the lower edge of the map. Only while the iPhone leads the way, and only with Apple Maps or Google Maps. |
+| **Arrival time** | **Off**: not shown. **Auto**: as it is set in the iPhone. **On map**, the default: the iPhone draws it on the map. **Under map**: it stands under the map with the distance still to go, the next turn with its arrow, and the street. That strip covers the lower edge of the map. Only while the iPhone leads the way, and only with Apple Maps or Google Maps. |
 | **Speed limit sign** | Whether the map shows the sign with the speed limit. **Auto**, the default: as it is set in the iPhone. **On** and **Off** ask for it or against it. The iPhone's navigation app draws it, so it depends on the app, the country and the road, and it may only be there while a route is followed. |
+| **Compass** | **Off**, the default, **On**, or **Auto**: as it is set in the iPhone. The navigation app draws it, if it has one. |
+| **Lanes under the map** | **On**: before a turn with several lanes their arrows stand with the directions under the map, the lanes to take in full white, the others faint. Only with **Arrival time: Under map**, and only if the navigation app tells the lanes. |
 | **Song under the map** | **On change**, the default: the car's own short notice of a new song. **Off**: no songs on the driver display, also not with its map turned off. It changes at once; after the car has started it can take some ten seconds. |
 
-To go back to how it was: **Map + directions**, **Auto**, **640 × 480**, **Standard**, arrival time on the map, speed limit sign on auto, song under the map on change.
+To go back to how it was: **Map + directions**, **Auto**, **640 × 480**, **Standard** for the zoom, the text and the map content, arrival time on the map, speed limit sign on auto, no compass, no lanes, song under the map on change.
 
 ## The driver display only
 

@@ -130,6 +130,11 @@ int main() {
       const int n=shows; for(int i=0;i<100;i++) { play(L"High Street",i%2 ? L"300 m" : L"290 m",guide::Right); hmi(0,{"Position","Other","#",""}); go(1); } assert(shows-n>=3 && shows-n<=6 && files.size()==1); go(30); assert(shown.find("300 m")!=std::string::npos && lines.size()==1);
       want=false; go(4); assert(own() && shown=="Position/3 Other/4 #/5* "); want=true; go(30); assert(!own()); hmi(1,{"200 m","Left","#","a","b","c","d","e","f","g"}); go(4); assert(own() && shown.find("High")==shown.npos && shown.find("way:200 m")!=shown.npos);
       hmi(0,{"Position","Z","#",""}); go(30); assert(!own()); on=want=false; go(6); assert(own() && !under::program && shown=="Position/3 Z/4 #/5* "); }
+    // The lanes: only if chosen, a file of their own, another one when they are others, and the same one as long as they stay
+    { on=want=true; under::findAt=0; program_(); lines.clear(); hmi(0,{"Position","Own Street","#",""}); go(3); files.clear();
+      auto lead=[&](unsigned char a,unsigned char b) { play(L"High Street",L"350 m",guide::Right); auto &w=guide::words[guide::count&1]; w.lanes=a ? 2 : 0; w.lane[0]={a,0}; w.lane[1]={b,b}; go(30); };
+      lead(1,4); assert(files.empty() && shown.find("lanes")==shown.npos); under::lanesToo=true; lead(1,4); assert(files.size()==1 && filed>100 && shown.find("\\x\\data\\arrow-2/2* \\x\\data\\lanes-1/2* ")!=shown.npos);
+      lead(1,4); assert(files.size()==1 && shown.find("lanes-1")!=shown.npos); lead(1,5); assert(files.size()==2 && shown.find("lanes-0")!=shown.npos); lead(0,0); assert(files.size()==2 && shown.find("lanes")==shown.npos && lines.size()==1); under::lanesToo=false; on=want=false; go(6); assert(own()); }
     // Another program, or a table that is not ours, or cannot be written: hands off
     on=true; want=true; const int w=writes;
     for(int k=0;k<5;k++) { program_(); under::never=false; under::findAt=0; if(k==0) mem[0x17770]^=1; if(k==1) slot(7)=1; if(k==2) slot(20)=5; if(k==3) mem[Empty]^=1; if(k==4) slot(4)=Empty; go(100); assert(under::never && !under::program && writes==w); }

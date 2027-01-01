@@ -32,7 +32,7 @@ static volatile unsigned over;
 static volatile unsigned aside;                           // the HMI's way is turned aside
 static HANDLE program;
 static bool standing;                                     // our lines stand on the display, until the street is written there again: the next call has to take them away by their number
-static bool never;
+static bool never,lanesToo;                               // lanesToo: the lanes as well, a setting of its own
 static unsigned clearAt,findAt;
 static volatile unsigned *way;                            // the memory of the calls: +0 room, +1 written, +2 read, +3 state (0 free, 1 asked, 4 answered), +4 the words
 alignas(8) static unsigned mutex[16],bell[2][16];
@@ -157,15 +157,15 @@ static void nothing(Words &to) {
     to.n=at+5;
 }
 // The phone's route in the lines for directions. Which of them is where no program tells, only the display itself: 1 stands above, 2 is the distance,
-// 3 the street, 4 the arrow. Kind 0 is a picture, its text the file; DIMManager.exe takes one here from a file only, and passes a PNG on as it is
+// 3 the street, 4 the arrow, 5 the lanes, up to 417 x 48. Kind 0 is a picture, its text the file; DIMManager.exe takes one here from a file only, and passes a PNG on as it is
 enum : unsigned { Way=1, Ways=10 };                       // the kind of the lines for directions, and how many they are
-static void route(Words &to,const guide::Words &r,const wchar_t *picture) {
-    const wchar_t *const text[4]={r.arrival,r.far,r.street,picture}; unsigned at=Texts;
+static void route(Words &to,const guide::Words &r,const wchar_t *picture,const wchar_t *lanes) {
+    const wchar_t *const text[]={r.arrival,r.far,r.street,picture,lanes}; unsigned at=Texts;
     memset(to.w,0,Texts*4);
     to.w[0]=to.w[4]=1; to.w[Head]=Way; to.w[Head+1]=standing ? Way : 0; to.w[Head+2]=Ways;
     for(unsigned i=0;i<Slots;i++) {
         unsigned n=0;
-        if(i<4) while(n<(i<3 ? (unsigned)Text : 250u) && text[i][n]) ++n;
+        if(i<5) while(n<(i<3 ? (unsigned)Text : 250u) && text[i][n]) ++n;
         if(i<Ways) { to.w[Ids+i]=i+1; to.w[Kinds+i]=i<3; to.w[Aligns+i]=2; to.w[Trims+i]=trim; }
         to.w[Lengths+i]=to.w[at]=n;
         for(unsigned k=0;k<(n+1)/2;k++) to.w[at+1+k]=(unsigned)(WORD)text[i][k*2]|(k*2+1<n ? (unsigned)(WORD)text[i][k*2+1]<<16 : 0);
@@ -186,6 +186,21 @@ static const wchar_t *arrow(unsigned which) {
     there[which]=WriteFile(h,Arrows[which].at,Arrows[which].size,&put,0) && put==Arrows[which].size;
     CloseHandle(h);
     return there[which] ? file : L"";
+}
+// The lanes as a file, a new one only when they are others. Two names in turn: the last one may just be read
+static const wchar_t *lanePicture(const guide::Words &r) {
+    static wchar_t file[340]; static lanes::Lane had[lanes::Most]; static unsigned many,turn;
+    if(!lanesToo || !r.lanes || !cluster::home) return L"";
+    if(many==r.lanes && !memcmp(had,r.lane,sizeof had)) return file;
+    many=0; turn^=1; wsprintfW(file,L"%sdata\\lanes-%u",cluster::home,turn);
+    const unsigned char *at; const unsigned size=lanes::picture(r.lane,r.lanes,at); DWORD put=0;
+    HANDLE h=size ? CreateFileW(file,GENERIC_WRITE,0,0,CREATE_ALWAYS,FILE_ATTRIBUTE_NORMAL,0) : INVALID_HANDLE_VALUE;
+    if(h==INVALID_HANDLE_VALUE) return L"";
+    const bool good=WriteFile(h,at,size,&put,0) && put==size;
+    CloseHandle(h);
+    if(!good) return L"";
+    many=r.lanes; memcpy(had,r.lane,sizeof had);
+    return file;
 }
 // ---- the calls, all under the lock that the HMI takes as well
 // The HMI puts its words and reads the answer without the lock. Nobody does so any more when all was read, or when nothing has moved for a second.
@@ -340,8 +355,8 @@ static void step(bool wanted,bool on) {
     if(standing && (int)(t-wroteAt)<(int)Often) return;       // the distance changes all the time
     if(!aside) { if(!divert()) return; ihu_log(L"[under] the place is ours"); }
     const guide::Words &r=guide::words[told&1];
-    route(m,r,arrow(r.arrow));
-    if(call(Spare,m)) { standing=true; shown=told; busy=0; wroteAt=t; static unsigned said; if(said<20) { ++said; ihu_log(L"[under] the route is written, %u, %u and %u letters, arrow %u",m.w[Lengths],m.w[Lengths+1],m.w[Lengths+2],r.arrow); } }
+    route(m,r,arrow(r.arrow),lanePicture(r));
+    if(call(Spare,m)) { standing=true; shown=told; busy=0; wroteAt=t; static unsigned said; if(said<20) { ++said; ihu_log(L"[under] the route is written, %u, %u and %u letters, arrow %u, %u lanes",m.w[Lengths],m.w[Lengths+1],m.w[Lengths+2],r.arrow,m.w[Lengths+4] ? r.lanes : 0u); } }
     else if(++busy>Tries) { ihu_log(L"[under] the driver display does not take it"); tired=true; end(); }
 }
 static DWORD run(void*) {
@@ -351,7 +366,7 @@ static DWORD run(void*) {
     while(!over) {
         if(!repaired && quiet::next) { repaired=true; repair(); }
         const unsigned t=GetTickCount();
-        if(!readAt || (int)(t-readAt)>(int)Setting) { readAt=t|1; quiet::silent=cluster::one(cluster::Song)==cluster::Silent; on=cluster::one(cluster::Eta)==cluster::Below; }
+        if(!readAt || (int)(t-readAt)>(int)Setting) { readAt=t|1; quiet::silent=cluster::one(cluster::Song)==cluster::Silent; on=cluster::one(cluster::Eta)==cluster::Below; const bool also=cluster::one(cluster::Lanes)!=0; if(also!=lanesToo) { lanesToo=also; shown=0; } }
         const bool want=on && quiet::shown && guide::told_!=0;
         if(want==before) step(want,on);                      // seen twice: a short break is no news
         before=want;

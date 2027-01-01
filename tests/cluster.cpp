@@ -16,7 +16,7 @@ int main() {
     restart(); assert(sent(100,20000)=="");
     assert(set(Side,3) && url()==first+"&maneuverLayout=topAligned" && set(Eta,0) && set(View,1) && std::string(url())=="maps:/car/instrumentcluster/map?showCompass=no&showETA=no&showSpeedLimit=user");
     assert(set(View,2) && std::string(url()).find("cluster/instructioncard?")!=std::string::npos);
-    assert(!set(View,3) && !set(Zoom,11) && !set(Count,0) && !set(Song,4) && !set(Song,2) && !set(Song,1) && now[View]==2);
+    assert(!set(View,4) && !set(Zoom,11) && !set(Count,0) && !set(Song,4) && !set(Song,2) && !set(Song,1) && now[View]==2);
     assert(set(Size,2) && width()==800 && of(480)==600 && of(110)==138 && of(83)==104 && of(88)+of(464)<=800 && of(42)+of(370)<=600 && set(Size,1) && width()==720 && of(480)==540);
     // Kept; what cannot be written is not taken; a spoilt file counts as none
     now[View]=0; read(); assert(now[View]==2 && now[Side]==3 && now[Size]==1 && !usual());
@@ -31,10 +31,19 @@ int main() {
     disk.clear(); read(); assert(!now[Limit] && set(Limit,1) && !usual() && std::string(url()).find("&showSpeedLimit=yes")!=std::string::npos && set(Limit,2) && std::string(url())=="maps:/car/instrumentcluster?showCompass=no&showETA=yes&showSpeedLimit=no" && !set(Limit,3) && one(Limit)==2);
     disk[L"\\a\\data\\map-view"]="AABAFD"; read(); assert(!now[Limit] && now[Song]==Silent && usual());
     // The arrival time under the map: then the phone draws none
-    disk.clear(); read(); assert(set(Song,3) && set(Eta,Below) && one(Song)==Silent && one(Eta)==Below && !set(Eta,3) && std::string(url()).find("showETA=no")!=std::string::npos && !usual()); disk.clear(); read();
+    disk.clear(); read(); assert(set(Song,3) && set(Eta,Below) && one(Song)==Silent && one(Eta)==Below && !set(Eta,4) && std::string(url()).find("showETA=no")!=std::string::npos && !usual()); disk.clear(); read();
     // Chosen with a phone: the address only if it is another one, never the size, and under the map only if it was so from the start
     disk.clear(); read(); assert(!live()); disk[L"\\a\\data\\map-view"]="BAACHDB"; assert(live() && !now[Size] && now[Zoom]==7 && std::string(url())=="maps:/car/instrumentcluster/map?showCompass=no&showETA=no&showSpeedLimit=yes" && !live());
     disk[L"\\a\\data\\map-view"]="BACAFAB"; assert(!live() && !now[Eta] && now[Zoom]==5); now[Eta]=Below; assert(!live() && now[Eta]==Below); disk[L"\\a\\data\\map-view"]="BABAFAB"; assert(live() && now[Eta]==1);
+    // The rest of what the phone is asked for: the compass, the time as the phone has it
+    disk.clear(); read(); assert(set(Compass,2) && set(Eta,3) && std::string(url())=="maps:/car/instrumentcluster?showCompass=yes&showETA=user&showSpeedLimit=user" && set(Compass,1) && std::string(url()).find("?showCompass=user&")!=std::string::npos && !set(Compass,3) && !usual());
+    // What plays: its own address, a map to begin with, and no zoom; back on the map the steps follow
+    disk.clear(); read(); assert(cluster::first()==std::string(url())); assert(set(View,Music) && url()==std::string("nowplaying://") && cluster::first()==std::string("maps:/car/instrumentcluster/map") && set(Zoom,6)); restart(); assert(sent(100,20000)=="1@0 "); assert(set(View,0) && sent(30000,5000)=="2@0 ");
+    // The free part and the millimetres: within the picture, settled when the phone connects
+    disk.clear(); read(); assert(top()==42 && high()==370 && millimetres(110)==110 && millimetres(83)==83);
+    for(unsigned s=0;s<3;s++) for(unsigned p=0;p<3;p++) { assert(set(Size,s) && set(Place,p) && top()+high()<=of(412)+1 && top()>=of(42)); }
+    assert(set(Size,0) && top()==86 && high()==326 && set(Place,1) && top()==42 && high()==326 && set(Text,1) && millimetres(110)==138 && set(Text,2) && millimetres(110)==83 && !set(Text,3) && !set(Place,3) && !set(Lanes,2) && set(Lanes,1) && one(Lanes)==1);
+    disk.clear(); read(); disk[L"\\a\\data\\map-view"]="AABAFAAACBB"; assert(!live() && !now[Place] && !now[Text] && now[Lanes]==1); disk[L"\\a\\data\\map-view"]="DABAFAAAAAA"; assert(live() && now[View]==Music);
     // Steps back and forth from where it stands
     disk.clear(); read(); restart(); now[Zoom]=7; assert(sent(100,20000)=="1@0 2@6020 2@6620 "); now[Zoom]=6; assert(sent(30000,5000)=="3@0 "); now[Zoom]=3; assert(sent(40000,5000)=="3@0 3@600 3@1200 "); now[Zoom]=5; assert(sent(50000,5000)=="2@0 2@600 "); disk.clear(); read();
     // The zoom: nothing before the first picture, then slowly, again in the next session, also when the clock of the radio starts over

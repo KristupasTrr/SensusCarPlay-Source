@@ -135,10 +135,10 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 if name == 'start' and enabled: view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-live.png'))      # docs/live-tile-setting.png
                 assert calls == ([] if state.get('running') == 1 else [action.DisableLiveTile if enabled else action.EnableLiveTile]), (name, calls)
             # The driver display: each choice tells its setting and number, and what goes with the directions only rests without them
-            press('tab2'); assert root.property('page') == 3 and find(root, 'mapEta').isVisible() and not find(root, 'switch').isVisible(); QTest.qWait(20)
+            press('tab2'); assert root.property('page') == 3 and find(root, 'setting2').isVisible() and not find(root, 'switch').isVisible(); QTest.qWait(20)
             for k in range(3):
-                segment, reference = find(root, 'theme'+str(k)), find(root, 'map0'+str(k))
-                assert segment.mapToItem(reference, QPointF()) == QPointF() and segment.size() == reference.size()
+                segment, reference = find(root, 'theme'+str(k)), find(root, 'map3'+str(k))
+                assert segment.mapToItem(reference, QPointF()).x() == 0 and segment.size() == reference.size()
             # The list goes on below: a finger moves it, and presses nothing on its way; each page begins at its top
             flick, words, bar = find(root, 'mapList'), find(root, 'mapWords'), find(root, 'mapBar'); calls.clear()
             most = flick.property('contentHeight')-flick.height(); assert most > 0 and bar.isVisible() and not flick.property('contentY') and flick.y()+flick.height() == 856
@@ -151,18 +151,21 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-below.png'))
             press('tab0'); press('tab2'); QTest.qWait(20); assert not flick.property('contentY')
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
-            calls.clear()
-            for setting, all_ in ((0, (0, 1, 2)), (1, (0, 1, 2, 3)), (3, (0, 1, 2)), (2, (0, 1, 2)), (6, (0, 1, 2)), (5, (0, 3))):
+            calls.clear(); want = []
+            for setting, all_ in ((0, (0, 1, 2, 3)), (1, (0, 1, 2, 3)), (2, (0, 1, 2, 3)), (3, (0, 1, 2)), (9, (0, 1, 2)), (8, (0, 1, 2)), (6, (0, 1, 2)), (7, (0, 1, 2)), (5, (0, 3))):
                 flick.setProperty('contentY', most if setting > 4 else 0)
+                want += [action.DriverDisplay+16*setting+k for k in all_]
                 for k in all_:
                     b = find(root, f'map{setting}{k}'); assert b.childItems()[0].property('paintedWidth') < b.width()-8, (setting, k); press(f'map{setting}{k}')
             flick.setProperty('contentY', 0); press('zoom0'); press('zoom1')
-            assert calls == [action.MapView, action.MapView+1, action.MapView+2,
-                             action.MapSide, action.MapSide+1, action.MapSide+2, action.MapSide+3,
-                             action.MapSize, action.MapSize+1, action.MapSize+2,
-                             action.MapEta, action.MapEta+1, action.MapEta+2,
-                             action.SpeedLimit, action.SpeedLimit+1, action.SpeedLimit+2,
-                             action.Song, action.Song+3, action.MapZoom+4, action.MapZoom+6], calls
+            assert calls == want+[action.MapZoom+4, action.MapZoom+6], calls
+            # The lanes only go with the directions under the map; what plays has no zoom, no sign, no compass and no directions
+            flick.setProperty('contentY', most); calls.clear(); press('map101'); assert not calls; root.setProperty('mapEta', 2); QTest.qWait(20); press('map101'); press('map100'); assert calls == [action.Lanes+1, action.Lanes]
+            root.setProperty('mapEta', 1); root.setProperty('mapView', 3); QTest.qWait(20); calls.clear()
+            for k in ('map61', 'map72'): press(k)
+            flick.setProperty('contentY', 0)
+            for k in ('zoom0', 'zoom1', 'map12'): press(k)
+            assert not calls, calls
             for key, value in dict(mapView=1, mapSide=3, mapEta=0, mapSize=2, mapZoom=0).items(): root.setProperty(key, value)
             QTest.qWait(20); calls.clear(); press('map12'); press('zoom0'); press('zoom1'); assert calls == [action.MapZoom+1], calls
             root.setProperty('mapEta', 2); QTest.qWait(20)
@@ -175,7 +178,9 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             # With a phone: the size and the place under the map wait until it has gone; what is chosen there can be left
             root.setProperty('now', 1); root.setProperty('page', 3); QTest.qWait(20); calls.clear()
             for k in ('map30', 'map31', 'map32', 'map22'): press(k)
-            assert not calls, calls; press('map20'); press('map02'); press('map11'); assert calls == [action.MapEta, action.MapView+2, action.MapSide+1], calls
+            flick.setProperty('contentY', most)
+            for k in ('map91', 'map82'): press(k)
+            flick.setProperty('contentY', 0); assert not calls, calls; press('map20'); press('map02'); press('map11'); assert calls == [action.MapEta, action.MapView+2, action.MapSide+1], calls
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-connected.png'))
             root.setProperty('mapEta', 2); calls.clear(); press('map22'); press('map21'); assert calls == [action.MapEta+2, action.MapEta+1], calls
             root.setProperty('mapEta', 1); root.setProperty('now', 0); root.setProperty('page', 3); QTest.qWait(20)
