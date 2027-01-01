@@ -25,6 +25,9 @@ int main() {
     // The song under the map: a file from before it counts, it is read from the file by itself, and the phone need not be told of it
     disk[L"\\a\\data\\map-view"]="CDABF"; read(); assert(now[View]==2 && now[Side]==3 && now[Eta]==0 && now[Size]==1 && !now[Song] && !one(Song) && !usual());
     disk.clear(); read(); assert(set(Song,1) && one(Song)==1 && usual() && url()==first); now[Song]=0; assert(one(Song)==1); read(); assert(now[Song]==1); disk[L"\\a\\data\\map-view"]="AABAFC"; read(); assert(now[Song]==1 && set(Song,3) && one(Song)==Silent && set(Song,0) && !one(Song));
+    // Under the map: the phone draws no time, and the song has no room there. Chosen the other way round it is the same
+    disk.clear(); read(); assert(set(Song,1) && set(Eta,Below) && now[Song]==0 && one(Song)==0 && one(Eta)==Below && !set(Song,1) && set(Song,3) && !set(Eta,3) && std::string(url()).find("showETA=no")!=std::string::npos && !usual());
+    assert(set(Eta,1) && set(Song,1)); disk[L"\\a\\data\\map-view"]="AACAFB"; read(); assert(now[Eta]==Below && !now[Song]); disk.clear(); read();
     // The zoom: nothing before the first picture, then slowly, again in the next session, also when the clock of the radio starts over
     assert(set(Zoom,3)); restart(); assert(!due(0,5) && sent(100,20000)=="1@0 3@6020 3@6620 "); assert(sent(30000,5000)=="");
     assert(set(Zoom,7)); restart(); assert(sent(0xfffff000u,20000)=="1@0 2@6020 2@6620 ");

@@ -1,0 +1,31 @@
+// src/guide.h: what is made of the phone's words, without a phone. The talk itself is tried by phone.py
+#include <ihu/ihu.h>
+#include "../src/guide.h"
+static unsigned clock_=5000; static std::string said;
+DWORD GetTickCount() { return clock_; } void Sleep(DWORD) {}
+void ihu_log(const wchar_t *f,...) { va_list v; va_start(v,f); wchar_t b[400]; vswprintf(b,400,f,v); va_end(v); for(const wchar_t *c=b;*c;c++) said+=(char)*c; said+='\n'; }
+int wsprintfW(wchar_t *o,const wchar_t *f,...) { va_list v; va_start(v,f); const int n=vswprintf(o,100,f,v); va_end(v); return n; }
+static void local(WORD *t) { t[4]=23; t[5]=50; }
+HANDLE LoadLibraryW(const wchar_t*) { return (HANDLE)1; } void *GetProcAddressW(HANDLE,const wchar_t*) { return (void*)local; } HANDLE CreateThread(void*,DWORD,DWORD(*)(void*),void*,DWORD,DWORD*) { return 0; } BOOL CloseHandle(HANDLE) { return 1; }
+using namespace guide;
+static std::string part(unsigned id,const std::string &v) { const unsigned n=4+(unsigned)v.size(); return std::string{(char)(n>>8),(char)n,(char)(id>>8),(char)id}+v; }
+static std::string num(unsigned v,int n) { std::string s; while(n--) s+=(char)(n<4 ? v>>(8*n) : 0); return s; }
+static void lead(const std::string &s) { onRoute(Parts{(const u8*)s.data(),(U)s.size(),0,0,0}); } static void bend(const std::string &s) { onTurn(Parts{(const u8*)s.data(),(U)s.size(),0,0,0}); }
+static std::wstring now() { gather(); if(!told_) return L"-"; const auto &w=words[told_&1]; return std::wstring(w.arrival)+L"|"+w.far+L"|"+w.street+L"|"+std::to_wstring(w.arrow); }
+int main() {
+    forget(); assert(now()==L"-");
+    bend(part(1,num(0,2))+part(3,"\1")+part(4,std::string("First\0",6))); bend(part(1,num(1,2))+part(3,num(30,1))+part(2,"Take the third exit"));
+    // No zone: by the car's clock, past midnight; lengths by the metres
+    lead(part(1,"\1")+part(5,num(1798800000,8))+part(6,num(900,8))+part(7,num(12400,4))+part(10,num(1250,4))+part(13,num(0,2)+num(1,2))); assert(now()==L"0:05  \x00b7  12 km  \x00b7  15 min|1.2 km|First|1");
+    // Only what changes is told. The phone's own words come before the metres; the second turn has only a description
+    U seen=told_; assert(now()==now() && told_==seen); lead(part(11,"800")+part(12,"\2")+part(13,num(1,2))); assert(now()==L"0:05  \x00b7  12 km  \x00b7  15 min|800 m|Take the third exit|12" && told_!=seen);
+    lead(part(21,num(60,2))+part(6,num(7300,8))+part(8,"7,5 mi")); assert(now().find(L":")!=std::wstring::npos && now().find(L"7,5 mi  \x00b7  2 h 2 min|800 m")!=std::wstring::npos);
+    { const unsigned m=(1798800000u/60+60)%1440; wchar_t w[9]; wsprintfW(w,L"%u:%02u",m/60,m%60); assert(!now().find(w)); } lead(part(21,num((unsigned)-600,2))); { const unsigned m=(1798800000u/60-600+1440)%1440; wchar_t w[9]; wsprintfW(w,L"%u:%02u",m/60,m%60); assert(!now().find(w)); }
+    // An app that does not tell it, the goal, and the end
+    lead(part(20,num(0,1))); assert(now()==L"-"); lead(part(20,"\1")); assert(now()!=L"-"); lead(part(1,"\2")); assert(now()==L"-"); lead(part(1,"\1")); assert(now()!=L"-"); lead(part(1,num(0,1))); assert(now()==L"-"); lead(part(1,"\1")); assert(now()==L"-");
+    // Nonsense
+    for(unsigned i=0;i<5000;i++) { std::string s; unsigned x=i*2654435761u; for(unsigned k=0;k<x%60;k++) { x=x*1103515245+12345; s+=(char)(k%5==1 ? x>>29 : k%5==3 ? x>>27 : k%5==0 || k%5==2 ? 0 : x>>16); } lead(s); bend(s); now(); }
+    for(unsigned k=0;k<300;k++) assert(arrow(k)<=Ring+9); assert(arrow(2)==Right && arrow(27)==Goal && arrow(28)==Ring+1 && arrow(36)==Ring+9 && arrow(37)==Ring && arrow(47)==SharpLeft && arrow(53)==SlightRight);
+    for(const char *t:{"First","third","12 km","0:05"}) assert(said.find(t)==said.npos);
+    puts("OK");
+}

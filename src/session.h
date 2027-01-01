@@ -12,10 +12,11 @@
 #include "flow.h"
 #include "icon.h"
 #include "cluster.h"
+#include "guide.h"
 namespace session {
 using sock::S; using sock::None; using sock::Address;
 using plist::Big; using plist::Ref; using plist::Node;
-enum : unsigned { Control=0, Events, Screen, Map, Clock, Alive, Sound, Doors=Sound+6 };
+enum : unsigned { Control=0, Events, Screen, Map, Route, Clock, Alive, Sound, Doors=Sound+6 };
 static S door[Doors];
 static unsigned port[Doors];
 static check::Status *status;
@@ -360,6 +361,27 @@ static struct {
         return id;
     }
 } replies;
+// The phone's second way for what it says to accessories (guide.h): packages with a head of 32 bytes on a stream of its own. What we say are commands
+static struct { S line; pairing::Cipher c; u8 box[32768],plain[65536]; unsigned n,pn; bool offered,wanted; } route;
+static void endRoute() { sock::close(route.line); route.line=None; route.n=route.pn=0; route.c.on=route.wanted=false; }
+static void onRoute() {
+    const int got=sock::receive(route.line,route.box+route.n,sizeof route.box-route.n);
+    if(got<=0) { ihu_log(L"[guide] the stream is closed by the phone"); endRoute(); return; }
+    route.n+=(unsigned)got; heard=GetTickCount();
+    if(!route.c.open(route.box,route.n,route.plain,route.pn,sizeof route.plain)) { ihu_log(L"[guide] the stream cannot be opened"); endRoute(); return; }
+    auto four=[](const u8 *p) { return (unsigned)p[0]<<24|p[1]<<16|p[2]<<8|p[3]; };
+    while(route.pn>=32) {
+        const u8 *p=route.plain; const unsigned size=four(p);
+        if(size<32 || size>sizeof route.plain) { ihu_log(L"[guide] a package of %u bytes",size); endRoute(); return; }
+        if(route.pn<size) break;
+        if(four(p+4)==0x73796e63) {                       // "sync" wants an answer, "rply", with its number
+            u8 a[32]={0,0,0,32,'r','p','l','y'}; memcpy(a+20,p+20,8);
+            if(!route.c.send(route.line,a,sizeof a)) { endRoute(); return; }
+        }
+        if(four(p+16)==0x636f6d6d) guide::feed(p+32,size-32);              // "comm"
+        memmove(route.plain,route.plain+size,route.pn-size); route.pn-=size;
+    }
+}
 static bool postEvent(Node *r) {
     if(events.line==None || events.stuck) return false;
     static Text t; t.n=0;
@@ -701,7 +723,7 @@ static void endSession() {
     owner=0;
     resize.reset();
     status->now=0;
-    screen[0].end(); screen[1].end(); endEvents();
+    screen[0].end(); screen[1].end(); endEvents(); endRoute(); route.offered=false; guide::end();
     for(Sounds &s:sounds) s.end();
     status->soundKind=0;
     clock_.phone=Address{}; mapAsked=mapTries=0; cluster::restart();
@@ -769,6 +791,15 @@ bool Line::session(const Request &r) {
                 Node *n=w.add(all,w.dict());
                 w.set(n,"type",type); w.set(n,"dataPort",port[Sound+2*k]); w.set(n,"controlPort",port[Sound+2*k+1]);
                 w.set(n,"streamConnectionID",w.number(o.id));
+            } else if(type==130 && route.offered && p.is(p.get(s,"clientTypeUUID"),"E9459FD0-BCAD-4C45-820F-1E72447EF2F2")) {
+                char seed[24],salt[64]="DataStream-Salt"; unsigned at=15;
+                idText(p,p.get(s,"seed"),seed);
+                for(const char *c=seed;*c && at<63;) salt[at++]=*c++;
+                salt[at]=0;
+                endRoute(); route.wanted=true;
+                route.c.begin(verify.shared,salt,"DataStream-Output-Encryption-Key","DataStream-Input-Encryption-Key");
+                Node *o=w.add(all,w.dict());
+                w.set(o,"type",type); w.set(o,"streamID",1u); w.set(o,"dataPort",port[Route]);
             } else ihu_log(L"[session] stream %u is not known here",type);
         }
         return list(r,out);
@@ -783,6 +814,7 @@ bool Line::session(const Request &r) {
         wide(wt,t,plist::length(t));
         ihu_log(L"[session] the phone offers %s",wt);
         second|=p.is(p.item(offered,i),"altScreen");
+        route.offered|=cluster::now[cluster::Eta]==cluster::Below && p.is(p.item(offered,i),"iAPChannel");
         if(offerTile && p.is(p.item(offered,i),"viewAreas")) resize.reset(shared::Whole);
     }
     status->offers=second?1:2;
@@ -794,6 +826,7 @@ bool Line::session(const Request &r) {
     if(alive) w.set(out,"keepAlivePort",port[Alive]);
     Node *f=w.set(out,"enabledFeatures",w.array());
     w.add(f,w.text("viewAreas")); w.add(f,w.text("altScreen"));
+    if(route.offered) w.add(f,w.text("iAPChannel"));     // only if it is chosen: without it all is as it was
     ihu_log(L"[session] set up: clock %u, keep-alive %u, second screen %u",time!=0,alive,second);
     return list(r,out);
 }
@@ -840,6 +873,7 @@ bool Line::handle(const Request &r) {
         return sent;
     }
     if(auth) {
+        for(unsigned i=0;i<150 && guide::signing==1;i++) Sleep(20);       // one question to the chip at a time
         if(r.type) ihu_log(L"[chip] the phone names a kind of proof");
         const unsigned began=GetTickCount(),k=pairing::prove(r.body,r.size,out,sizeof out);
         ihu_log(L"[chip] proof of %u bytes, %u ms",k,GetTickCount()-began);
@@ -881,6 +915,7 @@ bool Line::handle(const Request &r) {
             ihu_log(L"[control]   by %d dB (1: not said) within %u ms",shared::area->duckTo,shared::area->duckMs);
         }
         if(plist::length(t)==11 && !memcmp(t,"unduckAudio",11)) shared::area->duck=0;
+        if(owner==this && route.offered && p.is(p.get(p.root(),"type"),"iAPSendMessage")) { unsigned k=0; if(const u8 *b=p.data(p.get(p.get(p.root(),"params"),"data"),k)) guide::feed(b,k); }
         if(owner==this && p.is(p.get(p.root(),"type"),"requestViewArea")) resize.request(p,p.get(p.root(),"params"));
         if(owner==this && status->now && p.is(p.get(p.root(),"type"),"requestUI")) {
             const Ref address=p.get(p.get(p.root(),"params"),"url");
@@ -924,17 +959,19 @@ static void begin(check::Status &s,bool tile=false) {
     for(Line &l:lines) l.line=None;
     for(unsigned i=Sound;i<Doors;i++) sock::room(door[i]);
     for(Stream &t:screen) t.line=None;
-    events.line=None;
+    events.line=None; route.line=None;
+    guide::certificate=pairing::certificate; guide::sign=pairing::sign;
+    guide::put=[](const u8 *b,unsigned n) { w.clear(); Node *o=w.dict(); w.set(o,"data",w.data(b,n)); return command("iAPSendMessage",o); };
     screen[0].pictures=&s.main; screen[0].w=&s.mainWidth; screen[0].h=&s.mainHeight;
     screen[1].pictures=&s.map; screen[1].w=&s.mapWidth; screen[1].h=&s.mapHeight; screen[1].map=true;
     makeMac();
 }
 static void step(unsigned ms) {
-    enum { Lines=3, Count=Doors+Lines+3 };
+    enum { Lines=3, Count=Doors+Lines+4 };
     S list[Count]; u8 ready[Count];
     for(unsigned i=0;i<Doors;i++) list[i]=door[i];
     for(unsigned i=0;i<Lines;i++) list[Doors+i]=lines[i].line;
-    list[Doors+3]=events.line; list[Doors+4]=screen[0].line; list[Doors+5]=screen[1].line;
+    list[Doors+3]=events.line; list[Doors+4]=screen[0].line; list[Doors+5]=screen[1].line; list[Doors+6]=route.line;
     const int n=sock::wait(list,Count,ready,ms);
     if(n<0) { ihu_log(L"[net] waiting: %d",sock::fault()); Sleep(200); }
     const unsigned t=GetTickCount();
@@ -952,6 +989,7 @@ static void step(unsigned ms) {
         buttons();
         updateTheme();
         owner_();
+        if(route.offered) { if(!guide::link.on) guide::begin(pairing::me.mac); guide::step(); }
         sounds[0].speak(door[Sound]);
         unsigned *want[2]={&shared::area->wantMain,&wantMap};
         for(unsigned i=0;i<2;i++) if(screen[i].line!=None && *want[i] && t-keyAt[i]>1000) { *want[i]=0; keyAt[i]=t; wholePicture(i?MapId:MainId); }
@@ -964,6 +1002,7 @@ static void step(unsigned ms) {
     for(unsigned i=0;i<Lines;i++) if(ready[Doors+i] && lines[i].line==list[Doors+i]) lines[i].read();
     if(ready[Doors+3] && events.line==list[Doors+3]) onEvents();
     for(unsigned i=0;i<2;i++) if(ready[Doors+4+i] && screen[i].line==list[Doors+4+i]) screen[i].read();
+    if(ready[Doors+6] && route.line==list[Doors+6]) onRoute();
     resize.step(); // read waiting replies and the first picture before acting
     if(ready[Clock]) onTime();
     static u8 junk[2048];
@@ -974,7 +1013,7 @@ static void step(unsigned ms) {
         // What else has come in the meantime, or the radio throws it away
         if(sock::wait(&door[i],1,&ready[i],0)<=0) break;
     }
-    for(unsigned i=Control;i<=Map;i++) {
+    for(unsigned i=Control;i<=Route;i++) {
         if(!ready[i]) continue;
         Address from;
         const S s=sock::accept(door[i],from);
@@ -994,6 +1033,10 @@ static void step(unsigned ms) {
             events.c.begin(events.shared,"Events-Salt","Events-Read-Encryption-Key","Events-Write-Encryption-Key");
             status->events=1;
             ihu_log(L"[events] open");
+        } else if(i==Route) {
+            if(!route.wanted || route.line!=None) { sock::close(s); continue; }
+            route.line=s; route.n=route.pn=0;
+            ihu_log(L"[guide] the stream is open");
         } else {
             Stream &t2=screen[i-Screen];
             if(!t2.wanted || t2.line!=None) { sock::close(s); continue; }

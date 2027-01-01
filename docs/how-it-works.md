@@ -165,8 +165,15 @@ places, and tells its HMI side the number of the place only in a session of its 
 `DiPO.exe` fetches it from the phone and lays it in the shared memory `DiPOAppSharedMemoryKey`, but only while its information part counts as begun. We set that mark while the phone is with us, and keep
 the two values at 0 through which it would then mute the car's music. The HMI takes a title once, so it is told when the cover is there, or after four seconds without it.
 
+### The route under the map
+
+[guide.h](../src/guide.h), [under.h](../src/under.h). Only with **Arrival time: Under map**. The phone offers `iAPChannel` in its first `SETUP`; only then, and only if chosen, we name it among the enabled features. It opens
+a stream of type 130, encrypted as the others, with packages of a head of 32 bytes around iAP2; what we say goes as the command `iAPSendMessage`. There we tell who we are, with a route guidance component, prove it with the car's chip, and ask with
+`0x5200`. The phone answers with `0x5201` (state, arrival, distances, which turn) and `0x5202` (one turn: kind and street), and then only with what changes. The display gets it in its lines for directions, at most once a second, the arrow as a PNG from `data`.
+LIVI leaves this way alone on a cable. If the phone does not answer there within 20 seconds, nothing more is tried and the rest of CarPlay goes on.
+
 **The song under the map** ([under.h](../src/under.h), since 1.0.20, only with **Always**). Where the car's navigation writes "Position" and the street, the HMI calls a function of `DIMManager.exe` through
-the shared memory `UI_FUNCDB_QUEUE_FUNCTION_nn`. We put the same call with title and artist, as the lines for directions, which have a picture on the left. So that no street flashes up in between, the HMI's own call is turned aside: in the program's table of
+the shared memory `UI_FUNCDB_QUEUE_FUNCTION_nn`. We put the same call with title and artist in the lines of the street. The place is then as high as with "Position"; the display cuts both after about a third of its width. Until 1.0.21 they stood in the lines for directions, which are wide and have a picture, but are higher and covered the lower edge of the map. A notice of our own, like the radio's of a new song, is no way: the display takes it away by itself after some seconds. So that no street flashes up in between, the HMI's own call is turned aside: in the program's table of
 functions its line gets the address of a function that only empties the call, and the real address stands in the free line 20, which only we call. What the HMI wanted to write stays readable. The last
 one is written again when the song goes, and directions of the car's navigation put everything back at once. All this happens only in the very program we know (addresses and sums), in memory only, and is
 undone at the end, after a crash, and by the next start. The HMI writes there only when the street changes, so after ten seconds without a word from it the song does not wait any longer.
@@ -174,13 +181,9 @@ What stood there before is then unknown: at the end the HMI gets the event `ReLo
 from the navigation, which a parked car does not give, so `ICDTbTInfoUpdated` of `Guide` follows, every 0.4 s until it has written, six times at most. The HMI then has `DIMManager.exe` draw the road sign, and writes
 when that is done; but of a sign that is kept there already nothing is told. So function 14, which throws the kept ones away, is called before.
 
-`DIMManager.exe` takes the cover as a file, `data\cover-0` and `cover-1` by turns. It makes a PNG of 100 by 100 of any other kind, and passes a PNG on as it is. So we make that PNG ourselves ([thumb.h](../src/thumb.h)): 72 by 72
-and clear, with a cover of 52 by 52 at its right, 8 below the upper edge. The place grows with the picture; with 100 it was higher than with "Position". Without a cover it is clear all over, and the place stays as it is. The phone often gives an empty picture first; the right one
-replaces it when `DiPO.exe` has it.
-
-The radio's own notice of a new song would lie over all this. It comes from a part of the HMI (`NextSong`) that listens to the same `notifyDimMediaInfoUpdate` as the place between the gauges, but only while the
-source it was last told is CarPlay (0x41). It is told by an event that nobody else listens to, `UpdateAudioSrcForNextSongEvent` of `DIMChart`. With **Always** it gets Android Auto's number (0x43) before each title ([tiles.h](../src/tiles.h)), and
-CarPlay's again with another setting. A change of the source sets it anew by itself.
+The radio's own notice of a new song lies over this for four seconds, in the same place, with the whole title. It comes from a part of the HMI (`NextSong`) that listens to the same `notifyDimMediaInfoUpdate` as the place between the gauges, but only while the
+source it was last told is CarPlay (0x41). It is told by an event that nobody else listens to, `UpdateAudioSrcForNextSongEvent` of `DIMChart`. Until 1.0.21 **Always** gave it Android Auto's number (0x43), and the HMI keeps that when our program
+is killed: then the notice was missing for good. So CarPlay's number is told for each phone and with each title ([tiles.h](../src/tiles.h)).
 
 ## 8. Start with the car
 

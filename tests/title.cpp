@@ -37,7 +37,7 @@ int main() {
     quiet::shown=0; go(1000); quiet::shown=1; go(3000); assert(calls==2 && made==1 && quiet::titles==13 && puts_==12);
     // The mark: there while the phone is, and the two values for muting stay at 0
     assert(is(0xe2008)==1); mem[0xe202d]=1; mem[0xe202c]=7; mem[0xe202f]=9; set(0xe2020,1); go(400); assert(!mem[0xe202d] && !is(0xe2020) && mem[0xe202c]==7 && mem[0xe202f]==9); set(0xe2008,0); mem[0xe201d]=5; mem[0xe201c]=1; go(400); assert(is(0xe2008)==1 && !mem[0xe201d] && mem[0xe201c]==1); mem[0xe201c]=0; go(3000);
-    { const unsigned n=quiet::titles; song(); go(400); set(0xe2018,1); go(2000); assert(quiet::titles==n); const unsigned p=title::pictures; set(0xe2018,2); go(400); assert(quiet::titles==n+1 && title::pictures==p+1); go(20000); assert(quiet::titles==n+1);      // held back until the picture is there
+    { const unsigned n=quiet::titles; song(); go(400); set(0xe2018,1); go(2000); assert(quiet::titles==n); set(0xe2018,2); go(400); assert(quiet::titles==n+1); go(20000); assert(quiet::titles==n+1);      // held back until the picture is there
       song(); go(400); set(0xe2018,1); go(3000); assert(quiet::titles==n+1); go(1400); assert(quiet::titles==n+2 && title::bare); go(9000); set(0xe2018,2); go(400); assert(quiet::titles==n+3 ); set(0xe2018,0); go(2000); assert(quiet::titles==n+3 && !title::bare); }
     quiet::shown=0; go(400); assert(!is(0xe2008)); set(0xe2008,1); go(400); assert(is(0xe2008)==1); quiet::shown=1; go(400); quiet::shown=0; go(400); assert(!is(0xe2008));      // of a killed run: known as ours with the next phone
     calls=2; puts_=12; quiet::titles=13;

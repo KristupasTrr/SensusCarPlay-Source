@@ -403,12 +403,16 @@ Item {
                     objectName: "mapEta"
                     width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Arrival time" }
-                    Rectangle {
-                        anchors.right: parent.right; anchors.rightMargin: 24; y: 7; width: 98; height: 56; radius: 28
-                        color: mapEta ? positive : "#525257"
-                        Rectangle { x: mapEta ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                    Repeater {
+                        model: 3
+                        Rectangle {
+                            objectName: "map2"+index
+                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
+                            color: mapEta===index ? "#076bdf" : etaTap.pressed ? "#39393d" : "#2c2c30"
+                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapEta===index; color: "white"; text: ["Off","On map","Under map"][index] }
+                            MouseArea { id: etaTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.MapEta+index) }
+                        }
                     }
-                    MouseArea { anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.MapEta+(mapEta ? 0 : 1)) }
                 }
                 Rectangle {
                     objectName: "mapSong"
@@ -418,17 +422,18 @@ Item {
                         model: [3,0,1]
                         Rectangle {
                             objectName: "map5"+modelData
+                            opacity: modelData===1 && mapEta===2 ? 0.4 : 1       // the place is taken by the directions
                             width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
                             color: mapSong===modelData ? "#076bdf" : songTap.pressed ? "#39393d" : "#2c2c30"
                             Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change","Always"][index] }
-                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.Song+modelData) }
+                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1 && !(modelData===1 && mapEta===2); onClicked: root.probe(Action.Song+modelData) }
                         }
                     }
                 }
                 Text {
                     objectName: "mapWords"
                     x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
-                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom."
+                    text: "The song changes at once, the rest the next time the iPhone connects. Waze ignores the zoom and gives no directions for under the map."
                 }
             }
         }
