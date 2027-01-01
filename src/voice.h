@@ -139,6 +139,49 @@ static void fill(short *out,unsigned rate) {
 }
 // ---- playing
 static int (*wOpen)(HANDLE*,unsigned,const Format*,DWORD,DWORD,DWORD),(*wPrepare)(HANDLE,Header*,unsigned),(*wUnprepare)(HANDLE,Header*,unsigned),(*wWrite)(HANDLE,Header*,unsigned),(*wReset)(HANDLE),(*wClose)(HANDLE);
+// Only the playback thread uses these. Keep a failed device's storage intact for
+// the rest of the process; a driver may still own its headers and samples.
+// A healthy output can reuse a clean slot, including when falling back from media.
+struct OutputBuffers {
+    alignas(64) short samples[Buffers][Frames*2];
+    Header header[Buffers];
+    DWORD device;
+    bool quarantined;
+};
+static OutputBuffers outputs[16];                         // named() examines at most 16 devices
+static OutputBuffers *outputFor(DWORD d) {
+    OutputBuffers *free=0;
+    for(auto &b:outputs) {
+        if(b.quarantined && b.device==d) return 0;
+        if(!b.quarantined && !free) free=&b;
+    }
+    if(free) free->device=d;
+    return free;
+}
+static unsigned prepareOutput(HANDLE out,OutputBuffers &b,unsigned length) {
+    unsigned n=0;
+    for(;n<Buffers;n++) {
+        Header &h=b.header[n];
+        h=Header{}; h.data=(char*)b.samples[n]; h.length=length;
+        const int e=wPrepare(out,&h,sizeof(Header));
+        if(e) { ihu_log(L"[sound] buffer: %d",e); break; }
+        h.flags|=Done;
+    }
+    return n;
+}
+static bool outputError(OutputBuffers &b,const wchar_t *operation,int error) {
+    b.quarantined=true;
+    ihu_log(L"[sound] %s failed: %d; device %u and its buffers left alone until restart",operation,error,b.device);
+    return false;
+}
+static bool closeOutput(HANDLE out,OutputBuffers &b,unsigned prepared,bool attempted) {
+    int e;
+    if(attempted && (e=wReset(out))) return outputError(b,L"waveOutReset",e);
+    for(unsigned i=0;i<prepared;i++)
+        if((e=wUnprepare(out,&b.header[i],sizeof(Header)))) return outputError(b,L"waveOutUnprepareHeader",e);
+    if((e=wClose(out))) return outputError(b,L"waveOutClose",e);
+    return true;
+}
 static void look() {
     Sound &s=area->sound[0];
     if(s.turn!=turnSeen) {
@@ -188,14 +231,18 @@ static unsigned named(const wchar_t *what) {
 static unsigned silent=20000;                             // ms without anything from the phone: the receiver may have gone
 // On the car's main output, or on the one for spoken directions over the radio. False: it does not work.
 static bool playOn(int type) {
-    alignas(64) static short samples[Buffers][Frames*2]; static Header header[Buffers];
     static const DWORD tries[]={48000,44100};
     HANDLE out=0; int e=0; unsigned k=0,written=0,asked=GetTickCount(),idle=asked; bool good=true;
     const bool main=type==4,call=apart();
     const DWORD d=device(type);
+    OutputBuffers *b=outputFor(d);
+    if(!b) return false;
+    auto &samples=b->samples; auto &header=b->header;
     for(;k<2;k++) { const Format f={1,2,tries[k],tries[k]*4,4,16,0}; e=wOpen(&out,d,&f,0,0,0); ihu_log(L"[sound] output %d at %u Hz: %d (0 is good)",(int)d,tries[k],e); if(!e) break; }
     if(e) return false;
-    for(unsigned i=0;i<Buffers;i++) { header[i]=Header{}; header[i].data=(char*)samples[i]; header[i].length=Frames*4; if((e=wPrepare(out,&header[i],sizeof(Header)))) { ihu_log(L"[sound] buffer: %d",e); wClose(out); return false; } header[i].flags|=Done; }
+    const unsigned prepared=prepareOutput(out,*b,Frames*4);
+    if(prepared!=Buffers) { closeOutput(out,*b,prepared,false); return false; }
+    bool attempted=false;
     if(main) mute(media,0);
     for(unsigned i=0;;i=(i+1)%Buffers) {
         volatile DWORD *flags=&header[i].flags;
@@ -217,13 +264,12 @@ static bool playOn(int type) {
         }
         fill(samples[i],tries[k]);
         *flags&=~(DWORD)Done;
+        attempted=true;
         if((e=wWrite(out,&header[i],sizeof(Header)))) { ihu_log(L"[sound] writing: %d",e); good=false; break; }
         ++written;
     }
 done:
-    wReset(out);
-    for(auto &h:header) wUnprepare(out,&h,sizeof(Header));
-    wClose(out);
+    if(!closeOutput(out,*b,prepared,attempted)) return false;
     ihu_log(L"[sound] output closed after %u ms",written*10);
     return good;
 }
@@ -264,7 +310,7 @@ static bool mediaReady(unsigned turn) {
     return true;
 }
 static bool playLent() {
-    alignas(64) static short samples[Buffers][Frames*2],mixed[Frames*2]; static Header header[Buffers];
+    alignas(64) static short mixed[Frames*2];
     Sound &s=area->sound[0];
     const unsigned turn=turnSeen,kind=s.call ? lent::Phone : s.kind==2 ? lent::Speech : lent::Other;
     lendNew=false;
@@ -285,8 +331,11 @@ static bool playLent() {
     unsigned changed=0,backAt=0;                          // when it went to another one; when it was asked back
     const Format tries[]={{1,(WORD)s.channels,s.rate,s.rate*s.channels*2,(WORD)(s.channels*2),16,0},{1,2,48000,192000,4,16,0},{1,2,44100,176400,4,16,0}};
     HANDLE out=0; unsigned k=0,written=0; int e=1; bool good=true; unsigned c,rate,in,came,ended;
+    OutputBuffers *b;
 next:
-    for(;k<3;k++) {
+    b=outputFor(d);
+    e=1;
+    for(;b && k<3;k++) {
         e=wOpen(&out,d,&tries[k],0,0,0);
         for(int n=0;e==4 && (s.call || media) && n<10 && turnSeen==turn && s.on;n++) { Sleep(100); e=wOpen(&out,d,&tries[k],0,0,0); look(); }      // 4: another still has it; the radio's own CarPlay waits for it, too
         ihu_log(L"[lent] output %d at %u Hz, %u channels: %d (0 is good)",(int)d,tries[k].rate,tries[k].channels,e); if(!e) break;
@@ -295,7 +344,10 @@ next:
     c=tries[k].channels; rate=tries[k].rate;
     part=s.call ? rate/100 : (unsigned)Frames;            // short ones for a call: nobody likes to be answered late
     good=true; stuck=false; written=0;
-    for(unsigned i=0;i<Buffers;i++) { header[i]=Header{}; header[i].data=(char*)samples[i]; header[i].length=part*c*2; if((e=wPrepare(out,&header[i],sizeof(Header)))) { ihu_log(L"[lent] buffer: %d",e); good=false; } header[i].flags|=Done; }
+    auto &samples=b->samples; auto &header=b->header;
+    const unsigned prepared=prepareOutput(out,*b,part*c*2);
+    bool attempted=false;
+    good=prepared==Buffers;
     callNew=false;                                        // the radio has been asked already
     in=s.in; came=GetTickCount(); ended=0;
     bool lost=false;
@@ -327,16 +379,17 @@ next:
         fill(mixed,rate);
         for(unsigned n=0;n<part;n++) if(c==2) { samples[i][2*n]=mixed[2*n]; samples[i][2*n+1]=mixed[2*n+1]; } else samples[i][n]=(short)((mixed[2*n]+mixed[2*n+1])/2);
         *flags&=~(DWORD)Done;
+        attempted=true;
         if((e=wWrite(out,&header[i],sizeof(Header)))) { ihu_log(L"[lent] writing: %d",e); good=false; break; }
         ++written;
     }
     // What is still in the buffers is the end of a word.
     if(good && !(media && !carPlays())) for(auto &h:header) { const unsigned t=GetTickCount(); while(!(*(volatile DWORD*)&h.flags&Done) && GetTickCount()-t<200) Sleep(3); }
-    wReset(out);
-    for(auto &h:header) wUnprepare(out,&h,sizeof(Header));
-    wClose(out); part=Frames;
+    const bool closed=closeOutput(out,*b,prepared,attempted);
+    if(!closed) good=false;
+    part=Frames;
     // This output takes nothing: the other one, while the radio still holds back.
-    if(stuck && second!=~0u && d!=second && turnSeen==turn && s.on) {
+    if((stuck || (!closed && !lost && wanted)) && second!=~0u && d!=second && turnSeen==turn && s.on) {
         if(media) { media=false; mediaBad=true; if(!lent::start(kind)) return false; }
         d=second; k=0; out=0; ihu_log(L"[lent] the other output is tried"); goto next;
     }
@@ -350,8 +403,10 @@ next:
 static unsigned noticeFails;
 static bool noticeWorks() { return noticeFails<2 && lent::ready(); }
 static bool playNotice() {
-    alignas(64) static short samples[Buffers][Frames*2]; static Header header[Buffers];
     const unsigned d=named(L"RG Output2");
+    OutputBuffers *b=outputFor(d);
+    if(!b) { ++noticeFails; return false; }
+    auto &samples=b->samples; auto &header=b->header;
     // As the phone has said; if it has not, about a third, as with its own music
     const bool told=ducked() && area->duckTo<=0;
     lent::level=told ? area->duckTo : -10; lent::within=told && area->duckMs ? area->duckMs : 300;
@@ -361,7 +416,9 @@ static bool playNotice() {
     HANDLE out=0; int e=1; unsigned k=0,written=0,idle=GetTickCount(); bool good=true;
     for(;k<2;k++) { const Format f={1,2,tries[k],tries[k]*4,4,16,0}; e=wOpen(&out,d,&f,0,0,0); ihu_log(L"[voice] directions on output %u at %u Hz: %d (0 is good)",d,tries[k],e); if(!e) break; }
     if(e) { ++noticeFails; lent::stop(); return false; }
-    for(unsigned i=0;i<Buffers;i++) { header[i]=Header{}; header[i].data=(char*)samples[i]; header[i].length=Frames*4; if((e=wPrepare(out,&header[i],sizeof(Header)))) { ihu_log(L"[voice] buffer: %d",e); good=false; } header[i].flags|=Done; }
+    const unsigned prepared=prepareOutput(out,*b,Frames*4);
+    bool attempted=false;
+    good=prepared==Buffers;
     for(unsigned i=0;good;i=(i+1)%Buffers) {
         volatile DWORD *flags=&header[i].flags;
         const unsigned t=GetTickCount();
@@ -373,13 +430,12 @@ static bool playNotice() {
         if((int)(GetTickCount()-idle)>300) break;         // nobody speaks any more: the radio may go on
         fill(samples[i],tries[k]);
         *flags&=~(DWORD)Done;
+        attempted=true;
         if((e=wWrite(out,&header[i],sizeof(Header)))) { ihu_log(L"[voice] writing: %d",e); good=false; break; }
         ++written;
     }
     if(good) for(auto &h:header) { const unsigned t=GetTickCount(); while(!(*(volatile DWORD*)&h.flags&Done) && GetTickCount()-t<200) Sleep(3); }
-    wReset(out);
-    for(auto &h:header) wUnprepare(out,&h,sizeof(Header));
-    wClose(out);
+    if(!closeOutput(out,*b,prepared,attempted)) good=false;
     lent::stop();
     if(good) noticeFails=0; else ++noticeFails;
     ihu_log(L"[voice] over after %u parts",written);
