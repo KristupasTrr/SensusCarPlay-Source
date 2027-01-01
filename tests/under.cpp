@@ -4,12 +4,10 @@
 #include "../src/programs.h"
 #include "../src/boot.h"
 #include "../src/quiet.h"
-#include "../src/title.h"
 #include "../src/tiles.h"
 #include "../src/cluster.h"
 #include "../src/fault.h"
 #include "../src/under.h"
-static bool leads;
 static unsigned clock_=1000; static DWORD error_; static std::function<void()> meanwhile; static void serve();
 DWORD GetTickCount() { return clock_; } void Sleep(DWORD ms) { clock_+=ms; serve(); if(meanwhile) meanwhile(); } DWORD GetLastError() { return error_; } void SetLastError(DWORD e) { error_=e; }
 static std::string said; static std::wstring words(const wchar_t *f,va_list v) { std::wstring s(f); for(size_t i;(i=s.find(L"%s"))!=s.npos;) s.replace(i,2,L"%ls"); wchar_t b[400]; vswprintf(b,400,s.c_str(),v); return b; }
@@ -80,10 +78,10 @@ static bool want; static bool on=true; static unsigned events[0x4000]; static in
     bool b=false; for(unsigned at=0;at<events[1];) { const unsigned *e=events+4+at/4; const unsigned k=1+(e[0]*2+3)/4,n=k+1+(e[k]*2+3)/4; const std::string t=text(e)+" "+text(e+k); assert(!e[n] && !e[n+1]); at+=(n+2)*4; if(t=="Guide ICDTbTInfoUpdated") ++guided; else { assert(t=="DimManager ReLoadingDimDisplay"); b=true; } }
     events[1]=0; return b;
 }
-static void go(int n) { for(;n>0;n--) { under::step(want,on,leads); Sleep(40); assert(!locked && !q[3]); } }
-static void play(const wchar_t *t,const wchar_t *a) { if(!++title::count) title::count=2; auto &s=title::song[title::count&1]; wcscpy(s.title,t); wcscpy(s.artist,a); title::told_=title::count; }
+static void go(int n) { for(;n>0;n--) { under::step(want,on); Sleep(40); assert(!locked && !q[3]); } }
+static void play(const wchar_t *street,const wchar_t *far,unsigned arrow=99) { if(!++guide::count) guide::count=2; auto &w=guide::words[guide::count&1]; wcscpy(w.arrival,L"14:32"); wcscpy(w.far,far); wcscpy(w.street,street); w.arrow=arrow; guide::told_=guide::count; }
+static std::string is(const std::string &street,const std::string &far) { return "way:14:32/2 "+far+"/2 "+street+"/2 "; }
 static bool own() { return slot(4)==0x17764 && !slot(20); }
-static std::string tail() { return shown.size()>60 ? shown.substr(60) : "short: "+shown; }
 int main() {
     quiet::readOf=rd; quiet::writeOf=wr; quiet::openOf=open_; quiet::snapshot=snap; quiet::done=done_; *(void**)&quiet::first=(void*)first_; *(void**)&quiet::next=(void*)next_;
     tiles::mutexMake=tiles::signalMake=f_make; tiles::mutexOpen=f_open; tiles::signalOpen=f_bell; tiles::lock=f_lock; tiles::unlock=f_unlock; tiles::ring=f_ring; tiles::queue=events; events[0]=tiles::Room;
@@ -92,22 +90,22 @@ int main() {
     // Off: nothing is even looked at. On, but no street yet: nothing is written
     on=false; go(20); assert(!under::program); on=true; want=true; play(L"Song",L"Band"); go(200); assert(under::program && !shows && !writes && bells.size()==2 && bells[0]==L"UI_FUNCDB_SERVER_FUNCWAIT_14" && bells[1]==L"own bell");
     // The HMI writes nothing, as in a parked car: the song comes nevertheless, and stays. At the end the place is empty
-    go(60); assert(shown=="Song/1 Band/1 " && shows==1 && !own()); go(2400); assert(shows==1 && shown=="Song/1 Band/1 ");
+    go(60); assert(shown==is("Song","Band") && shows==1 && !own()); go(2400); assert(shows==1 && shown==is("Song","Band"));
     assert(!asked()); want=false; go(4); assert(own() && shown=="/1 /1 " && asked()); { const int n=shows; guided=thrown=0; for(int i=0;i<200;i++) { go(1); assert(!asked()); assert(!guided || thrown==1); } assert(shows==n && thrown==1 && guided==(int)under::Asks); }      // it is told to look again, but writes nothing: some times, then no more
     // The HMI writes all anew when asked: from then on what it wrote is given back, and it need not be asked
-    want=true; go(300); assert(shown=="Song/1 Band/1 "); want=false; go(4); assert(asked()); go(12); asked(); hmi(0,{"Position","Own","#",""}); assert(shown=="Position/3 Own/4 #/5* "); guided=0; for(int i=0;i<100;i++) { go(1); assert(!asked()); } assert(!guided); want=true; go(5); assert(shown=="Song/1 Band/1 "); want=false; go(5); assert(shown=="Position/3 Own/4 #/5* " && !asked()); shows=writes=0;
+    want=true; go(300); assert(shown==is("Song","Band")); want=false; go(4); assert(asked()); go(12); asked(); hmi(0,{"Position","Own","#",""}); assert(shown=="Position/3 Own/4 #/5* "); guided=0; for(int i=0;i<100;i++) { go(1); assert(!asked()); } assert(!guided); want=true; go(5); assert(shown==is("Song","Band")); want=false; go(5); assert(shown=="Position/3 Own/4 #/5* " && !asked()); shows=writes=0;
     // The street, then the song in its place, in the middle, and the road sign is gone
-    hmi(0,{"Position","Long Street","#",""}); assert(shown=="Position/3 Long Street/4 #/5* "); want=true; go(5); assert(shown=="Song/1 Band/1 " && !own());
+    hmi(0,{"Position","Long Street","#",""}); assert(shown=="Position/3 Long Street/4 #/5* "); want=true; go(5); assert(shown==is("Song","Band") && !own());
     // Streets come and go: not one of them is seen, and nothing is written again
-    { const int n=shows; for(int i=0;i<30;i++) { hmi(0,{"Position",std::string((size_t)i,'x')+"y","#",""}); go(i%3); } assert(shows==n); go(10); assert(shows==n && shown=="Song/1 Band/1 "); }
+    { const int n=shows; for(int i=0;i<30;i++) { hmi(0,{"Position",std::string((size_t)i,'x')+"y","#",""}); go(i%3); } assert(shows==n); go(10); assert(shows==n && shown==is("Song","Band")); }
     // The next songs, one without an artist, a long one
-    play(L"Second",L""); go(5); assert(shown=="Second/1 /1 "); { std::wstring l(63,L'z'); play(l.c_str(),L"Odd"); go(5); assert(shown==""+std::string(60,'z')+"/1 Odd/1 "); } want=true; go(3); assert(tail()=="/1 Odd/1 ");
+    play(L"Second",L""); go(30); assert(shown==is("Second","")); { std::wstring l(63,L'z'); play(l.c_str(),L"Odd"); go(30); assert(shown==is(std::string(60,'z'),"Odd")); } want=true; go(3); assert(shown==is(std::string(60,'z'),"Odd"));
     { std::wstring l(63,L'z'); play(l.c_str(),L"Odd"); } want=true; go(5); go(400);
     // Another message of the HMI's: how it trims is taken over, and its texts stay out of the report
     { auto w=message(9,{"Secret","Album","Cover"}); w.resize(w.size()-5); for(int i=0;i<3;i++) w[5+48+i]=2; q[1]=q[2]=0; q[4]=99; memcpy(q+5,w.data(),w.size()*4); q[1]=q[2]=(unsigned)(w.size()+1)*4; q[3]=0; go(4); assert(under::trim==2 && said.find("another message, 3 lines; kinds 1 1 1 0 0, aligned 3 4 5 0 0, trimmed 2 2")!=said.npos); }
     // Directions: at once, all of them, and the way is the HMI's own; then the street again, and the song
     hmi(1,{"300 m","Left","#","a","b","c","d","e","f","g"}); go(2); assert(own() && !shown.find("way:300 m/3 Left/4 #/5* a/6")); hmi(1,{"200 m","Left","#","a","b","c","d","e","f","g"}); assert(!shown.find("way:200 m")); go(20); assert(own() && !shown.find("way:200 m"));
-    hmi(0,{"Position","Home","#",""}); go(4); assert(!own() && tail()=="/1 Odd/1 ");
+    hmi(0,{"Position","Home","#",""}); go(4); assert(!own() && shown==is(std::string(60,'z'),"Odd"));
     // Something not known: given back as it came
     { std::vector<std::string> many(16,"q"); auto w=message(1,many); w[3]=16; q[1]=q[2]=0; q[4]=0xe0004; memcpy(q+5,w.data(),w.size()*4); q[1]=4; q[3]=1; rung=true; serve(); q[3]=0; before=1; go(40); assert(own() && !shown.find("way:q/3 q/4")); }
     hmi(0,{"Position","Home","#",""}); go(4); assert(!own());
@@ -117,25 +115,21 @@ int main() {
     // Lost between listening and putting back
     want=true; go(3); assert(!own()); hmi(0,{"Position","B","#",""}); assert(under::restore() && own()); go(4); want=false; go(4); assert(own() && shown=="Position/3 B/4 #/5* ");
     // The HMI is just putting a call: nobody touches it
-    want=true; { const int n=shows; q[4]=0x90001; q[1]=20; q[2]=0; go(5); assert(shows==n && q[4]==0x90001 && q[1]==20); q[2]=20; go(3); assert(tail()=="/1 Odd/1 "); }
+    want=true; { const int n=shows; q[4]=0x90001; q[1]=20; q[2]=0; go(5); assert(shows==n && q[4]==0x90001 && q[1]==20); q[2]=20; go(3); assert(shown==is(std::string(60,'z'),"Odd")); }
     // The display does not answer: the call is taken back, in the end all is as it was, for good
-    deaf=true; play(L"Third",L"T"); go(80); assert(own() && under::tired && !q[3]); deaf=false; go(80); assert(own()); under::tired=false; under::drop();
+    deaf=true; play(L"Third",L"T"); go(120); assert(own() && under::tired && !q[3]); deaf=false; go(80); assert(own()); under::tired=false; under::drop();
     // Turned aside by a run that was killed: put back; a crash does it itself, a mere C++ one does not
     slot(20)=0x17764; slot(4)=Empty; under::repair(); assert(own() && !under::program); lines[1]="way:old "; asked(); want=false; on=false; go(100); assert(own() && !under::program && shown.find("old")==shown.npos && asked()); on=true; want=true; go(3);
-    go(80); hmi(0,{"Position","C","#",""}); go(5); assert(!own() && shown=="Third/1 T/1 "); { unsigned c=0xe06d7363; void *r=&c,*p[2]={&r,0}; void *x[2]={&c,0}; under::onCrash(x); assert(!own()); c=0xc0000005; under::onCrash(x); assert(own()); } go(5);
+    go(80); hmi(0,{"Position","C","#",""}); go(5); assert(!own() && shown==is("Third","T")); { unsigned c=0xe06d7363; void *r=&c,*p[2]={&r,0}; void *x[2]={&c,0}; under::onCrash(x); assert(!own()); c=0xc0000005; under::onCrash(x); assert(own()); } go(5);
     // The program has begun anew
     hmi(0,{"Position","D","#",""}); go(5); assert(!own()); program_(); lines.clear(); go(1); assert(!under::program && own()); go(100); assert(under::program && own()); hmi(0,{"Position","E","#",""}); go(5); assert(!own());
     on=false; want=false; go(5); assert(own() && !under::program && shown=="Position/3 E/4 #/5* ");
-    // The phone's route in place of the song, in the lines for directions: not more than once a second, and no street in between
-    { using namespace guide; cluster::home=L"\\x\\"; program_(); lines.clear(); shown=""; before=0; under::findAt=0; on=want=leads=true; files.clear();
-      auto lead=[](const wchar_t *a,const wchar_t *f,const wchar_t *s,unsigned k) { if(!++count) count=2; auto &w=guide::words[count&1]; wcscpy(w.arrival,a); wcscpy(w.far,f); wcscpy(w.street,s); w.arrow=k; told_=count; };
-      hmi(0,{"Position","Own Street","#",""}); go(3); lead(L"14:32",L"350 m",L"High Street",Right); go(4); assert(!own() && shown.find("way:14:32/2 350 m/2 High Street/2 \\x\\data\\arrow-2/2* ")!=std::string::npos && files.size()==1);
-      const int n=shows; for(int i=0;i<100;i++) { lead(L"14:32",i%2 ? L"300 m" : L"290 m",L"High Street",Right); hmi(0,{"Position","Other","#",""}); go(1); } assert(shows-n>=3 && shows-n<=6 && files.size()==1); go(30); assert(shown.find("300 m")!=std::string::npos && lines.size()==1);
-      // The song instead, and the route again: never both
-      leads=false; go(3); assert(shown=="Third/1 T/1 " && lines.size()==1); leads=true; go(30); assert(shown.find("High Street")!=std::string::npos);
-      // The phone leads no more: the street is there, and nothing of ours. The car's own directions come first
+    // The arrow is a file, written once; the distance changes all the time, but is written once a second at most, and no street is seen in between
+    { cluster::home=L"\\x\\"; program_(); lines.clear(); shown=""; before=0; under::findAt=0; on=want=true; files.clear();
+      hmi(0,{"Position","Own Street","#",""}); go(3); play(L"High Street",L"350 m",guide::Right); go(30); assert(!own() && shown==is("High Street","350 m")+"\\x\\data\\arrow-2/2* " && files.size()==1);
+      const int n=shows; for(int i=0;i<100;i++) { play(L"High Street",i%2 ? L"300 m" : L"290 m",guide::Right); hmi(0,{"Position","Other","#",""}); go(1); } assert(shows-n>=3 && shows-n<=6 && files.size()==1); go(30); assert(shown.find("300 m")!=std::string::npos && lines.size()==1);
       want=false; go(4); assert(own() && shown=="Position/3 Other/4 #/5* "); want=true; go(30); assert(!own()); hmi(1,{"200 m","Left","#","a","b","c","d","e","f","g"}); go(4); assert(own() && shown.find("High")==shown.npos && shown.find("way:200 m")!=shown.npos);
-      hmi(0,{"Position","Z","#",""}); go(30); assert(!own()); on=want=false; go(6); assert(own() && !under::program && shown=="Position/3 Z/4 #/5* "); leads=false; }
+      hmi(0,{"Position","Z","#",""}); go(30); assert(!own()); on=want=false; go(6); assert(own() && !under::program && shown=="Position/3 Z/4 #/5* "); }
     // Another program, or a table that is not ours, or cannot be written: hands off
     on=true; want=true; const int w=writes;
     for(int k=0;k<5;k++) { program_(); under::never=false; under::findAt=0; if(k==0) mem[0x17770]^=1; if(k==1) slot(7)=1; if(k==2) slot(20)=5; if(k==3) mem[Empty]^=1; if(k==4) slot(4)=Empty; go(100); assert(under::never && !under::program && writes==w); }

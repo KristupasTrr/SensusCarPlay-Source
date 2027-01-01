@@ -1,25 +1,23 @@
 #pragma once
-// The song under the map on the driver display, where the car's own navigation writes "Position" and the street, all the time while it
-// plays. Only if chosen (cluster.h, Song): else the radio's own notice of a new song is all there is.
+// The phone's route under the map on the driver display (guide.h), where the car's own navigation writes "Position" and the street: arrival,
+// distance, street and an arrow, as long as the phone leads the way. Only with "Arrival time: under the map" (cluster.h, Eta).
 // The HMI has DIMManager.exe write there, by a call through a shared memory: which function, a head (what comes, what goes, how many
 // lines), and for each line its number, kind, alignment, what to do when it is too long, and its text. The same call can be put by us.
 // Were it only that, each new street would flash up between two of our lines. So the way of the HMI's call is turned aside, as with the
 // addresses of the map (plane.h): DIMManager.exe has a table of its functions, one address each. The one for this place gets the address of
 // a function that only empties the call, and the real one stands in the first free line behind the table, for us alone. Nothing of the
 // navigation then reaches the display, and nothing flickers. What the HMI wanted to write stays readable: it is kept, and written when
-// the song goes. If it is more than the street, the car's own directions, all is put back at once and the song waits until they are over.
-// The HMI writes there only when the street changes: in a parked car never. So the song does not wait for it, only long enough to see
+// the route goes. If it is more than the street, the car's own directions, all is put back at once and ours waits until they are over.
+// The HMI writes there only when the street changes: in a parked car never. So ours does not wait for it, only long enough to see
 // that the car's own navigation does not lead the way just now; it would write every few seconds.
-// The lines are the street's own, and so the place is as high as with "Position". They are narrow: the display cuts them after about a third of
-// its width. (Up to 1.0.21 it were those for directions, wide and with the cover. They are higher, and covered the lower edge of the map.)
-// With "Arrival time: under the map" it is the phone's route instead (guide.h), in the lines for directions, which have an arrow.
-// The radio's own notice of a new song comes over it for four seconds, in the same place, with the whole title.
+// The lines are those for directions: they are wide and have an arrow, but are higher than the street's, and cover the lower edge of the map.
+// The radio's own notice of a new song comes over it for four seconds.
 // Only in the very DIMManager.exe that was looked at, in memory only. The way was found by looking at how these programs behave.
 // What stood there before our program ran cannot be read. So at the end the HMI is told what it is told when the display was away
 // (ReLoadingDimDisplay): then it forgets what it wrote. It writes when its navigation says that something has changed (ICDTbTInfoUpdated), and
 // so in a parked car never of itself: that is said as well, until "Position" is there again. For that it waits until
 // DIMManager.exe has drawn the road sign, which is told of a new one only: so the ones that are kept there are thrown away before (Forget).
-// No text is in the report, neither the street nor the song.
+// No text is in the report, neither the street nor the route.
 #include "guide.h"
 #include "arrows.h"
 namespace under {
@@ -33,19 +31,18 @@ struct Words { unsigned n,w[Most]; };                     // a call behind its f
 static volatile unsigned over;
 static volatile unsigned aside;                           // the HMI's way is turned aside
 static HANDLE program;
-static bool standing;                                     // our lines (song()) stand on the display, until the street is written there again
-static bool wide;                                         // ours are the lines for directions, which the next call has to take away by their number
+static bool standing;                                     // our lines stand on the display, until the street is written there again: the next call has to take them away by their number
 static bool never;
 static unsigned clearAt,findAt;
 static volatile unsigned *way;                            // the memory of the calls: +0 room, +1 written, +2 read, +3 state (0 free, 1 asked, 4 answered), +4 the words
 alignas(8) static unsigned mutex[16],bell[2][16];
 static Words last;                                        // what the HMI wrote last
 static unsigned trim=1;                                   // how the HMI has a line cut that is too long; 1 until one of its messages has told
-static bool made,owed;                                    // last is not the HMI's but ours, empty; a run that was killed has left the song on the display
+static bool made,owed;                                    // last is not the HMI's but ours, empty; a run that was killed has left its lines on the display
 static bool have,street;                                  // there is one; it is only the street
 static bool get(unsigned at,void *to,unsigned n) { DWORD got=0; return quiet::readOf(program,(const void*)(size_t)at,to,n,&got) && got==n; }
 static bool set(unsigned slot,unsigned v) { DWORD n=0; return quiet::writeOf(program,(void*)(size_t)(Table+slot*4),&v,4,&n) && n==4; }
-static void drop() { if(program) CloseHandle(program); program=0; way=0; aside=0; have=standing=wide=false; }
+static void drop() { if(program) CloseHandle(program); program=0; way=0; aside=0; have=standing=false; }
 static bool sum(unsigned from,unsigned to,unsigned want) {
     static unsigned part[128]; unsigned s=0x811c9dc5;
     if((to-from)/4>128 || !get(from,part,to-from)) return false;
@@ -159,28 +156,13 @@ static void nothing(Words &to) {
     to.w[at]=to.w[at+1]=to.w[at+2]=~0u; to.w[at+3]=1;
     to.n=at+5;
 }
-// The song in the lines of the street: the title where "Position" stands, the artist below, no road sign
-static void song(Words &to,const wchar_t *title,const wchar_t *artist) {
-    const wchar_t *const text[2]={title,artist}; unsigned at=Texts;
-    nothing(to);
-    for(unsigned i=0;i<Slots;i++) {
-        unsigned n=0;
-        if(i<2) while(n<Text && text[i][n]) ++n;
-        to.w[Lengths+i]=to.w[at]=n;
-        for(unsigned k=0;k<(n+1)/2;k++) to.w[at+1+k]=(unsigned)(WORD)text[i][k*2]|(k*2+1<n ? (unsigned)(WORD)text[i][k*2+1]<<16 : 0);
-        at+=size(n);
-    }
-    to.w[at]=to.w[at+1]=to.w[at+2]=~0u;                   // no picture of the navigation
-    to.w[at+3]=1; to.w[at+4]=0;
-    to.n=at+5;
-}
 // The phone's route in the lines for directions. Which of them is where no program tells, only the display itself: 1 stands above, 2 is the distance,
 // 3 the street, 4 the arrow. Kind 0 is a picture, its text the file; DIMManager.exe takes one here from a file only, and passes a PNG on as it is
 enum : unsigned { Way=1, Ways=10 };                       // the kind of the lines for directions, and how many they are
 static void route(Words &to,const guide::Words &r,const wchar_t *picture) {
     const wchar_t *const text[4]={r.arrival,r.far,r.street,picture}; unsigned at=Texts;
     memset(to.w,0,Texts*4);
-    to.w[0]=to.w[4]=1; to.w[Head]=Way; to.w[Head+1]=wide ? Way : 0; to.w[Head+2]=Ways;
+    to.w[0]=to.w[4]=1; to.w[Head]=Way; to.w[Head+1]=standing ? Way : 0; to.w[Head+2]=Ways;
     for(unsigned i=0;i<Slots;i++) {
         unsigned n=0;
         if(i<4) while(n<(i<3 ? (unsigned)Text : 250u) && text[i][n]) ++n;
@@ -215,7 +197,7 @@ static bool still() {
 }
 static bool unused() { const bool rest=still(); return !way[3] && (rest || (way[1] ? way[1]==way[2] : way[4]!=(Server|Area))); }
 // shortcut: the answer to our call wakes the HMI too. Were it just waiting for another program, it would give that one call up. To
-// know that, the memories of all servers had to be watched; a song every few minutes is not worth it.
+// know that, the memories of all servers had to be watched; one call a second is not worth it.
 static bool call(unsigned slot,const Words &m) {
     if(!tiles::lock(mutex,50)) { tiles::unlock(mutex); return false; }
     if(way[0]!=Room || !unused()) { tiles::unlock(mutex); return false; }
@@ -302,7 +284,7 @@ static bool listen(bool &lost) {
     if((!was || !street) && told<40) { ++told; ihu_log(L"[under] the HMI writes %u lines, %u for %u, %s; aligned %u %u, trimmed %u %u",last.w[Head+2],last.w[Head],last.w[Head+1],street ? L"the street" : strange ? L"nothing we know" : L"directions",last.w[Aligns],last.w[Aligns+1],last.w[Trims],last.w[Trims+1]); }
     return true;
 }
-// ---- one round. wanted: the song is to be shown. on: the setting; as long as it is on, what the HMI writes is followed, for the next song
+// ---- one round. wanted: the phone leads the way. on: the setting; as long as it is on, what the HMI writes is followed, for the next route
 static unsigned busy,shown,openAt; static bool tired,back;        // back: the HMI's own is to be written again
 static unsigned asks,askAt;                               // how often the HMI is still to be asked for its own
 static bool forget;                                       // the road signs are to be thrown away before
@@ -312,9 +294,8 @@ static void end() {
     ihu_log(L"[under] the place is the navigation's again");
     back=have; busy=0; shown=0;
 }
-static void step(bool wanted,bool on,bool leads=false) {      // leads: the phone's route, not the song
-    static bool led; static unsigned wroteAt; if(led!=leads) { led=leads; shown=0; }
-    static Words m;
+static void step(bool wanted,bool on) {
+    static Words m; static unsigned wroteAt;
     const unsigned t=GetTickCount();
     if(never || !quiet::next) return;
     if(tired) wanted=false;
@@ -326,14 +307,14 @@ static void step(bool wanted,bool on,bool leads=false) {      // leads: the phon
         if(left) { aside=1; owed=true; restore(); }
         if(!connect(id)) { drop(); return; }
         shown=0; back=false; openAt=t;
-        if(owed) { nothing(last); last.w[Head+1]=1; have=street=made=back=standing=true; owed=false; busy=0; }      // one up to 1.0.21 had it in the lines for directions, 1
+        if(owed) { nothing(last); have=street=made=back=standing=true; owed=false; busy=0; }
     }
     if(!on && !aside && !back && !asks) { drop(); return; }
     // The program may have begun anew: then its table is as it was, and the HMI writes all again
     unsigned now=0;
     if(!get(Table+Area*4,&now,4) || now!=(aside ? clearAt : (unsigned)Entry)) { ihu_log(L"[under] the program of the driver display has gone"); drop(); return; }
     bool lost; const bool news=listen(lost);
-    if(news && !lost) { shown=0; back=wide; standing=wide; busy=0; }       // it stands on the display, in place of ours and of what was owed; once more if our lines for directions are still beside it
+    if(news && !lost) { shown=0; back=standing; busy=0; }       // it stands on the display, in place of ours and of what was owed; once more if our lines for directions are still beside it
     if(news && lost && !aside) { back=true; busy=shown=0; }     // it came just before its way was put back
     if(aside && (!wanted || !street)) end();
     // It has forgotten what it wrote (below); only at a word from the car's navigation does it look again
@@ -342,9 +323,9 @@ static void step(bool wanted,bool on,bool leads=false) {      // leads: the phon
     if(asks && (int)(t-askAt)>=(int)Ask) { askAt=t; --asks; const bool good=tiles::post(L"ICDTbTInfoUpdated",0,tiles::Nothing,0,L"Guide"); if(!asks) ihu_log(L"[under] the HMI writes nothing of its own: %u",(unsigned)good); }
     if(back) {
         m=last;
-        if(wide) m.w[Head+1]=Way;                         // away with our lines
+        if(standing) m.w[Head+1]=Way;                         // away with our lines
         if(call(Area,m)) {
-            back=standing=wide=false;
+            back=standing=false;
             if(made) {
                 have=made=false; openAt=askAt=t; asks=Asks; forget=true; busy=0;
                 ihu_log(L"[under] the HMI is asked to write all anew: %u (1 is good)",(unsigned)tiles::post(L"ReLoadingDimDisplay",0,tiles::Nothing,0,L"DimManager"));
@@ -353,35 +334,26 @@ static void step(bool wanted,bool on,bool leads=false) {      // leads: the phon
         return;
     }
     if(!wanted || (have ? !street : (int)(t-openAt)<(int)Patience)) return;
-    if(!have) { nothing(last); have=street=made=true; ihu_log(L"[under] the HMI has written nothing here yet: the song does not wait for it"); }
-    const unsigned song_=leads ? guide::told_ : title::told_;
-    if(!song_ || shown==song_) return;
-    if(leads && standing && (int)(t-wroteAt)<(int)Often) return;       // the distance changes all the time
+    if(!have) { nothing(last); have=street=made=true; ihu_log(L"[under] the HMI has written nothing here yet: the route does not wait for it"); }
+    const unsigned told=guide::told_;
+    if(!told || shown==told) return;
+    if(standing && (int)(t-wroteAt)<(int)Often) return;       // the distance changes all the time
     if(!aside) { if(!divert()) return; ihu_log(L"[under] the place is ours"); }
-    if(leads) {
-        const guide::Words &r=guide::words[song_&1];
-        route(m,r,arrow(r.arrow));
-        if(call(Spare,m)) { standing=wide=true; shown=song_; busy=0; wroteAt=t; static unsigned said; if(said<20) { ++said; ihu_log(L"[under] the route is written, %u, %u and %u letters, arrow %u",m.w[Lengths],m.w[Lengths+1],m.w[Lengths+2],r.arrow); } }
-        else if(++busy>Tries) { ihu_log(L"[under] the driver display does not take it"); tired=true; end(); }
-        return;
-    }
-    const title::Song &s=title::song[song_&1];
-    song(m,s.title,s.artist);
-    if(wide) m.w[Head+1]=Way;
-    if(call(Spare,m)) { standing=true; wide=false; shown=song_; busy=0; static unsigned said; if(said<40) { ++said; ihu_log(L"[under] the song is written, %u and %u letters",m.w[Lengths],m.w[Lengths+1]); } }
+    const guide::Words &r=guide::words[told&1];
+    route(m,r,arrow(r.arrow));
+    if(call(Spare,m)) { standing=true; shown=told; busy=0; wroteAt=t; static unsigned said; if(said<20) { ++said; ihu_log(L"[under] the route is written, %u, %u and %u letters, arrow %u",m.w[Lengths],m.w[Lengths+1],m.w[Lengths+2],r.arrow); } }
     else if(++busy>Tries) { ihu_log(L"[under] the driver display does not take it"); tired=true; end(); }
 }
 static DWORD run(void*) {
-    unsigned readAt=0; bool on=false,before=false,repaired=false,leads=false;
+    unsigned readAt=0; bool on=false,before=false,repaired=false;
     auto handler=(void*(*)(DWORD,LONG(*)(void**)))GetProcAddressW(LoadLibraryW(L"coredll.dll"),L"AddVectoredExceptionHandler");
     if(handler) handler(1,onCrash);
     while(!over) {
         if(!repaired && quiet::next) { repaired=true; repair(); }
-        const unsigned t=GetTickCount(),source=quiet::source&255;
-        if(!readAt || (int)(t-readAt)>(int)Setting) { readAt=t|1; const unsigned chosen=cluster::one(cluster::Song); quiet::silent=chosen==cluster::Silent; leads=cluster::one(cluster::Eta)==cluster::Below; on=leads || chosen==1; }
-        // Only while the song is what the car plays
-        const bool want=on && quiet::shown && (leads ? guide::told_!=0 : title::told_ && (!source || source==0x5d));
-        if(want==before) step(want,on,leads);                      // seen twice: a short break is no news
+        const unsigned t=GetTickCount();
+        if(!readAt || (int)(t-readAt)>(int)Setting) { readAt=t|1; quiet::silent=cluster::one(cluster::Song)==cluster::Silent; on=cluster::one(cluster::Eta)==cluster::Below; }
+        const bool want=on && quiet::shown && guide::told_!=0;
+        if(want==before) step(want,on);                      // seen twice: a short break is no news
         before=want;
         Sleep(program ? Tick : 200);
     }

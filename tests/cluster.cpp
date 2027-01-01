@@ -16,7 +16,7 @@ int main() {
     restart(); assert(sent(100,20000)=="");
     assert(set(Side,3) && url()==first+"&maneuverLayout=topAligned" && set(Eta,0) && set(View,1) && std::string(url())=="maps:/car/instrumentcluster/map?showCompass=no&showETA=no&showSpeedLimit=user");
     assert(set(View,2) && std::string(url()).find("cluster/instructioncard?")!=std::string::npos);
-    assert(!set(View,3) && !set(Zoom,11) && !set(Count,0) && !set(Song,4) && !set(Song,2) && now[View]==2);
+    assert(!set(View,3) && !set(Zoom,11) && !set(Count,0) && !set(Song,4) && !set(Song,2) && !set(Song,1) && now[View]==2);
     assert(set(Size,2) && width()==800 && of(480)==600 && of(110)==138 && of(83)==104 && of(88)+of(464)<=800 && of(42)+of(370)<=600 && set(Size,1) && width()==720 && of(480)==540);
     // Kept; what cannot be written is not taken; a spoilt file counts as none
     now[View]=0; read(); assert(now[View]==2 && now[Side]==3 && now[Size]==1 && !usual());
@@ -24,10 +24,11 @@ int main() {
     for(const char *bad:{"","A","ZZZZZ","\1\2\3\4\5"}) { disk[L"\\a\\data\\map-view"]=bad; read(); assert(usual()); }
     // The song under the map: a file from before it counts, it is read from the file by itself, and the phone need not be told of it
     disk[L"\\a\\data\\map-view"]="CDABF"; read(); assert(now[View]==2 && now[Side]==3 && now[Eta]==0 && now[Size]==1 && !now[Song] && !one(Song) && !usual());
-    disk.clear(); read(); assert(set(Song,1) && one(Song)==1 && usual() && url()==first); now[Song]=0; assert(one(Song)==1); read(); assert(now[Song]==1); disk[L"\\a\\data\\map-view"]="AABAFC"; read(); assert(now[Song]==1 && set(Song,3) && one(Song)==Silent && set(Song,0) && !one(Song));
-    // Under the map: the phone draws no time, and the song has no room there. Chosen the other way round it is the same
-    disk.clear(); read(); assert(set(Song,1) && set(Eta,Below) && now[Song]==0 && one(Song)==0 && one(Eta)==Below && !set(Song,1) && set(Song,3) && !set(Eta,3) && std::string(url()).find("showETA=no")!=std::string::npos && !usual());
-    assert(set(Eta,1) && set(Song,1)); disk[L"\\a\\data\\map-view"]="AACAFB"; read(); assert(now[Eta]==Below && !now[Song]); disk.clear(); read();
+    disk.clear(); read(); assert(set(Song,3) && one(Song)==Silent && usual() && url()==first); now[Song]=0; assert(one(Song)==Silent); read(); assert(now[Song]==Silent && set(Song,0) && !one(Song));
+    // Up to 1.0.21 it could stand there all the time: now only when it changes
+    for(const char *old:{"AABAFB","AABAFC"}) { disk[L"\\a\\data\\map-view"]=old; read(); assert(!now[Song] && !one(Song) && usual()); }
+    // The arrival time under the map: then the phone draws none
+    disk.clear(); read(); assert(set(Song,3) && set(Eta,Below) && one(Song)==Silent && one(Eta)==Below && !set(Eta,3) && std::string(url()).find("showETA=no")!=std::string::npos && !usual()); disk.clear(); read();
     // The zoom: nothing before the first picture, then slowly, again in the next session, also when the clock of the radio starts over
     assert(set(Zoom,3)); restart(); assert(!due(0,5) && sent(100,20000)=="1@0 3@6020 3@6620 "); assert(sent(30000,5000)=="");
     assert(set(Zoom,7)); restart(); assert(sent(0xfffff000u,20000)=="1@0 2@6020 2@6620 ");

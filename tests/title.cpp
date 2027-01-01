@@ -49,7 +49,7 @@ int main(int argc, char**) {
       set(0xe2004,0xe1004); go(30000); set(0xe2004,0xe1000); set(0xe103c,77); go(30000); set(0xe103c,0); set(0xe200c,5); go(30000); set(0xe200c,0); set(quiet::addresses.titleManager,0x7fffffff); go(5000); set(quiet::addresses.titleManager,2); go(5000); set(quiet::addresses.titleManager,0);
       go(30000); assert(puts_==w && calls==c && said.find("not as we know it")!=said.npos); set(quiet::addresses.titleManager,0xe2000); quiet::program=0; go(5000); assert(calls==c); quiet::program=(HANDLE)61; }
     // No songs wanted: nothing is told and the mark goes; wanted again, the one that plays is told
-    { quiet::shown=0; go(400); quiet::shown=1; go(3000); const unsigned n=quiet::titles; quiet::silent=true; song(); go(5000); assert(quiet::titles==n && !is(0xe2008) && !title::told_); quiet::silent=false; go(1000); assert(quiet::titles==n+1 && is(0xe2008)==1); calls=5; }
+    { quiet::shown=0; go(400); quiet::shown=1; go(3000); const unsigned n=quiet::titles; quiet::silent=true; song(); go(5000); assert(quiet::titles==n && !is(0xe2008)); quiet::silent=false; go(1000); assert(quiet::titles==n+1 && is(0xe2008)==1); calls=5; }
     // The radio has no such call; and the library did not come back the last time
     quiet::shown=0; go(400); has=false; quiet::shown=1; go(60000); assert(title::off && calls==5 && files.empty()); has=true;
     boot::put(title::mark,1); title::begin(L"\\x\\"); quiet::shown=0; go(400); quiet::shown=1; go(60000); assert(title::off && calls==5);

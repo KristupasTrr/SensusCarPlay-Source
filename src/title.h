@@ -21,10 +21,6 @@ alignas(8) static unsigned box[16];                       // the radio's object,
 static volatile unsigned busy;
 static unsigned since,askAt,asks,told=~0u,seen=~0u,newAt,state=~0u;
 static bool marked,bare;                                  // the mark is ours; the title was told without its picture
-// For the place under the map (under.h), and only for that. told_ is another one with each song, its lowest bit says which of the two holds it; 0: none
-struct Song { wchar_t title[64],artist[64]; };
-static Song song[2];
-static volatile unsigned told_; static unsigned count;
 static void begin(const wchar_t *base) {
     wsprintfW(mark,L"%s",boot::in(base,L"title-try"));
     off=boot::there(mark);
@@ -48,23 +44,7 @@ static DWORD ask(void*) {
     return 0;
 }
 static bool read(unsigned at,void *to,unsigned n) { DWORD got=0; return at>=0x10000 && at<0x40000000 && quiet::readOf(quiet::program,(const void*)(size_t)at,to,n,&got) && got==n; }
-// A text of the radio's: its second word tells where, there +8 the length in letters and +c the letters
-static void letters(unsigned at,wchar_t (&to)[64]) {
-    unsigned text[2]={},n=0; WORD w[63];
-    to[0]=0;
-    if(!read(at,text,8) || text[1]&3 || !read(text[1]+8,&n,4) || !n || n>4096) return;
-    if(n>63) n=63;
-    if(!read(text[1]+12,w,n*2)) return;
-    for(unsigned i=0;i<n;i++) to[i]=(wchar_t)w[i];
-    to[n]=0;
-}
 static bool put(unsigned at,const void *v,unsigned n) { DWORD done=0; return quiet::writeOf(quiet::program,(void*)(size_t)at,v,n,&done) && done==n; }
-static void keep(unsigned place) {
-    if(!++count) count=2;
-    Song &s=song[count&1];
-    letters(place+8,s.title); letters(place+0x10,s.artist);
-    __atomic_store_n(&told_,s.title[0] ? count : 0u,__ATOMIC_RELEASE);
-}
 // The mark goes with the phone. One left by a run of ours that was killed goes as well: without a session of its own DiPO.exe has none
 static void unmark() {
     unsigned manager=0,face=0,m[3]; unsigned char own=1; const unsigned none=0;
@@ -76,8 +56,8 @@ static void unmark() {
 // On the thread of quiet.h, five times a second, while its program is there and known
 static void step() {
     static bool looked;
-    if(!quiet::shown) { since=asks=0; told=seen=state=~0u; told_=0; bare=false; if(marked || (!looked && quiet::program)) { looked=true; unmark(); } return; }
-    if(quiet::silent) { if(marked) unmark(); told=~0u; told_=0; return; }        // nothing new for the HMI; chosen again, the song is told at once
+    if(!quiet::shown) { since=asks=0; told=seen=state=~0u; bare=false; if(marked || (!looked && quiet::program)) { looked=true; unmark(); } return; }
+    if(quiet::silent) { if(marked) unmark(); told=~0u; return; }        // nothing new for the HMI; chosen again, the song is told at once
     if(off || !quiet::program) return;
     const unsigned t=GetTickCount();
     if(!since) since=t|1;
@@ -111,7 +91,6 @@ static void step() {
     const bool good=place==now || put(face+Place,&now,4);
     ihu_log(L"[title] a title for the driver display, place %u, %s: %u (1 is good), after %d ms",now,state==2 ? L"with its picture" : L"no picture",(unsigned)good,age);
     told=now; bare=state!=2;
-    keep(m[0]+First+now*Size);
     if(good) quiet::titles=quiet::titles+1;
 }
 }

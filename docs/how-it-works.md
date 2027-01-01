@@ -186,17 +186,17 @@ a stream of type 130, encrypted as the others, with packages of a head of 32 byt
 `0x5200`. The phone answers with `0x5201` (state, arrival, distances, which turn) and `0x5202` (one turn: kind and street), and then only with what changes. The display gets it in its lines for directions, at most once a second, the arrow as a PNG from `data`.
 LIVI leaves this way alone on a cable. If the phone does not answer there within 20 seconds, nothing more is tried and the rest of CarPlay goes on.
 
-**The song under the map** ([under.h](../src/under.h), since 1.0.20, only with **Always**). Where the car's navigation writes "Position" and the street, the HMI calls a function of `DIMManager.exe` through
-the shared memory `UI_FUNCDB_QUEUE_FUNCTION_nn`. We put the same call with title and artist in the lines of the street. The place is then as high as with "Position"; the display cuts both after about a third of its width. Until 1.0.21 they stood in the lines for directions, which are wide and have a picture, but are higher and covered the lower edge of the map. A notice of our own, like the radio's of a new song, is no way: the display takes it away by itself after some seconds. So that no street flashes up in between, the HMI's own call is turned aside: in the program's table of
+**The place under the map** ([under.h](../src/under.h)). Where the car's navigation writes "Position" and the street, the HMI calls a function of `DIMManager.exe` through
+the shared memory `UI_FUNCDB_QUEUE_FUNCTION_nn`. We put the same call with the route, in the lines for directions, which are wide and have an arrow but are higher than the street's. So that no street flashes up in between, the HMI's own call is turned aside: in the program's table of
 functions its line gets the address of a function that only empties the call, and the real address stands in the free line 20, which only we call. What the HMI wanted to write stays readable. The last
-one is written again when the song goes, and directions of the car's navigation put everything back at once. All this happens only in the very program we know (addresses and sums), in memory only, and is
-undone at the end, after a crash, and by the next start. The HMI writes there only when the street changes, so after ten seconds without a word from it the song does not wait any longer.
+one is written again when the route goes, and directions of the car's navigation put everything back at once. All this happens only in the very program we know (addresses and sums), in memory only, and is
+undone at the end, after a crash, and by the next start. The HMI writes there only when the street changes, so after ten seconds without a word from it ours does not wait any longer.
 What stood there before is then unknown: at the end the HMI gets the event `ReLoadingDimDisplay`, as after a lost connection to the display, and forgets what it wrote. It writes again only at a word
 from the navigation, which a parked car does not give, so `ICDTbTInfoUpdated` of `Guide` follows, every 0.4 s until it has written, six times at most. The HMI then has `DIMManager.exe` draw the road sign, and writes
 when that is done; but of a sign that is kept there already nothing is told. So function 14, which throws the kept ones away, is called before.
 
 The radio's own notice of a new song lies over this for four seconds, in the same place, with the whole title. It comes from a part of the HMI (`NextSong`) that listens to the same `notifyDimMediaInfoUpdate` as the place between the gauges, but only while the
-source it was last told is CarPlay (0x41). It is told by an event that nobody else listens to, `UpdateAudioSrcForNextSongEvent` of `DIMChart`. Until 1.0.21 **Always** gave it Android Auto's number (0x43), and the HMI keeps that when our program
+source it was last told is CarPlay (0x41). It is told by an event that nobody else listens to, `UpdateAudioSrcForNextSongEvent` of `DIMChart`. Until 1.0.21 a setting of ours, **Always**, gave it Android Auto's number (0x43), and the HMI keeps that when our program
 is killed: then the notice was missing for good. So CarPlay's number is told for each phone and with each title ([tiles.h](../src/tiles.h)).
 
 ## 8. Start with the car

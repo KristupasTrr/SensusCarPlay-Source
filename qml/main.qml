@@ -445,14 +445,13 @@ Item {
                     width: parent.width; height: 70; radius: 22; color: surface; opacity: libraries===1 ? 0.5 : 1
                     Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: "Song under the map" }
                     Repeater {
-                        model: [3,0,1]
+                        model: [3,0]
                         Rectangle {
                             objectName: "map5"+modelData
-                            opacity: modelData===1 && mapEta===2 ? 0.4 : 1       // the place is taken by the directions
-                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(3-index)*width-(2-index)*8
+                            width: 130; height: 54; radius: 16; y: 8; x: parent.width-10-(2-index)*width-(1-index)*8
                             color: mapSong===modelData ? "#076bdf" : songTap.pressed ? "#39393d" : "#2c2c30"
-                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change","Always"][index] }
-                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1 && !(modelData===1 && mapEta===2); onClicked: root.probe(Action.Song+modelData) }
+                            Text { anchors.centerIn: parent; width: parent.width-12; horizontalAlignment: Text.AlignHCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: mapSong===modelData; color: "white"; text: ["Off","On change"][index] }
+                            MouseArea { id: songTap; anchors.fill: parent; enabled: libraries!==1; onClicked: root.probe(Action.Song+modelData) }
                         }
                     }
                 }

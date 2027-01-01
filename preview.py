@@ -142,7 +142,7 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             words = find(root, 'mapWords'); assert words.mapToItem(root, QPointF(0, words.height())).y() <= 56+856-12, words.mapToItem(root, QPointF(0, words.height()))
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
             calls.clear()
-            for setting, all_ in ((0, (0, 1, 2)), (1, (0, 1, 2, 3)), (3, (0, 1, 2)), (2, (0, 1, 2)), (5, (0, 1, 3))):
+            for setting, all_ in ((0, (0, 1, 2)), (1, (0, 1, 2, 3)), (3, (0, 1, 2)), (2, (0, 1, 2)), (5, (0, 3))):
                 for k in all_:
                     b = find(root, f'map{setting}{k}'); assert b.childItems()[0].property('paintedWidth') < b.width()-8, (setting, k); press(f'map{setting}{k}')
             press('zoom0'); press('zoom1')
@@ -150,11 +150,10 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                              action.MapSide, action.MapSide+1, action.MapSide+2, action.MapSide+3,
                              action.MapSize, action.MapSize+1, action.MapSize+2,
                              action.MapEta, action.MapEta+1, action.MapEta+2,
-                             action.Song, action.Song+1, action.Song+3, action.MapZoom+4, action.MapZoom+6], calls
+                             action.Song, action.Song+3, action.MapZoom+4, action.MapZoom+6], calls
             for key, value in dict(mapView=1, mapSide=3, mapEta=0, mapSize=2, mapZoom=0).items(): root.setProperty(key, value)
             QTest.qWait(20); calls.clear(); press('map12'); press('zoom0'); press('zoom1'); assert calls == [action.MapZoom+1], calls
-            # With the directions under the map there is no room for the song there
-            root.setProperty('mapEta', 2); QTest.qWait(20); calls.clear(); press('map51'); press('map50'); assert calls == [action.Song], calls
+            root.setProperty('mapEta', 2); QTest.qWait(20)
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-under.png'))
             root.setProperty('mapEta', 0)
             root.setProperty('mapView', 0); QTest.qWait(20)
