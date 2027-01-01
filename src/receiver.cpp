@@ -199,9 +199,11 @@ static int work(bool byRadio) {
             // A finger must not wait.
             session::step(status.now ? 10 : 100);
             const unsigned t=GetTickCount();
-            finder::joined=session::lines[0].line!=sock::None || session::lines[1].line!=sock::None || session::lines[2].line!=sock::None;
+            const bool joined=session::lines[0].line!=sock::None || session::lines[1].line!=sock::None || session::lines[2].line!=sock::None;
+            const unsigned connection=(joined ? (unsigned)finder::Transport : 0u) | (status.now ? (unsigned)finder::Live : 0u);
+            __atomic_store_n(&finder::connection,connection,__ATOMIC_RELEASE);
             if(sock::four) { const unsigned far=shared::area->blue.step; status.shown=far>=2; status.phone=far>=3; status.asked=status.joined ? 200 : 0; }
-            quiet::wanted=finder::joined || status.now; quiet::shown=status.now; quiet::here=finder::stage || finder::joined || status.now;
+            quiet::wanted=joined || status.now; quiet::shown=status.now; quiet::here=finder::stage || joined || status.now;
             present::wanted=status.now; present::source=(quiet::source&255)==route::CarPlay; present::music=shared::area->sound[0].on && shared::area->sound[0].kind==1;
             // The phone has come, and not only after a short break: with "Start with the car" the app is opened, if it is not.
             if(status.now) { if((!nowAt || t-nowAt>10000) && boot::wanted(base)) reopen::arrived=1; nowAt=t|1; }
