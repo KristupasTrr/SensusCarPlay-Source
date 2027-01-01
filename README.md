@@ -81,6 +81,12 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+### CarPlay theme
+
+Choose **Auto**, **Light** or **Dark** in **Settings → General → CarPlay theme**. Auto follows the car's day and night signal.
+A change has to last three seconds, so a short shadow should leave the screen alone. Light and Dark keep the same theme until you change it.
+The driver display is given the theme at connection. The iPhone and the navigation app decide how to show it.
+
 ### Live CarPlay tile (experimental, off by default)
 
 CarPlay stays visible and usable in the open tile on the home screen, and not only on the whole screen. Turn it on in
@@ -159,7 +165,7 @@ does the right thing with those, not that a car behaves like them.
 * **Voice apps** such as ChatGPT: see whether the change of 0.7.1 is enough.
 * **Wireless CarPlay.** Does the car's hotspot let the radio through to the phone, and the phone back to the radio, with the car's own SIM card?
 * **Start with the car.** Taking over an iPhone that was plugged in before.
-* **Steering wheel buttons:** see which of them the car hands to the app. The **reversing camera** and **night mode**.
+* **Steering wheel buttons:** see which of them the car hands to the app. The **reversing camera**.
 * **Other head units.** Tell us your IHU version and the checksum from the line "the radio's CarPlay is another one". Please do not upload files
   of the car.
 

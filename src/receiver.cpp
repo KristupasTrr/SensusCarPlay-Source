@@ -15,6 +15,7 @@ static unsigned begun;
 #include "export.h"
 #include "live.h"
 #include "boot.h"
+#include "night.h"
 #include "service.h"
 #include "programs.h"
 #include "quiet.h"
@@ -172,6 +173,7 @@ static int work(bool byRadio) {
         unsigned e=openWall();
         for(int i=0;i<20 && e && !wall::engine && early() && !shared::area->stop;i++) { ihu_log(L"[receiver] the firewall is not there yet: %x",e); Sleep(3000); e=openWall(); }
         status.wall=e ? e : 1;
+        night::prime(base);
         cluster::home=base; quiet::silent=cluster::one(cluster::Song)==cluster::Silent; quiet::calm=cluster::one(cluster::Song)==1;
         session::begin(status,boot::there(boot::in(base,L"tile-video")));
         hw::source={mapOver,mapPaused,mapPeek,mapPop,mapWant};

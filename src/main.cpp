@@ -30,6 +30,7 @@ static wchar_t g_dir[260], g_base[260];                  /* "\HDD3\Qt\0x000000E7
 #include "cluster.h"
 #define ihu_log(text,...) ihu_log(L"%u " text,GetTickCount(),##__VA_ARGS__)
 #include "voice.h"
+#include "night.h"
 #include "libraries.h"
 #include "full.h"
 #undef ihu_log
@@ -336,6 +337,12 @@ public:
       set("resizeEnabled",boot::there(file));
       return;
     }
+    if(what==action::ThemeAuto || what==action::ThemeLight || what==action::ThemeDark) {
+      const unsigned mode=what==action::ThemeAuto ? night::Auto : what==action::ThemeLight ? night::Light : night::Dark;
+      if(night::selectMode(g_base,mode)) set("theme",mode);
+      else ihu_log(L"[host] could not save the CarPlay theme");
+      return;
+    }
     if(what>=action::DriverDisplay) {
       // What the driver display shows (cluster.h): 16 codes for each setting, starting with View
       const unsigned k=(what-action::DriverDisplay)>>4,v=what&15;
@@ -401,6 +408,7 @@ public:
     cluster::home=g_base; cluster::read(); showMap();
     hw::native::begin(g_base);
     if(shared::open()) { startDecoder(); voice::begin(); }
+    night::begin(g_base); set("theme",night::selected);
     readStatus();
     if(shared::area) fullSeen=shared::area->wantFull;
     set("autoStart",boot::wanted(g_base)); autoAt=(GetTickCount()+2500)|1;
@@ -412,7 +420,9 @@ public:
 
 protected:
   void timerEvent(QTimerEvent *) override {
-    if(shared::area) { shared::area->window=GetTickCount()|1; shared::area->seen=shown; }
+    const unsigned now=GetTickCount();
+    if(shared::area) { shared::area->window=now|1; shared::area->seen=shown; }
+    night::poll(now);
     readStatus(); readBlue(); automatic();
     if(libraries::state==libraries::Working) { libraries::look(); showLibraries(); }
     if(__atomic_load_n(&saver::state,__ATOMIC_ACQUIRE)==saver::Done) { saver::state=saver::Idle; set("exported",(int)saver::result); }

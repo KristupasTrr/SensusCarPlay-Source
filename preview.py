@@ -34,6 +34,8 @@ class Actions:
         return value
 
 action = Actions()
+themes = (action.ThemeAuto, action.ThemeLight, action.ThemeDark)
+assert len(set(themes + (action.ShowSettings, action.HideSettings, action.EnableLiveTile, action.DisableLiveTile))) == 7
 good = dict(running=2, ms=70000, step=6, problem=0, wall=1, shownToPhone=1, phone=1, asked=200, joined=2, paired=1, verified=1, chip=1, session=1, offers=1, live=1,
             mainPictures=1234, mainWidth=748, mainHeight=856, mapPictures=456, mapWidth=640, mapHeight=480, exported=1, now=0, playing=0, mainError=0, mapDecoder=0, mapDrawn=450, mapDisplay=0, soundKind=1, sounded=99, soundError=0)
 states = {
@@ -92,6 +94,9 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, a)
                 assert len(calls) == 3 and calls[1:] == [calls[0]-0x100000, action.ShowSettings], calls
                 assert not find(root, 'carplay').isVisible() and find(root, 'switch').isVisible()
+                calls.clear()
+                press('theme2'); press('theme1'); press('theme0')
+                assert calls == [action.ThemeDark, action.ThemeLight, action.ThemeAuto] and root.property('page') == 1, calls
                 press('tab2'); press('gear')
                 assert calls[-1] == action.HideSettings and find(root, 'carplay').isVisible()
                 calls.clear()
@@ -108,9 +113,19 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             press('gear'); assert root.property('page') == 1 and find(root, 'switch').isVisible() and not find(root, 'connect').isVisible()
             for on, bad in ((0, 0), (1, 0), (0, 1), (0, 2)):
                 root.setProperty('autoStart', on); root.setProperty('autoFailed', bad); QTest.qWait(20)
+                intro = find(root, 'explain')
+                assert intro.y() >= find(root, 'switch').y()+find(root, 'switch').height()+12
+                assert intro.mapToItem(find(root, 'credits'), QPointF(0, intro.height())).y() <= -12, (on, bad, intro.height())
                 calls.clear(); press('switch'); assert calls == [action.DisableAutoStart if on else action.EnableAutoStart], calls
                 if name == 'start': view.grabWindow().save(str(base/f'out/settings-{on}{bad}.png'))
             root.setProperty('autoFailed', 0)
+            for k in (1, 2, 0):
+                calls.clear(); press('theme'+str(k)); assert calls == [themes[k]], calls
+                root.setProperty('theme', k); QTest.qWait(20)
+                for j in range(3):
+                    segment = find(root, 'theme'+str(j))
+                    assert (segment.property('color').name() == '#076bdf') == (k == j)
+                    assert segment.childItems()[0].property('paintedWidth') < segment.width()-8
             for enabled in (0, 1):
                 root.setProperty('resizeEnabled', enabled)
                 calls.clear(); press('resizeSwitch')
@@ -118,6 +133,9 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 assert calls == ([] if state.get('running') == 1 else [action.DisableLiveTile if enabled else action.EnableLiveTile]), (name, calls)
             # The driver display: each choice tells its setting and number, and what goes with the directions only rests without them
             press('tab2'); assert root.property('page') == 3 and find(root, 'mapEta').isVisible() and not find(root, 'switch').isVisible(); QTest.qWait(20)
+            for k in range(3):
+                segment, reference = find(root, 'theme'+str(k)), find(root, 'map0'+str(k))
+                assert segment.mapToItem(reference, QPointF()) == QPointF() and segment.size() == reference.size()
             words = find(root, 'mapWords'); assert words.mapToItem(root, QPointF(0, words.height())).y() <= 56+856-12, words.mapToItem(root, QPointF(0, words.height()))
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
             calls.clear()

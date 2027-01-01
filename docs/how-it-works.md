@@ -45,6 +45,14 @@ of two displays:
 
 With that address the phone chooses the driver display's content itself. Google Maps brings its own picture there, with its information.
 
+**Day and night** ([night.h](../src/night.h)). As in SensusAndroidAutoPlus, the window reads the first word of
+`QVICIFCarSignal::GetInfo()` once a second. It can already say day (1) or night (2) while the general update notification
+is still waiting for other signals. The first reading counts at once. Until then, the receiver can use the radio's stored
+night mode, even when it starts before the window. A manual choice in `data\theme` takes precedence and survives Clear data.
+
+Both displays start with that theme in `/info`. After RECORD and whenever the theme changes, the receiver sends
+`setNightMode` and `uiAppearanceUpdate` for the centre screen, as in LIVI. No live update is addressed to the driver display.
+
 ## 4. The pictures
 
 [decoder.h](../src/decoder.h), [paint.h](../src/paint.h)

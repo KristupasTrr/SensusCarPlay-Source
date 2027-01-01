@@ -120,6 +120,7 @@ Item {
     property int mapSize: 0
     property int mapZoom: 5
     property int mapSong: 0
+    property int theme: 0                                 // CarPlay: auto, light, dark
     property int autoStart: 0
     property int oldMusic: 0                             // music goes the way it did before 1.0.7
     property int autoFailed: 0                           // 1 it could not be changed, 2 it went off by itself
@@ -289,49 +290,63 @@ Item {
                 }
             }
         }
-        Item {
+        Column {
             visible: big && page===1
-            x: 32; y: 212; width: parent.width-64; height: parent.height-212
+            x: 32; y: 194; width: parent.width-64; spacing: 12
             Rectangle {
-                width: parent.width; height: 100; radius: 24; color: surface
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 28; color: "white"; text: "Start with the car" }
+                id: themeRow
+                width: parent.width; height: 104; radius: 22; color: surface
+                enabled: libraries!==1 && exported!==4; opacity: enabled ? 1 : 0.5
+                Text { x: 22; y: 7; font.pixelSize: 24; color: "white"; text: "CarPlay theme" }
+                Text { anchors.right: parent.right; anchors.rightMargin: 22; y: 10; font.pixelSize: 20; color: secondary; text: "Auto follows the car" }
+                Repeater {
+                    model: 3
+                    Rectangle {
+                        objectName: "theme"+index
+                        width: (themeRow.width-36)/3; height: 54; radius: 16
+                        x: 10+index*(width+8); y: 42
+                        color: theme===index ? "#076bdf" : themeTap.pressed ? "#39393d" : "#2c2c30"
+                        Text { anchors.centerIn: parent; font.pixelSize: 23; font.bold: theme===index; color: "white"; text: ["Auto","Light","Dark"][index] }
+                        MouseArea { id: themeTap; anchors.fill: parent; onClicked: root.probe([Action.ThemeAuto,Action.ThemeLight,Action.ThemeDark][index]) }
+                    }
+                }
+            }
+            Repeater {
+                model: 2
                 Rectangle {
-                    objectName: "switch"
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 22; width: 98; height: 56; radius: 28
-                    color: autoStart ? "#30c85a" : "#525257"; opacity: libraries===1 ? 0.5 : 1
-                    Rectangle { x: autoStart ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                    MouseArea { anchors.fill: parent; anchors.margins: -18; enabled: libraries!==1; onClicked: root.probe(autoStart ? Action.DisableAutoStart : Action.EnableAutoStart) }
+                    property bool startup: index===1
+                    property bool checked: startup ? !!autoStart : !!resizeEnabled
+                    objectName: startup ? "switch" : "resizeSwitch"
+                    width: parent.width; height: 80; radius: 22; color: surface
+                    enabled: libraries!==1 && (startup || (running!==1 && blue!==1)); opacity: enabled ? 1 : 0.5
+                    Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: startup ? "Start with the car (experimental)" : "Live CarPlay tile (experimental)" }
+                    Rectangle {
+                        anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
+                        color: checked ? positive : "#525257"
+                        Rectangle { x: checked ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: root.probe(startup ? (checked ? Action.DisableAutoStart : Action.EnableAutoStart) :
+                                                       (checked ? Action.DisableLiveTile : Action.EnableLiveTile))
+                    }
                 }
             }
             Text {
                 objectName: "explain"
-                x: 22; y: 120; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 24; color: autoFailed ? warning : secondary
+                x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 20; color: autoFailed ? warning : secondary
                 text: autoFailed===2 ? "It went off by itself: the app did not open the last two times it was started with the car. You can turn it on again." :
                           autoFailed ? "The setting could not be changed. Close the app, open it and try again." :
-                          autoStart ? "On (experimental). SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
-                                      "Off. Experimental: turn it on to have CarPlay open by itself when you plug in the iPhone."
+                          autoStart ? "SensusCarPlay gets ready about a minute after the car is started. After the next start, open the app once: only then does it stay on. If the app does not open, restart the car once more, or plug in a USB stick with a file named SensusCarPlay-off." :
+                                      "Turn this on to open CarPlay automatically when you plug in your iPhone."
             }
-            Rectangle {
-                objectName: "resizeSwitch"
-                anchors.bottom: parent.bottom; anchors.bottomMargin: 128
-                width: parent.width; height: 80; radius: 22; color: surface
-                opacity: resizeTap.enabled ? 1 : 0.5
-                Text { x: 26; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 26; color: "white"; text: "Live CarPlay tile (experimental)" }
-                Rectangle {
-                    anchors.right: parent.right; anchors.rightMargin: 24; y: 12; width: 98; height: 56; radius: 28
-                    color: resizeEnabled ? positive : "#525257"
-                    Rectangle { x: resizeEnabled ? 46 : 4; y: 4; width: 48; height: 48; radius: 24; color: "white" }
-                }
-                MouseArea {
-                    id: resizeTap; anchors.fill: parent; enabled: running!==1 && blue!==1 && libraries!==1
-                    onClicked: root.probe(resizeEnabled ? Action.DisableLiveTile : Action.EnableLiveTile)
-                }
-            }
-            Text {
-                x: 22; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-44
-                wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
-                text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
-            }
+        }
+        Text {
+            visible: big && page===1
+            objectName: "credits"
+            x: 54; anchors.bottom: parent.bottom; anchors.bottomMargin: 40; width: parent.width-108
+            wrapMode: Text.WordWrap; font.pixelSize: 20; color: secondary
+            text: "SensusCarPlay "+root.version+"\nBased on LIVI by Lasse Heitgres (https://github.com/f-io/LIVI). GPL-3.0, no warranty."
         }
         // ---- the map on the driver display. Each setting has room for 16 choices
         Item {
