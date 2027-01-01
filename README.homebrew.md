@@ -16,6 +16,10 @@ If the app stays on "iPhone: waiting", or the car shows a CarPlay connection err
 
 This is a workaround and may not help in every car. If it does not, please [open an issue](https://github.com/klusekP/SensusCarPlay-Source/issues) with your car's model and year, IHU version, iOS version and the report from **Settings > Test > Save to USB**.
 
+## 2.0.21-beta • Light and dark, smooth changes of size
+
+- **All that is new in 1.0.21-beta is here too**, with and without a cable: CarPlay follows the car's day and night, the picture changes smoothly between the open tile and the whole screen, and the SensusCarPlay icon on the CarPlay screen opens the app's settings.
+
 ## 2.0.18-beta • The hotspot stays on when it can
 
 - **The hotspot is not switched off and on each time:** the iPhone is asked to come first. Only when it does not come within a few seconds is the hotspot switched off and on.
@@ -77,6 +81,14 @@ This is a workaround and may not help in every car. If it does not, please [open
 - **Wireless CarPlay** over Bluetooth and the car's Wi-Fi hotspot, experimental and off by default: turn on **Settings > General > Wireless CarPlay** and tap **Connect**. The screen shows how far it is and what to do. [Step by step, with pictures](docs/wireless.md).
 - Over Wi-Fi there is no sound from the car's loudspeakers yet. For CarPlay with sound use the cable, which works as in 1.0.18.
 - The [live CarPlay tile](docs/live-tile.md) and everything else from 1.0.18 is in it.
+## 1.0.21-beta • Light and dark, smooth changes of size
+
+- **CarPlay follows the car's day and night:** new under **Settings > General > CarPlay theme**. **Auto**, the default, changes between light and dark together with the car; a short shadow changes nothing. **Light** and **Dark** keep one of them. For Auto, set the appearance of CarPlay on the iPhone to Automatic.
+- **Smooth change between the open tile and the whole screen:** the picture grows, shrinks and fades over instead of jumping.
+- **The SensusCarPlay icon on the CarPlay screen opens the app's settings**, and CarPlay plays on behind them. Until now it led to the car's own screen; for that, use the car's Home button or the one in the CarPlay dock.
+- **IHU 3.1:** Homebrew now offers the app for these radios as well, after reports from three cars.
+- Thanks to Egor Blinov ([escaton](https://github.com/escaton)) for the theme, the smooth changes and the settings icon, to Roland Wunderlich ([rolandwunderlich](https://github.com/rolandwunderlich)) for IHU 3.1, and to [Prada369](https://github.com/Prada369) for the notes on how the car's own CarPlay starts!
+
 ## 1.0.20-beta • The song on the driver display
 
 - **Title, artist, album and cover of what the iPhone plays** are now passed on to the driver display, to the place where the radio shows its own music. To see them there, turn off the map on the driver display in the car's settings.

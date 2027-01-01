@@ -6,6 +6,7 @@ if testing:
     os.environ['QT_QPA_PLATFORM'] = 'offscreen'
 from PySide6.QtCore import QUrl, QPoint, Qt, QPointF
 from PySide6.QtGui import QGuiApplication
+from PySide6.QtQml import QQmlExpression, qmlContext
 from PySide6.QtQuick import QQuickView, QQuickItem
 from PySide6.QtTest import QTest
 base = Path(__file__).resolve().parent
@@ -25,6 +26,16 @@ root.probe.connect(calls.append)
 view.show()
 if not testing:
     sys.exit(app.exec())
+# Use the same Action import as main.qml.
+class Actions:
+    def __getattr__(self, name):
+        value, undefined = QQmlExpression(qmlContext(root), root, 'Action.'+name).evaluate()
+        assert not undefined, name
+        return value
+
+action = Actions()
+themes = (action.ThemeAuto, action.ThemeLight, action.ThemeDark)
+assert len(set(themes + (action.ShowSettings, action.HideSettings, action.EnableLiveTile, action.DisableLiveTile))) == 7
 good = dict(running=2, ms=70000, step=6, problem=0, wall=1, shownToPhone=1, phone=1, asked=200, joined=2, paired=1, verified=1, chip=1, session=1, offers=1, live=1,
             mainPictures=1234, mainWidth=748, mainHeight=856, mapPictures=456, mapWidth=640, mapHeight=480, exported=1, now=0, playing=0, mainError=0, mapDecoder=0, mapDrawn=450, mapDisplay=0, soundKind=1, sounded=99, soundError=0)
 states = {
@@ -67,26 +78,64 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             if name == 'play':
                 a, b = QPoint(10+100, 56+200), QPoint(10+300, 56+500)
                 QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, a); QTest.mouseMove(view, b); QTest.qWait(30); QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, b)
-                told = [((c & 1023), c >> 10 & 1023, c >> 20) for c in calls]
-                assert told[0] == (100, 200, 17) and told[-1] == (300, 500, 16) and (300, 500, 19) in told, told
+                told = [((c & 1023), c >> 10 & 1023, (c-action.Touch) >> 20) for c in calls]
+                assert told[0] == (100, 200, 1) and told[-1] == (300, 500, 0) and (300, 500, 3) in told, told
+                # A third finger no longer opens Settings.
+                calls.clear()
+                touch = QTest.touchEvent(view, QTest.createTouchDevice(), False)
+                c = QPoint(510, 556)
+                touch.press(0, a).press(1, b).press(2, c).commit()
+                touch.release(0, a).release(1, b).release(2, c).commit()
+                assert len(calls) == 4 and all(v >= action.Touch for v in calls) and root.property('page') == 0, calls
+                # The host selects General when the icon request arrives, even if a finger is still down.
+                calls.clear()
+                QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, a)
+                root.setProperty('page', 1)
+                QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, a)
+                assert len(calls) == 3 and calls[1:] == [calls[0]-0x100000, action.ShowSettings], calls
+                assert not find(root, 'carplay').isVisible() and find(root, 'switch').isVisible()
+                calls.clear()
+                press('theme2'); press('theme1'); press('theme0')
+                assert calls == [action.ThemeDark, action.ThemeLight, action.ThemeAuto] and root.property('page') == 1, calls
+                press('tab2'); press('gear')
+                assert calls[-1] == action.HideSettings and find(root, 'carplay').isVisible()
+                calls.clear()
+                QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, a)
+                assert [(v-action.Touch) >> 20 for v in calls] == [1, 0], calls
+                root.setProperty('page', 1); root.setProperty('full', 0)
+                assert root.property('page') == 0 and calls[-1] == action.HideSettings
+                root.setProperty('full', 1)
                 continue
             # The first screen: one button, and the settings while no phone is connected
-            press('connect'); assert calls == {'start': [1], 'plug': [3], 'call': [3], 'good': [1], 'bad': [1]}[name], (name, calls)
+            press('connect'); assert calls == {'start': [action.Connect], 'plug': [action.Stop], 'call': [action.Stop], 'good': [action.Connect], 'bad': [action.Connect]}[name], (name, calls)
             words = find(root, 'words'); assert words.property('text') and words.y()+words.height() < 800, name
             assert not find(root, 'button0').isVisible() and not find(root, 'switch').isVisible() and find(root, 'gear').isVisible()
             press('gear'); assert root.property('page') == 1 and find(root, 'switch').isVisible() and not find(root, 'connect').isVisible()
             for on, bad in ((0, 0), (1, 0), (0, 1), (0, 2)):
                 root.setProperty('autoStart', on); root.setProperty('autoFailed', bad); QTest.qWait(20)
-                calls.clear(); press('switch'); assert calls == [8 if on else 7], calls
+                intro = find(root, 'explain')
+                assert intro.y() >= find(root, 'switch').y()+find(root, 'switch').height()+12
+                assert intro.mapToItem(find(root, 'credits'), QPointF(0, intro.height())).y() <= -12, (on, bad, intro.height())
+                calls.clear(); press('switch'); assert calls == [action.DisableAutoStart if on else action.EnableAutoStart], calls
                 if name == 'start': view.grabWindow().save(str(base/f'out/settings-{on}{bad}.png'))
             root.setProperty('autoFailed', 0)
+            for k in (1, 2, 0):
+                calls.clear(); press('theme'+str(k)); assert calls == [themes[k]], calls
+                root.setProperty('theme', k); QTest.qWait(20)
+                for j in range(3):
+                    segment = find(root, 'theme'+str(j))
+                    assert (segment.property('color').name() == '#076bdf') == (k == j)
+                    assert segment.childItems()[0].property('paintedWidth') < segment.width()-8
             for enabled in (0, 1):
                 root.setProperty('resizeEnabled', enabled)
                 calls.clear(); press('resizeSwitch')
                 if name == 'start' and enabled: view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-live.png'))      # docs/live-tile-setting.png
-                assert calls == ([] if state.get('running') == 1 else [15 if enabled else 14]), (name, calls)
+                assert calls == ([] if state.get('running') == 1 else [action.DisableLiveTile if enabled else action.EnableLiveTile]), (name, calls)
             # The driver display: each choice tells its setting and number, and what goes with the directions only rests without them
             press('tab2'); assert root.property('page') == 3 and find(root, 'mapEta').isVisible() and not find(root, 'switch').isVisible(); QTest.qWait(20)
+            for k in range(3):
+                segment, reference = find(root, 'theme'+str(k)), find(root, 'map0'+str(k))
+                assert segment.mapToItem(reference, QPointF()) == QPointF() and segment.size() == reference.size()
             words = find(root, 'mapWords'); assert words.mapToItem(root, QPointF(0, words.height())).y() <= 56+856-12, words.mapToItem(root, QPointF(0, words.height()))
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
             calls.clear()
@@ -94,9 +143,12 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
                 for k in all_:
                     b = find(root, f'map{setting}{k}'); assert b.childItems()[0].property('paintedWidth') < b.width()-8, (setting, k); press(f'map{setting}{k}')
             press('zoom0'); press('zoom1'); press('mapEta')
-            assert calls == [256, 257, 258, 272, 273, 274, 275, 304, 305, 306, 336, 337, 339, 324, 326, 288], calls
+            assert calls == [action.MapView, action.MapView+1, action.MapView+2,
+                             action.MapSide, action.MapSide+1, action.MapSide+2, action.MapSide+3,
+                             action.MapSize, action.MapSize+1, action.MapSize+2,
+                             action.Song, action.Song+1, action.Song+3, action.MapZoom+4, action.MapZoom+6, action.MapEta], calls
             for key, value in dict(mapView=1, mapSide=3, mapEta=0, mapSize=2, mapZoom=0).items(): root.setProperty(key, value)
-            QTest.qWait(20); calls.clear(); press('map12'); press('zoom0'); press('zoom1'); press('mapEta'); assert calls == [321, 289], calls
+            QTest.qWait(20); calls.clear(); press('map12'); press('zoom0'); press('zoom1'); press('mapEta'); assert calls == [action.MapZoom+1, action.MapEta+1], calls
             root.setProperty('mapView', 0); QTest.qWait(20)
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-chosen.png'))      # docs/driver-display-chosen.png
             for key, value in dict(mapView=0, mapSide=0, mapEta=1, mapSize=0, mapZoom=10).items(): root.setProperty(key, value)
@@ -104,13 +156,13 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             press('tab1'); assert root.property('page') == 2; press('tab0'); assert root.property('page') == 1; press('tab1'); QTest.qWait(20)
             view.grabWindow().save(str(base/f'out/{name}-test.png')); calls.clear()
             press('button0'); press('button1')
-            assert calls == {'start': [1], 'plug': [3], 'call': [3], 'good': [1, 2], 'bad': [1, 2]}[name], (name, calls)
+            assert calls == {'start': [action.Connect], 'plug': [action.Stop], 'call': [action.Stop], 'good': [action.Connect, action.SaveReport], 'bad': [action.Connect, action.SaveReport]}[name], (name, calls)
             calls.clear(); press('button2'); first = list(calls); view.grabWindow().save(str(base/f'out/{name}-sure.png'))
-            press('button2'); assert not first and calls == ([] if state.get('running') == 1 else [4]), (name, first, calls)
-            calls.clear(); press('button3'); assert calls == ([] if state.get('running') == 1 else [5]), (name, calls)
-            calls.clear(); press('button4'); assert calls == ([] if state.get('running') == 1 else [6]), (name, calls)
+            press('button2'); assert not first and calls == ([] if state.get('running') == 1 else [action.ClearData]), (name, first, calls)
+            calls.clear(); press('button3'); assert calls == ([] if state.get('running') == 1 else [action.WirelessTest]), (name, calls)
+            calls.clear(); press('button4'); assert calls == ([] if state.get('running') == 1 else [action.CopyPrograms]), (name, calls)
             for old in (1, 0):
-                root.setProperty('oldMusic', old); QTest.qWait(20); calls.clear(); press('button5'); assert calls == [9 if old else 10], (name, calls)
+                root.setProperty('oldMusic', old); QTest.qWait(20); calls.clear(); press('button5'); assert calls == [action.MediaOutput if old else action.LegacyOutput], (name, calls)
             for step in range(1, 5):
                 root.setProperty('libraryCount', 61); root.setProperty('libraryDone', 12); root.setProperty('libraryKept', 60); root.setProperty('libraries', step); QTest.qWait(20)
                 check_layout()
@@ -120,11 +172,11 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             for blue, step in [(1, 1), (1, 2), (1, 4)]+[(1, i) for i in (7, 8, 9)]+[(2, i) for i in range(1, 10)]+[(3, 2)] if name == 'start' else []:
                 root.setProperty('details', 1); root.setProperty('blue', blue); root.setProperty('blueStep', step); root.setProperty('far', 0 if blue == 2 and step < 9 else (0, 2, 7)[step % 3]); QTest.qWait(20)
                 check_layout()
-                calls.clear(); press('button0'); press('button1'); press('button3'); assert calls == ([5] if blue == 1 else [1, 2, 5]), (blue, step, calls)
+                calls.clear(); press('button0'); press('button1'); press('button3'); assert calls == ([action.WirelessTest] if blue == 1 else [action.Connect, action.SaveReport, action.WirelessTest]), (blue, step, calls)
                 if step in (2, 7, 8, 9): view.grabWindow().save(str(base/f'out/bluetooth-{blue}-{step}.png'))
             if name in ('call', 'good'):    # without a cable: the receiver works at the same time
                 root.setProperty('blueStep', 9); root.setProperty('knocks', 1); root.setProperty('blue', 1 if name == 'call' else 2); QTest.qWait(20)
-                calls.clear(); press('button0'); press('button3'); assert calls == ([5] if name == 'call' else [1, 5]), (name, calls)
+                calls.clear(); press('button0'); press('button3'); assert calls == ([action.WirelessTest] if name == 'call' else [action.Connect, action.WirelessTest]), (name, calls)
                 view.grabWindow().save(str(base/f'out/air-{name}.png'))
             root.setProperty('blue', 0)
             root.setProperty('wiped', 2); QTest.qWait(20)
@@ -184,16 +236,16 @@ b, w, t = (find(root, n) for n in ('wide', 'tileWords', 'wideText'))
 # "Wireless CarPlay": the switch, and what Connect shows then
 kept = {k: root.property(k) for k in ('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 'running', 'playing', 'joined', 'live', 'now', 'mainPictures', 'blueStep')}
 for key, value in dict(kept, full=1, placeX=10, placeY=56, placeWidth=748, placeHeight=856, running=0, playing=0, joined=0, live=0, now=0, mainPictures=0, page=1, blue=0, details=0).items(): root.setProperty(key, value)
-def inside(name, low):                                    # above the next thing below it
-    o = find(root, name); assert o.y()+o.height() <= low, (name, o.property('text'), o.y()+o.height())
+def clear_of(name, below):                                # above the next thing below it
+    o = find(root, name); assert o.mapToItem(find(root, below), QPointF(0, o.height())).y() <= -12, (name, o.property('text'), o.height())
 for on in (0, 1):
     for auto in (0, 1):
-        root.setProperty('wireless', on); root.setProperty('autoStart', auto); QTest.qWait(20); inside('airExplain', 174); inside('explain', 438)
+        root.setProperty('wireless', on); root.setProperty('autoStart', auto); QTest.qWait(20); clear_of('airExplain', 'resizeSwitch'); clear_of('explain', 'credits')
         view.grabWindow().save(str(base/f'out/air-settings-{on}{auto}.png'))
-    calls.clear(); press('airSwitch'); assert calls == [13 if on else 12], calls
+    calls.clear(); press('airSwitch'); assert calls == [action.DisableWireless if on else action.EnableWireless], calls
 root.setProperty('autoStart', 0); root.setProperty('running', 1); root.setProperty('joined', 1); calls.clear(); press('airSwitch'); assert not calls
 for key, value in dict(running=0, joined=0, page=0).items(): root.setProperty(key, value)
-QTest.qWait(20); check_layout(); view.grabWindow().save(str(base/'out/air-0-idle.png')); calls.clear(); press('connect'); assert calls == [1]
+QTest.qWait(20); check_layout(); view.grabWindow().save(str(base/'out/air-0-idle.png')); calls.clear(); press('connect'); assert calls == [action.Connect]
 base_ = dict(running=1, step=2, blue=1, blueStep=2, stage=0, lineUp=0, pairAgain=0, joined=0, live=0, now=0, asksWifi=0, calls=0, waited=0, mainPictures=0, hotspot=0)
 shows = [('1-ready', {}, 0), ('1-hotspot', dict(hotspot=3), 0), ('2-begins', dict(stage=1), 0), ('3-hotspot', dict(stage=2), 0), ('3-wifi', dict(stage=3, asksWifi=1), 0), ('4-phone', dict(stage=4), 1), ('4-calls', dict(stage=4, calls=1), 1),
          ('5-pair', dict(stage=4, pairAgain=1), 1), ('6-found', dict(stage=4, lineUp=1), 2), ('6-long', dict(stage=5, lineUp=1, waited=70), 2), ('7-joined', dict(stage=5, lineUp=1, joined=1), 3), ('8-on', dict(stage=5, lineUp=1, joined=1, now=1, live=1), 4), ('9-gone', dict(stage=5, joined=1, live=1), 3),
@@ -207,9 +259,9 @@ for name, change, at in shows:
     assert listed.y()+listed.height() <= find(root, 'connect').y()-10
     view.grabWindow().save(str(base/f'out/air-{name}.png'))
     calls.clear()
-    if name == '3-wifi': press('airWifi'); assert calls == [11]; calls.clear()
-    press('connect'); assert calls == ([5] if state['blue'] == 1 else [1]), (name, calls)
-    if state['blue'] == 1: assert root.property('stopping') == 1; press('connect'); assert calls == [5]; root.setProperty('stopping', 0)
+    if name == '3-wifi': press('airWifi'); assert calls == [action.PhoneWifiOn]; calls.clear()
+    press('connect'); assert calls == ([action.WirelessTest] if state['blue'] == 1 else [action.Connect]), (name, calls)
+    if state['blue'] == 1: assert root.property('stopping') == 1; press('connect'); assert calls == [action.WirelessTest]; root.setProperty('stopping', 0)
 for key, value in dict(kept, wireless=0, blue=0, lineCount=0, stage=0, lineUp=0, pairAgain=0, calls=0, hotspot=0, page=0, details=1).items(): root.setProperty(key, value)
 # The wireless test, line by line
 places = {k: root.property(k) for k in ('full', 'placeX', 'placeY', 'placeWidth', 'placeHeight', 'running')}
@@ -227,13 +279,13 @@ log = find(root, 'terminalLines')
 assert terminal.isVisible() and log.property('count') == 22 and log.property('atYEnd')
 view.grabWindow().save(str(base/'out/terminal-1.png'))
 assert not find(root, 'wifiButton').isVisible(); root.setProperty('asksWifi', 1); QTest.qWait(50); assert log.property('atYEnd'); view.grabWindow().save(str(base/'out/terminal-wifi.png'))
-calls.clear(); press('wifiButton'); assert calls == [11] and not find(root, 'wifiButton').isVisible()
+calls.clear(); press('wifiButton'); assert calls == [action.PhoneWifiOn] and not find(root, 'wifiButton').isVisible()
 calls.clear(); press('button4'); press('gear'); assert not calls and root.property('page') == 2
-press('terminalButton'); press('terminalButton'); assert calls == [5] and root.property('stopping') == 1
+press('terminalButton'); press('terminalButton'); assert calls == [action.WirelessTest] and root.property('stopping') == 1
 show(list(enumerate(lines))[22:]); root.setProperty('blue', 2); QTest.qWait(50)
 assert log.property('count') == len(lines) and log.property('atYEnd')
 view.grabWindow().save(str(base/'out/terminal-2.png'))
-press('terminalButton'); assert calls == [5] and not terminal.isVisible()
+press('terminalButton'); assert calls == [action.WirelessTest] and not terminal.isVisible()
 root.setProperty('blue', 1); root.setProperty('lineCount', 0); show([(0, (1, 0))]); QTest.qWait(20)
 assert terminal.isVisible() and log.property('count') == 1 and not root.property('stopping')
 for key in ('blue', 'lineCount', 'running', 'page'): root.setProperty(key, 0)
@@ -260,8 +312,8 @@ asked.clear(); calls.clear()
 QTest.mousePress(view, Qt.LeftButton, Qt.NoModifier, QPoint(384, 399))
 QTest.mouseMove(view, QPoint(550, 500)); QTest.qWait(30)
 QTest.mouseRelease(view, Qt.LeftButton, Qt.NoModifier, QPoint(550, 500))
-gesture = [(c & 1023, c >> 10 & 1023, c >> 20) for c in calls]
-assert gesture[0] == (456, 242, 17) and (713, 365, 19) in gesture and gesture[-1] == (713, 365, 16) and not asked, gesture
+gesture = [(c & 1023, c >> 10 & 1023, (c-action.Touch) >> 20) for c in calls]
+assert gesture[0] == (456, 242, 1) and (713, 365, 3) in gesture and gesture[-1] == (713, 365, 0) and not asked, gesture
 root.setProperty('tileVideo', 0)
 root.setProperty('playing', 0)
 QTest.mouseClick(view, Qt.LeftButton, Qt.NoModifier, QPoint(300, 240))

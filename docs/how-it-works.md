@@ -45,6 +45,14 @@ of two displays:
 
 With that address the phone chooses the driver display's content itself. Google Maps brings its own picture there, with its information.
 
+**Day and night** ([night.h](../src/night.h)). As in SensusAndroidAutoPlus, the window reads the first word of
+`QVICIFCarSignal::GetInfo()` once a second. It can already say day (1) or night (2) while the general update notification
+is still waiting for other signals. The first reading counts at once. Until then, the receiver can use the radio's stored
+night mode, even when it starts before the window. A manual choice in `data\theme` takes precedence and survives Clear data.
+
+Both displays start with that theme in `/info`. After RECORD and whenever the theme changes, the receiver sends
+`setNightMode` and `uiAppearanceUpdate` for the centre screen, as in LIVI. No live update is addressed to the driver display.
+
 ## 4. The pictures
 
 [decoder.h](../src/decoder.h), [paint.h](../src/paint.h)
@@ -130,7 +138,9 @@ that we know; otherwise everything is as described above. 1.0.9 refused the tabl
 **Two fingers** (since 1.0.14, [session.h](../src/session.h)). The touch HID the phone is given (after info.rs of LIVI) describes two fingers; the QML passes up to two touch points, each with its place and whether it is down, through shared memory (`x | y<<10 | down<<20 | id<<23`). The session keeps both and sends one report of both whenever either changes, so the phone can zoom and turn the map as it does in a factory CarPlay. 1.0.13 only counted how many the screen notices (the car reported two).
 The radio has Qt 5.1, and one property it does not know keeps the whole screen from loading: 1.0.14 had `mouseEnabled`, from Qt 5.3. [tests/qml51.py](../tests/qml51.py) compares the QML with what 5.1.1 has, and [problem.qml](../qml/problem.qml) is shown if it does not load all the same.
 
-**The car's icon** (since 1.0.12, [home.h](../src/home.h); not tried in the car yet). iOS shows an icon of the car among its apps and sends `requestUI` when it is touched. The app then tells the HMI of the car's Home button, with `NotifyRmtCtlEvent` of `IPILib.dll`: its number, and 0 when it is let go. The number is read from the HMI's table `keyTable` in `\windows\initDB.dat`, where Home is called `cancel`. If the table is not as known, nothing is pressed.
+**The SensusCarPlay icon** ([session.h](../src/session.h)). iOS sends `requestUI` without a URL when the icon is tapped. The receiver asks the window to open Settings. In the live tile the window first asks for the whole screen. Video keeps decoding while Settings is open. **Done** brings the picture back.
+
+**Home** ([home.h](../src/home.h)). The dock can still ask to go Home with `requestViewArea`. The app then tells the HMI of the car's Home button, with `NotifyRmtCtlEvent` of `IPILib.dll`: its number, and 0 when it is let go. The number is read from the HMI's table `keyTable` in `\windows\initDB.dat`, where Home is called `cancel`. If the table is not as known, nothing is pressed.
 
 **Calls** (since 0.21.0 as the radio's own CarPlay has them; they work in the car, a V90CC with IHU 3.2). The iPhone is offered 8, 16 and 24 kHz only: with 32 kHz, which it chose before,
 the "Voice Output" refused the format, took 48 kHz instead and then stopped after a second. The radio is asked for its sound (kind `0x11`), the microphone's driver is told of the

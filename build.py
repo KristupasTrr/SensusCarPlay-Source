@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
     shutil.copy(op/'COPYING',pkg/'LICENSE-opus.txt')
     shutil.copy(fa/'COPYING',pkg/'LICENSE-faad2.txt')
     (pkg/'qml').mkdir()
-    for name in ['main.qml', 'problem.qml', 'devices.png']:
+    for name in ['main.qml', 'problem.qml', 'actions.js', 'devices.png']:
         shutil.copy(root/'qml'/name,pkg/'qml')
     if not icon.draw(106).save(str(pkg/'qml/logo.png')):            # 72 without the clear edge
         raise RuntimeError('logo')
@@ -96,5 +96,5 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         subprocess.check_call([sys.executable,tool,action,repo,*args])
     if not (repo/'spappstore.json').exists():
         run('init','--name','SensusCarPlay')
-    run('add',pkg,'--ihu','3.2')
+    run('add',pkg,'--ihu','3.1,3.2')
     run('check')

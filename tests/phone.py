@@ -174,6 +174,12 @@ try:
             for rect, y in ((area, 0), (area['safeArea'], top)):
                 assert (rect['originXPixels'], rect['originYPixels'], rect['widthPixels'], rect['heightPixels']) == (0, y, 912 if i else 748, height-y)
     chosen = bool(os.environ.get('CHOSEN')); view = 'maps:/car/instrumentcluster?showCompass=no&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'yes&showSpeedLimit=user')
+    assert info['nightMode'] is chosen
+    for screen in d.values():
+        assert screen['uiAppearanceMode'] == screen['mapAppearanceMode'] == int(chosen)
+    def theme(dark):
+        return [{'type': 'setNightMode', 'params': {'nightMode': dark}},
+                {'type': 'uiAppearanceUpdate', 'params': {'uuid': d[110]['uuid'], 'appearanceMode': int(dark), 'appearanceSetting': 0}}]
     a = d[111]['viewAreas'][0]['safeArea']; assert (a['originXPixels'], a['originYPixels'], a['widthPixels'], a['heightPixels']) == ((110, 53, 580, 463) if chosen else (88, 42, 464, 370)), a
     assert (d[111]['widthPhysical'], d[111]['heightPhysical']) == ((138, 104) if chosen else (110, 83))
     assert (d[110]['widthPixels'], d[110]['heightPixels'], d[111]['widthPixels'], d[111]['heightPixels']) == (912 if tile else 748, 856, *((800, 600) if chosen else (640, 480))) and d[111]['initialURL'].startswith('maps:')
@@ -199,14 +205,20 @@ try:
     e = Line(s['eventPort']); e.on(hkdf(z, 'Events-Salt', 'Events-Read-Encryption-Key'), hkdf(z, 'Events-Salt', 'Events-Write-Encryption-Key'))
     big = 17293822569102704642
     m = l.ask('SETUP', '/1', {'streams': [{'type': 110, 'streamConnectionID': big}]})['streams'][0]
+    l.ask('POST', '/command', {'type': 'requestUI'})  # ignored before the session is live
     l.ask('RECORD', '/1')
     said = [e.message() for _ in range(2)]; assert all(x[0] == 'POST /command RTSP/1.0' for x in said)
     said = [plistlib.loads(x[2]) for x in said]; assert [x['type'] for x in said] == ['showUI', 'forceKeyFrame'] and said[0]['params'] == {'uuid': d[111]['uuid'], 'url': view} and d[111]['initialURL'] == said[0]['params']['url']
+    assert [plistlib.loads(e.message()[2]) for _ in range(2)] == theme(chosen)
     e.send(b'RTSP/1.0 200 OK\r\nCSeq: 1\r\nContent-Length: 0\r\n\r\nRTSP/1.0 200 OK\r\nCSeq: 2\r\n\r\n'); e.ask('POST', '/command', {'type': 'x'})
     stranger(m['dataPort'])
     s1, n1 = stream(m['dataPort'], z, big, f'{canvas}x856')
     said = []
-    while len(said) < 14: said.append(plistlib.loads(e.message()[2]))
+    while len(said) < 16: said.append(plistlib.loads(e.message()[2]))
+    assert [x for x in said if x['type'] in ('setNightMode', 'uiAppearanceUpdate', 'mapAppearanceUpdate')] == theme(not chosen)
+    changed = l.ask('GET', '/info')
+    assert changed['nightMode'] is not chosen
+    assert {x['type']: x['uiAppearanceMode'] for x in changed['displays']} == {110: int(not chosen), 111: int(chosen)}
     at = lambda b: (b[1], b[2] | b[3] << 8, b[4] | b[5] << 8)
     touches = [x['hidReport'] for x in said if x['type'] == 'hidSendReport' and x['uuid'] == '2a2a2a2a' and len(x['hidReport']) == 12]
     # The first finger alone, exactly as before: reports where the second one is not down and at the origin.
@@ -267,12 +279,19 @@ try:
         request({'uuid': d[111]['uuid'], 'viewAreaIndex': 0})
         request({'uuid': uuid})
         request({'uuid': uuid, 'viewAreaIndex': 9})
-        request({'uuid': uuid, 'viewAreaIndex': 0})
+        if scenario == 'geometry':
+            l.ask('POST', '/command', {'type': 'requestUI'})  # icon in the live tile
+        else:
+            request({'uuid': uuid, 'viewAreaIndex': 0})
         reply(update(0))
         sync()
         request({'uuid': uuid, 'viewAreaIndex': 1})
         last = update(1)
-        if scenario in ('timeout', 'silent'):
+        if scenario == 'early':
+            reply(last)
+            reply(update(0))  # cancelled Home returns to the real layout
+            sync()
+        elif scenario in ('timeout', 'silent'):
             s1.sendall(config(484, x=float('nan')) + config(484, x=1))
             restore = update(0)                       # one recovery attempt, even if the radio stays small
             reply()                                   # late success belongs to the shrink
@@ -316,7 +335,11 @@ try:
             b = u.recv(3000); assert b[1] == 100 and struct.unpack('>HI', b[2:8]) == (n, n*480), b[:12]
             assert 2 < len(key.decrypt(bytes(4)+b[-8:], b[12:-8], b[4:12])) < 400
         time.sleep(.3); assert l.ask('POST', '/feedback')['streams'][0]['sampleRate'] == 48000
-    l.ask('POST', '/command', {'type': 'requestUI'}); l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'x'*3000}})
+    l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'videoplayback:'}})
+    if not tile:
+        l.ask('POST', '/command', {'type': 'requestUI'})
+        l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': ''}})
+        l.ask('POST', '/command', {'type': 'requestUI', 'params': {'url': 'x'*3000}})
     l.ask('POST', '/command', {'type': 'disableBluetooth', 'params': {'deviceID': 'AA:BB:CC:DD:EE:FF'}})
     owner = []
     while len(owner) < 7: owner.append(plistlib.loads(e.message()[2]))
@@ -349,12 +372,17 @@ finally:
     time.sleep(.2); open(work+'/data/stop', 'w').close(); out = prog.communicate(timeout=20)[0]; print(out)
 assert prog.returncode == 0
 for x in ('by -14 dB (1: not said) within 250 ms', 'by -144 dB (1: not said) within 0 ms', 'by 1 dB (1: not said) within 0 ms'): assert x in out, x
+assert out.count("asked for Home") == 1
+assert out.count("icon asks for settings") == (int(scenario == 'geometry') if tile else 2)
 if tile:
-    assert out.count("dock asks for full") == out.count("dock asks for Home") == 1
+    assert out.count("dock asks for full") == int(scenario != 'geometry')
     assert 'status 400 CSeq present value 900' in out and 'CSeq invalid' in out
     assert 'status 400 CSeq absent' in out and 'matched 3 via FIFO' in out
     assert '[view] area 0 accepted: 1' in out and 'VideoConfig canvas 912 x 856' in out
-    if scenario == 'geometry':
+    if scenario == 'early':
+        assert 'ACK before HMI' in out and 'radio did not reach area 1' in out
+        assert out.count('[view] asked for area') == 4
+    elif scenario == 'geometry':
         assert 'area 1 confirmed by VideoConfig' in out and 'area 912 x 485' in out
     else:
         assert f'matched {first} via FIFO' in out and out.count('[view] area 1 accepted: 1') == 1
@@ -366,8 +394,8 @@ if tile:
             assert 'full video only, touch paused' in out and 'full area restored by VideoConfig' in out
         else:
             assert out.count('[view] area 0 accepted: 1') == 2
-    else:
-        assert '[view] area 1 accepted: 0' in out
+    elif scenario != 'early':
+        assert '[view] area 1 accepted: 0' in out and out.count('[view] asked for area') == 3
 st = out.rsplit('status ', 1)[1]
 if os.environ.get('BEHIND'): assert '[way] the phone answers at .1, from the address it came to' in out and '[mic] goes to .1 by way 1' in out and ('[way] no answer: all of the hotspot is asked' in out) == (os.environ['BEHIND'] == 'silent'), [x for x in out.splitlines() if '[way]' in x]
 if os.environ.get('FOUR'): loud = [int(x) for x in re.findall(r'(?:10|9) packets, 1 lost, the loudest (\d+)', out)]; aac = re.findall(r'stream 102: 11 packets, 1 lost, the loudest (\d+)', out); assert len(loud) == 1 and 6000 < loud[0] < 10000 and len(aac) == 1 and 6500 < int(aac[0]) < 14000 and '[sound] AAC: 0' in out and 'cannot' not in out.split('[sound] AAC: 0')[1].split('ends stream 102')[0] and '[sound] Opus: 0' in out and '[mic] Opus: 0' in out, (loud, out[-3000:])
