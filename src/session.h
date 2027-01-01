@@ -187,7 +187,7 @@ static Node *area(unsigned x,unsigned y,unsigned wide,unsigned high) {
     w.set(a,"widthPixels",wide); w.set(a,"heightPixels",high); w.set(a,"originXPixels",x); w.set(a,"originYPixels",y);
     return a;
 }
-static bool offerTile,clusterDark;
+static bool offerTile;
 static void display(Node *to,bool map,unsigned dark) {
     Node *d=w.add(to,w.dict());
     const bool multiple=offerTile && !map;
@@ -238,7 +238,6 @@ static unsigned info() {
     w.set(r,"model",Name); w.set(r,"manufacturer",Name); w.set(r,"deviceID",macText);
     w.add(w.set(r,"bluetoothIDs",w.array()),w.text(macText));
     const bool dark=shared::theme()==shared::Dark;
-    if(!status->now) clusterDark=dark;
     w.set(r,"name",Name); w.set(r,"nightMode",w.truth(dark)); w.set(r,"rightHandDrive",w.truth(false));
     w.set(r,"keepAliveLowPower",w.truth(true)); w.set(r,"keepAliveSendStatsAsBody",w.truth(false));
     Node *m=w.set(r,"modes",w.dict());
@@ -265,7 +264,7 @@ static unsigned info() {
     a=w.set(r,"extendedFeatures",w.array());
     w.add(a,w.text("vocoderInfo")); w.add(a,w.text("enhancedRequestCarUI"));
     a=w.set(r,"displays",w.array());
-    display(a,false,dark); display(a,true,clusterDark);
+    display(a,false,dark); display(a,true,dark);
     a=w.set(r,"hidDevices",w.array());
     device(a,"2a2a2a2a","Touchscreen",offerTile ? WideTouch : Touch,sizeof Touch); device(a,"2a2a2a2c","Media",Media,sizeof Media);
     // The SensusCarPlay icon sends requestUI without a URL.
@@ -375,22 +374,26 @@ static bool command(const char *type,Node *params) {
     w.set(r,"type",type); w.set(r,"params",params);
     return postEvent(r);
 }
-// As in LIVI: setNightMode for the main map, uiAppearanceUpdate for the centre screen.
-// The driver display gets its theme at connection, like Android Auto+'s map.
+// LIVI uses setNightMode for the main map. The driver display has separate UI and map commands.
+static bool appearance(const char *type,const char *id,bool dark) {
+    w.clear();
+    Node *p=w.dict();
+    w.set(p,"uuid",id); w.set(p,"appearanceMode",dark ? 1u : 0u); w.set(p,"appearanceSetting",0u);
+    return command(type,p);
+}
 static void updateTheme() {
     const unsigned mode=shared::theme();
     if(!mode || mode==events.theme || events.stuck) return;
+    events.theme=mode;                                    // one attempt per change on this connection
+    const bool dark=mode==shared::Dark;
     w.clear();
     Node *p=w.dict();
-    const bool dark=mode==shared::Dark;
     w.set(p,"nightMode",w.truth(dark));
-    events.theme=mode;                                    // one attempt per change on this connection
     if(!command("setNightMode",p)) { ihu_log(L"[theme] setNightMode send failed"); return; }
-    w.clear();
-    p=w.dict();
-    w.set(p,"uuid",MainId); w.set(p,"appearanceMode",dark ? 1u : 0u); w.set(p,"appearanceSetting",0u);
-    if(!command("uiAppearanceUpdate",p)) { ihu_log(L"[theme] uiAppearanceUpdate send failed"); return; }
-    ihu_log(L"[theme] %s, CSeq %u and %u",dark ? L"dark" : L"light",events.cseq-1,events.cseq);
+    if(!appearance("uiAppearanceUpdate",MainId,dark)) { ihu_log(L"[theme] centre UI send failed"); return; }
+    if(!appearance("uiAppearanceUpdate",MapId,dark)) { ihu_log(L"[theme] driver UI send failed"); return; }
+    if(!appearance("mapAppearanceUpdate",MapId,dark)) { ihu_log(L"[theme] driver map send failed"); return; }
+    ihu_log(L"[theme] %s on both displays, CSeq %u to %u",dark ? L"dark" : L"light",events.cseq-3,events.cseq);
 }
 static bool wholePicture(const char *id) { w.clear(); Node *p=w.dict(); w.set(p,"uuid",id); return command("forceKeyFrame",p); }
 static bool hid(const char *id,const u8 *report,unsigned size) {

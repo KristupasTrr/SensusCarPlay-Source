@@ -50,8 +50,10 @@ With that address the phone chooses the driver display's content itself. Google 
 is still waiting for other signals. The first reading counts at once. Until then, the receiver can use the radio's stored
 night mode, even when it starts before the window. A manual choice in `data\theme` takes precedence and survives Clear data.
 
-Both displays start with that theme in `/info`. After RECORD and whenever the theme changes, the receiver sends
-`setNightMode` and `uiAppearanceUpdate` for the centre screen, as in LIVI. No live update is addressed to the driver display.
+Both displays report the current theme in `/info`. After RECORD and whenever the theme changes, the receiver follows
+[LIVI](https://github.com/f-io/LIVI/blob/3fc3df441745535061249e5487ababaa4c39f4b5/native/crates/livi-cp/src/stack/events.rs#L110-L149).
+It sends `setNightMode` for the main map and `uiAppearanceUpdate` to each display. The driver display also gets
+`mapAppearanceUpdate` with its own UUID so the navigation app can redraw the map during the session.
 
 ## 4. The pictures
 
