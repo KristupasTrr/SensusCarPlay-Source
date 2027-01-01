@@ -21,6 +21,7 @@ run voice-media "$T/voice" media
 run voice-media-cleanup "$T/voice" media-cleanup
 run voice-cleanup "$T/voice" cleanup
 run voice-notice "$T/voice" notice
+run voice-separate "$T/voice" separate
 run voice-end "$T/voice" end
 for way in programs yes no silent lost slow mend; do run receiver-$way "$T/receiver" $way; done
 run phone "$P" tests/phone.py "$T/host" "$T"

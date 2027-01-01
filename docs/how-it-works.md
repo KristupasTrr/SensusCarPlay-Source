@@ -99,7 +99,19 @@ old way. "Music output" in the tab Test chooses the old way by hand (the file `d
 
 For navigation prompts the radio's own CarPlay offers the iPhone 44.1 and 48 kHz only. The iPhone takes the lowest format it is offered, so an app that also offers 8 kHz gets the
 quality of a telephone call. The iPhone sends `duckAudio` with a time and a level in decibels before a prompt, and `unduckAudio` after it. The factory CarPlay
-hands both to `GetSoundOutStatus` with the kind `0x13` and speaks on "RG Output2"; the radio then turns down what it plays and does not mute it.
+can request a notice with `GetSoundOutStatus` (kind `0x13`) and speaks on "RG Output2".
+
+While the phone plays music on the media output, the app keeps stream 100 there and sends stream 101 to "RG Output2" for each prompt.
+This gives the car separate audio to adjust with the volume knob. Music keeps playing while the app waits for the notice.
+The radio lowers the current source, including FM, by the amount requested with the notice.
+Releasing the notice alone can leave the source quiet on IHU 3.2. [restore.h](../src/restore.h) sends one request to clear
+the attenuation after release. It runs on its own thread so a slow reply cannot interrupt playback.
+The phone can send silence between prompts, so the app releases the notice after speech and ducking end, even if stream 101 stays open.
+If `unduckAudio` is lost, two seconds of silence are enough to start bringing the music back.
+If the radio cannot restore the level, the notice fails or the output stalls, the app mixes directions into CarPlay music and lowers it locally.
+After two consecutive failures the app mixes subsequent prompts immediately. A successful prompt clears the count.
+Reconnecting the phone or restarting the receiver enables separate output again. Restarting an audio stream alone keeps the count.
+The old music output still uses that mix because it already holds the radio's short sound request.
 
 While CarPlay is the source, the radio hands the buttons for next, previous and play only to its own CarPlay; to the app comes no key at all (seen in the
 car with 0.16.0). Since 0.17.0 they are read along where the radio's programs call each other (`src/wheel.h`). The radio's own CarPlay also tells
