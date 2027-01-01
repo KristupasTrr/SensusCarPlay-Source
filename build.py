@@ -71,5 +71,5 @@ with tempfile.TemporaryDirectory(dir=out) as tmp:
         subprocess.check_call([sys.executable,tool,action,repo,*args])
     if not (repo/'spappstore.json').exists():
         run('init','--name','SensusCarPlay')
-    run('add',pkg,'--ihu','3.2')
+    run('add',pkg,'--ihu','3.1,3.2')
     run('check')

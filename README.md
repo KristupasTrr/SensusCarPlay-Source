@@ -51,7 +51,8 @@ repository is the source code. [How it works](docs/how-it-works.md) tells what w
 | Sound after the phone is connected again | works |
 | Start with the car | works in the car (1.0.6): see [boot.h](src/boot.h) |
 | Play, next and previous buttons of the car | work in the car, with 0.17.0 also while CarPlay is the source |
-| Other cars and IHU versions | not tried |
+| IHU 3.1 | reported working in three cars: [#27](https://github.com/klusekP/SensusCarPlay-Source/issues/27), [#57](https://github.com/klusekP/SensusCarPlay-Source/issues/57) and an XC90 of 2018 |
+| IHU 3.0 | not tried |
 
 Calls and the place of the map were confirmed in the car with 0.21.0. The Bluetooth part of the wireless test was tried up to 0.11.1.
 
