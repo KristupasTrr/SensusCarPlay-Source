@@ -136,10 +136,10 @@ int main() {
       assert(ask(9,9,9,9,17,53) && !ask(9,9,9,9,17,53) && ask(9,9,9,9,17,53,name,31) && questions::seen[questions::n-1].apple && !ask(9,9,9,9,17,53,name,31) && ask(17,1,1,1,6,443) && questions::n==3 && questions::names==4 && questions::packets==5);
       assert(!ask(198,18,48,3,17,53) && !ask(10,77,55,1,6,52100) && !ask(224,0,0,251,17,5353) && !ask(255,255,255,255,17,67) && questions::packets==5 && !questions::take((const unsigned char*)"E",1));
       for(int i=0;i<60;i++) ask(17,1,1,2,6,1000+i); assert(questions::n==questions::Most);
-      // The answer: only for the test page, however it is written; another kind of address there is not
+      // The answer: for the test page, however it is written, and for any other name as well; another kind of address there is not, nor one for the root itself
       unsigned char out[512]; auto q=[&](std::string name,int kind,int count=1,int flags=1) { std::string p{'\x12','\x34',(char)flags,0,0,(char)count,0,0,0,0,0,0}; p+=name; p.push_back(0); p+={0,(char)kind,0,1}; return questions::answer((const unsigned char*)p.data(),(unsigned)p.size(),out,lever::Ours); };
       const std::string apple("\7captive\5apple\3com",18); assert(q(apple,1)==12+19+4+16 && out[0]==0x12 && out[1]==0x34 && out[2]==0x81 && out[3]==0x80 && out[5]==1 && out[7]==1 && !memcmp(out+12+19+4+12,"\12\115\67\1",4) && !memcmp(out+12,apple.data(),18));
-      assert(q(std::string("\7CapTive\5Apple\3COM",18),1)==51 && q(apple,28)==35 && out[7]==0 && q(apple,65)==35); assert(!q(std::string("\3www\5apple\3com",14),1) && !q(apple,1,2) && !q(apple,1,1,0x81) && !questions::answer((const unsigned char*)"abc",3,out,1));
+      assert(q(std::string("\7CapTive\5Apple\3COM",18),1)==51 && q(apple,28)==35 && out[7]==0 && q(apple,65)==35); assert(q(std::string("\3www\5apple\3com",14),1)==12+15+4+16 && out[7]==1 && !memcmp(out+12+15+4+12,"\12\115\67\1",4) && q(std::string("\7captive\1g\7aaplimg\3com",22),1)==55 && !q(std::string(),2) && !q(apple,1,2) && !q(apple,1,1,0x81) && !questions::answer((const unsigned char*)"abc",3,out,1));
       const std::string page=questions::Success; const size_t body=page.find("\r\n\r\n")+4; assert(page.find("Content-Length: "+std::to_string(page.size()-body)+"\r\n")!=page.npos); }
     puts("OK");
 }

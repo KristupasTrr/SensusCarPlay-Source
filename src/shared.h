@@ -4,8 +4,9 @@
 #include "status.h"
 #include "queue.h"
 namespace shared {
-// Sound on its way: one side puts, the other takes. turn goes up with every new stream.
-struct Sound { enum : unsigned { Size=1u<<17 }; unsigned turn,on,kind,call,rate,channels,in,out,ahead; short data[Size]; };    // kind: 1 music, 2 speech, 3 other. ahead: ms kept in hand before it is heard, 0 the usual
+// Sound on its way: one side puts, the other takes. turn goes up with every new stream. from: where in stood when this stream began, so what lies before
+// it is the stream before
+struct Sound { enum : unsigned { Size=1u<<17 }; unsigned turn,on,kind,call,rate,channels,in,out,ahead,from; short data[Size]; };    // kind: 1 music, 2 speech, 3 other. ahead: ms kept in hand before it is heard, 0 the usual
 // App -> receiver: the place granted by the radio. Receiver -> app: the phone's confirmed area.
 // Hidden in 'confirmed' means the regular, full-only session. Unknown keeps full
 // video available, but we cannot yet tell which rectangle would get a touch.
@@ -72,7 +73,7 @@ static bool open() {
     auto create=lib ? (HANDLE(*)(HANDLE,void*,DWORD,DWORD,DWORD,const wchar_t*))GetProcAddressW(lib,L"CreateFileMappingW") : 0;
     auto map=lib ? (void*(*)(HANDLE,DWORD,DWORD,DWORD,DWORD))GetProcAddressW(lib,L"MapViewOfFile") : 0;
     if(!create || !map) return false;
-    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea37");
+    HANDLE h=create(INVALID_HANDLE_VALUE,0,4,0,sizeof(Area),L"SensusCarPlayArea41");
     if(h && h!=INVALID_HANDLE_VALUE) area=(Area*)map(h,6,0,0,sizeof(Area));
     if(!area) ihu_log(L"[shared] no memory, error %u",GetLastError());
     return area!=0;

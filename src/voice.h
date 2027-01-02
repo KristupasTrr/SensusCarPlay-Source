@@ -91,7 +91,7 @@ static void scan() {
     }
 }
 // ---- mixing
-struct Play { unsigned turn,pos,in,came; bool on,trimmed; };
+struct Play { unsigned turn,pos,in,came,rate,channels; bool on,trimmed; };
 static Play plays[2];
 static int level=256;
 static unsigned waiting(int i) { Sound &s=area->sound[i]; return (__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-s.out)/(s.channels ? s.channels : 1); }
@@ -101,7 +101,16 @@ static unsigned part=Frames;                              // of the output's sam
 static bool add(int i,int *mix,unsigned rate,int loud) {
     Sound &s=area->sound[i]; Play &p=plays[i];
     // One sample is always left over (below). After mono that is half of a pair: left and right would be changed over
-    if(p.turn!=s.turn) { p.turn=s.turn; p.on=p.trimmed=false; p.pos=0; if(s.channels==2 && ((__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-s.out)&1)) __atomic_store_n(&s.out,s.out+1,__ATOMIC_RELEASE); }
+    if(p.turn!=s.turn) {
+        // What is left of the stream before is not this one's. Music over Wi-Fi keeps 0.6 s in hand, and when the assistant began, what was left of it was
+        // played as the voice, at its rate and as one channel: a second of rasping by the driver's loudspeaker, and the voice late by as much (a car,
+        // 2027-01-02). Kept only when the very next stream is of the same kind of samples: then it is the end of a song
+        const bool same=s.turn==p.turn+1 && p.rate==s.rate && p.channels==s.channels;
+        const unsigned from=__atomic_load_n(&s.from,__ATOMIC_ACQUIRE);
+        if(!same && (int)(from-s.out)>0 && (int)(__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-from)>=0) __atomic_store_n(&s.out,from,__ATOMIC_RELEASE);
+        p.turn=s.turn; p.rate=s.rate; p.channels=s.channels; p.on=p.trimmed=false; p.pos=0;
+        if(s.channels==2 && ((__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-s.out)&1)) __atomic_store_n(&s.out,s.out+1,__ATOMIC_RELEASE);
+    }
     const unsigned c=s.channels,from=s.rate;
     unsigned have=waiting(i);
     if(p.in!=s.in) { p.in=s.in; p.came=GetTickCount(); }
@@ -252,6 +261,11 @@ static int notChosen(unsigned now,unsigned at) {
     ++count;
     return 1;
 }
+// When this program began, 0: not known. The radio ends the app when the driver opens another one, and starts it anew when he comes back to its
+// tile: then the phone's music has gone on all the while, on the stream it had, so nobody asks the radio for CarPlay as its source (route.h asks when
+// music begins), the source is the app's (92), and after two seconds of waiting the music went to the output for short sounds, by the driver's
+// loudspeaker, until the next stream (a car, 2027-01-02, twice). A start of ours is an opening of our window like those of reopen.h
+static unsigned born;
 static void askBack() { ihu_log(L"[lent] the radio has given the sound to source %x by itself: it is asked back",area->source&255); __atomic_store_n(&area->regain,area->regain+1,__ATOMIC_RELEASE); }
 // Music on the output for media, as the radio's own CarPlay plays it: DiPOAdapter.dll takes "Compress Audio Output" for music and "RG Output",
 // the one for directions, for short sounds only. The radio is asked for nothing but CarPlay as its source (route.h).
@@ -273,7 +287,8 @@ static bool playLent() {
     while(s.call && s.on && turnSeen==turn && !letGo()) { Sleep(20); look(); }
     if(s.kind==1) {
         const unsigned now=GetTickCount(),from=area->source&255;
-        if(from && from!=0x5d && area->opened && since(now,area->opened)<Reopened && (from==AppSource || (area->reloaded && since(now,area->reloaded)<2*Reloaded))) askBack();
+        const bool opened=area->opened && since(now,area->opened)<Reopened,begun=born && since(now,born)<Reopened;
+        if(from && from!=0x5d && ((opened && (from==AppSource || (area->reloaded && since(now,area->reloaded)<2*Reloaded))) || (begun && from==AppSource))) askBack();
     }
     const unsigned output=named(L"Compress Audio Output");
     bool media=s.kind==1 && output!=~0u && mediaReady(turn);        // false: the radio has to be asked for its sound
@@ -415,6 +430,7 @@ static bool request(unsigned n) {
 static DWORD run(void*) {
     Sleep(1200);
     core=LoadLibraryW(L"coredll.dll");
+    born=GetTickCount()|1;
     const bool can=(take(wOpen,core,L"waveOutOpen")&take(wClose,core,L"waveOutClose")&take(wPrepare,core,L"waveOutPrepareHeader")&take(wUnprepare,core,L"waveOutUnprepareHeader")&take(wWrite,core,L"waveOutWrite")&take(wReset,core,L"waveOutReset")) && findOwner();
     if(!can) { ihu_log(L"[sound] no way to the car's sound"); area->soundError=1; return 0; }
     area->soundError=0;

@@ -92,11 +92,12 @@ extern "C" int ihu_main(void) {
         if(const unsigned news=steps::step(GetTickCount(),lever::waiting && !lever::go,hotspot::online,hotspot::again,hotspot::devices,blue::open_ && blue::told_,blue::toldAt,b.said)) shared::tellScreen(news,0);
         b.asks=lever::waiting && steps::now==steps::Wifi;
         if(lever::waiting && steps::now==steps::Go) { hotspot::confirmed=0; lever::go=1; }
-        lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::off=hotspot::from==1; lever::alone=hotspot::online==0; lever::refusedAt=watch::refusedAt;
+        blue::hint=questions::lookedAt; lever::confirmed=hotspot::confirmed; lever::bySim=hotspot::from==2; lever::off=hotspot::from==1; lever::alone=hotspot::online==0; lever::refusedAt=watch::refusedAt;
         const bool stuck=steps::stuck(GetTickCount());
         if((stuck || steps::failed(GetTickCount(),blue::startedAt,upSeen || status.live)) && lever::state==lever::Set && !lever::direct) {
             ihu_log(L"[steps] %s: once more, round %u",stuck ? L"the module has not taken the switch" : L"the phone has not come",steps::round+2);
-            steps::again(); net.ips=0; setAt=0; lostAt=0; lever::anew=true;
+            // A round of our own closes the way and opens it again: that is nobody's other choice (it was said so on the screen, a car, 2027-01-02)
+            steps::again(); net.ips=0; setAt=0; lostAt=0; opened=0; openSeen=false; lever::anew=true;
         }
         const unsigned stage=steps::stage(lever::waiting,lever::direct || lever::state==lever::Not); const bool line=blue::open_ && blue::told_,late=!status.joined && steps::pair(GetTickCount(),stage,line);
         if(stage!=b.stage || line!=(b.line!=0) || late!=(b.pair!=0)) ihu_log(L"[screen] stage %u, the phone's line %u, pair it again: %u",stage,(unsigned)line,(unsigned)late);

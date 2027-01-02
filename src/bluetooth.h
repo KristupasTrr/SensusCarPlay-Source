@@ -73,6 +73,8 @@ static Net net;
 static bool byName;
 static bool asksWifi,offered,told_,lived;               // lived: a session has been, so the phone is not called back
 static U toldAt,startedAt,tries_,toldAll,toldChannel;
+static volatile U hint;                                   // when the phone was last seen to look for the internet (questions.h), 0: never. From bluetooth.cpp
+static U hinted;
 // What is to be sent waits here. A frame may be as large as the phone allows on this line, which the
 // library does not tell: in the car it took some hundred bytes and refused 928 with error 18. So a piece that is
 // refused is halved, down to a size that has worked; if that is refused too, the line is full, and it waits.
@@ -117,7 +119,7 @@ static void syn() {
     link.synAt=GetTickCount(); ++link.syns;
     packet(0x80,0,wish,sizeof wish);
 }
-static void begin() { asksWifi=offered=told_=lived=false; startedAt=tries_=0; memset(&link,0,sizeof link); link.on=true; link.most=1500; rawSize=textSize=0; storeSize=storeAt=good=refusedAt=refusals=0; piece=480; heardAt=GetTickCount(); marker(); }
+static void begin() { asksWifi=offered=told_=lived=false; startedAt=tries_=0; hinted=hint; memset(&link,0,sizeof link); link.on=true; link.most=1500; rawSize=textSize=0; storeSize=storeAt=good=refusedAt=refusals=0; piece=480; heardAt=GetTickCount(); marker(); }
 static void tick() {
     if(!link.on || link.up || link.dead) return;
     const U t=GetTickCount();
@@ -266,6 +268,10 @@ static void lead(bool ready,int at) {
     if(!ready || !net.ips || byName) return;
     if(told_ && !startedAt && (offered || t-toldAt>12000)) { tellStart(); return; }
     if(startedAt && !lived && toldAll!=net.all) { ihu_log(L"[bluetooth] our addresses are others now"); tellStart(); return; }
+    // A phone whose knock found no way looks for the internet a few seconds later, and then it has a way; but the knock is over, and it does not knock
+    // again by itself (steps.h, logi83). In a car that had its internet from the phone (2027-01-02) it was told after 2 s, looked after 7 s, and came 1 s
+    // after it was told again: which was only 30 s later, at the next try. So it is told again a moment after each time it is seen to look, whoever answers it
+    { const U h=hint; if(startedAt && !lived && !at && h && h!=hinted && (int)(h-startedAt)>0 && (int)(t-h)>1500) { hinted=h; ihu_log(L"[bluetooth] the phone has looked for the internet since it was told: it is told again"); tellStart(); return; } }
     if(startedAt && !lived && (int)(t-startedAt)>(at ? 60000 : 30000) && tries_<8) { ++tries_; if(channelOf(tries_)!=toldChannel) tellWifi(); tellStart(); }
 }
 static void messages(const u8 *p,U n) {
