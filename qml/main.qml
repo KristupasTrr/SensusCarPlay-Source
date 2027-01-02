@@ -177,6 +177,14 @@ Item {
         case 51: return ["The hotspot is on again, the iPhone should join it by itself",1];
         case 25: return ["Told: "+subject,3];
         case 24: return ["Listening to the radio and the module",0];
+        case 53: return ["The radio watches what address the iPhone knocks from (for the microphone)",0];
+        case 52: {
+            var kc=v>>16&255, o3=v>>8&255, o4=v&255;
+            var addr = kc===1 ? "192.168.55."+o4 : kc===2 ? "198.18."+o3+"."+o4 : kc===3 ? "a private address ."+o4 : "another network ."+o4;
+            var note = kc===1 ? "  — its own hotspot address: the microphone could be sent straight here" :
+                       kc===2 ? "  — an address inside the car"+(o4===1 ? ", the module in the phone's place (NAT): the phone is hidden, the microphone cannot be sent straight" : "") : "";
+            return ["The iPhone knocks from "+addr+note, kc===1 ? 1 : 2];
+        }
         }
         return ["Event "+what+", "+v,0];
     }

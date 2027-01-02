@@ -57,10 +57,10 @@ extern "C" int ihu_main(void) {
     else ihu_log(L"[bluetooth] a phone to call: %u",(unsigned)blue::known);
     steps::quick=blue::known;
     HANDLE side=CreateThread(0,0,hotspot::run,0,0,0);
-    lever::say=watch::say=shared::tellScreen; shared::tellScreen(1,0);
+    lever::say=watch::say=traces::say=shared::tellScreen; shared::tellScreen(1,0);
     HANDLE eye=CreateThread(0,0,watch::run,0,0,0);
     unsigned stepSeen=0,triesSeen=0,hotSeen=0,doorSeen=0,opened=0,allSeen=0,waitSeen=0,waitAt=0,waitTold=0; bool openSeen=false,lineSeen=false; unsigned callSeen=0,listSeen=0,readyAt=0,setAt=0,switchTold=0,lostAt=0;
-    unsigned lookAt=0,begunSeen=0,upSeen=0,told=0; HANDLE pull=0,ear=0;
+    unsigned lookAt=0,begunSeen=0,upSeen=0,told=0,probeSeen=0; HANDLE pull=0,ear=0;
     blue::run([&]{ return b.stop!=0 || status.step==check::StepDone; },[&]{
         b.step=blue::best; b.error=blue::code; b.tries=blue::tries_; b.hotspot=hotspot::state(); b.devices=hotspot::devices; b.beat=GetTickCount()-begun+1;
         if(blue::best!=stepSeen) { stepSeen=blue::best; shared::tellScreen(2,stepSeen); }
@@ -126,6 +126,7 @@ extern "C" int ihu_main(void) {
         unsigned half,up;
         places::knocks(net.port,half,up);
         if(half!=begunSeen || up!=upSeen) { begunSeen=half; upSeen=up; ihu_log(L"[places] at our door: %u begun and not finished, %u open",half,up); }
+        if(!probeSeen) { probeSeen=1; shared::tellScreen(53,0); }   // from here the radio watches what address knocks, for the microphone
         traces::visitors(net.port); if(made) traces::flow();
         if(half || up || status.joined) { if(!doorSeen) { doorSeen=1; shared::tellScreen(12,0); } }
         if(half) b.knocks|=1;

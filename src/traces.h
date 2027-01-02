@@ -55,7 +55,11 @@ static void flow() {
     }
     any=true; memcpy(before,now,sizeof now);
 }
+static void (*say)(U,U);                                  // a line for the wireless test's screen (bluetooth.cpp); stays 0 in the report tool
+// The kind as a small number, so main.qml can say it (case 52): 0 any, 1 hotspot, 2 inside the car, 3 private, 4 another, 5 itself, 6 to many
+static U code(U a) { return !a ? 0 : a>>8==(192u<<16|168u<<8|55u) ? 1 : places::inner(a) ? 2 : a>>24==127 ? 5 : (a>>28==14||a==~0u) ? 6 : places::guests(a) ? 3 : 4; }
 // Who is at our door: each address once. A guest's own one: it was let through. A box's: an address was put in its place (NAT).
+// The wireless microphone needs the phone's own hotspot address (kind 1): to that the radio may send straight. An address inside the car (kind 2, mostly .1) is the module in its place, and the phone is hidden behind it.
 static void visitors(U port) {
     static U seen[8],n; static U t[1+5*256];
     U size=sizeof t;
@@ -69,6 +73,8 @@ static void visitors(U port) {
         seen[n++]=r[3];
         const U a=turned(r[3]);
         ihu_log(L"[traces] at our door: %s .%u, state %u (4 begun, 5 open)",kind(a),a&255,r[0]);
+        const U c=code(a);
+        if(say && c>=1 && c<=4) say(52,c<<16|(a>>8&255)<<8|(a&255));   // show the knocking address in the test; kind 1 is the one the microphone could use
     }
 }
 }
