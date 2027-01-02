@@ -10,7 +10,7 @@
 #include "lever.h"
 namespace questions {
 using u8=unsigned char; using U=unsigned;
-enum : U { Most=24, Names=16 };
+enum : U { Most=24, Names=24, Sites=8 };
 struct Seen { U to; WORD port; u8 kind; bool apple; };
 static Seen seen[Most]; static U n,packets,names;
 static const u8 Page[]="\7captive\5apple\3com";           // as it stands in a question, with the 0 at its end
@@ -23,21 +23,42 @@ static bool take(const u8 *p,U k) {
     Seen s={to,0,p[9],false};
     if(s.kind==6 || s.kind==17) s.port=(WORD)(p[head+2]<<8|p[head+3]);
     ++packets;
-    if(s.kind==17 && s.port==53) { ++names; s.apple=holds(p+head+8,k-head-8,(const char*)Page,18); }
+    if(s.kind==17 && s.port==53) { ++names; s.apple=holds(p+head+8,k-head-8,(const char*)Page,8) || holds(p+head+8,k-head-8,"\14captive-",9); }
     for(U i=0;i<n;i++) if(seen[i].to==to && seen[i].port==s.port && seen[i].kind==s.kind && (seen[i].apple || !s.apple)) return false;
     if(n>=Most) return false;
     seen[n++]=s;
     return true;
 }
 // The answer to a question for a name, in out (512 bytes). 0: none, it is not about the test page. Asked for another kind of address: there is none
+// The name in a question, if it is one of the test page's: how long it is with the 0 at its end, else 0. The page has more names than one. A name
+// server that has had the true answer before knows where captive.apple.com leads, and asks only for the last of those names: in a car whose SIM had
+// run out (2027-01-02) every question was for captive.g.aaplimg.com, none got an answer, and the phone never came. So: any name whose first part is
+// "captive", or begins with "captive-" as captive-cidr.origin-apple.com.akadns.net in between does. In a car without internet it leads nowhere else.
+static bool pages(const u8 *q,U k) {
+    const U i=12;
+    if(k<i+9 || q[i]<7 || q[i]>63 || (q[i]>7 && q[i+8]!='-')) return false;
+    for(U j=0;j<7;j++) { const u8 c=q[i+1+j]; if((c>='A' && c<='Z' ? c+32 : c)!=Page[1+j]) return false; }
+    return true;
+}
+// How long the name in a question is, with the 0 at its end; 0: there is none that can be read.
+// Every name gets the radio's address, not the page's names alone: which name reaches the radio is up to the module's name server, and a car has
+// shown three ways in one afternoon (2027-01-02): the page's last name; a server elsewhere asked for something else; and no question at all, the
+// phone going straight to an address of Apple's that it had kept (see site()). It lasts until the phone is with us, and an answer holds for 5 s.
+static U named(const u8 *q,U k) {
+    U i=12;
+    if(k<i+2 || !q[i]) return 0;                         // the root itself is asked for its name servers: that has no address
+    while(i<k && q[i]) { if(q[i]>63) return 0; i+=q[i]+1u; }
+    return i<k ? i+1-12 : 0;
+}
 static U answer(const u8 *q,U k,u8 *out,U ip) {
-    if(k<12+sizeof Page+4 || k>512 || q[2]&0xf8 || q[4] || q[5]!=1) return 0;
-    for(U i=0;i<sizeof Page;i++) { const u8 c=q[12+i]; if((c>='A' && c<='Z' ? c+32 : c)!=Page[i]) return 0; }
-    const U end=12+sizeof Page,kind=(U)q[end]<<8|q[end+1];
+    if(k>512 || k<12 || q[2]&0xf8 || q[4] || q[5]!=1) return 0;
+    const U size=named(q,k);
+    if(!size || k<12+size+4) return 0;
+    const U end=12+size,kind=(U)q[end]<<8|q[end+1];
     if(q[end+2] || q[end+3]!=1) return 0;
     memset(out,0,12);
     out[0]=q[0]; out[1]=q[1]; out[2]=(u8)(0x80|(q[2]&1)); out[3]=0x80; out[5]=1; out[7]=kind==1;
-    memcpy(out+12,q+12,sizeof Page+4);
+    memcpy(out+12,q+12,size+4);
     U o=end+4;
     if(kind==1) { const u8 a[16]={0xc0,12,0,1,0,1,0,0,0,5,0,4,(u8)(ip>>24),(u8)(ip>>16),(u8)(ip>>8),(u8)ip}; memcpy(out+o,a,16); o+=16; }      // for five seconds
     return o;
@@ -46,6 +67,7 @@ static const char Success[]="HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConte
     "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>\n";
 static volatile bool ready;                               // questions reach us, and the page is there
 static volatile U servedAt;                               // when a phone last got the page
+static volatile U lookedAt;                               // when somebody was last seen to look for Apple's page: its name asked for, the page asked for here or at an address of Apple's
 #ifndef TEST
 static volatile bool over,with;                           // with: the phone is with us, nothing is answered any more
 static struct { int (*startup)(WORD,void*); unsigned (*open)(int,int,int); int (*bind)(unsigned,const void*,int),(*listen)(unsigned,int); unsigned (*accept)(unsigned,void*,int*);
@@ -90,16 +112,28 @@ static void keep() {
     for(U i=0;i<extras;i++) if(extra[i].context) WriteFile(f,&extra[i].context,4,&k,0);
     CloseHandle(f);
 }
-static bool server(U ip) {
+static bool own(U ip,U port,int type) {
     for(U i=0;i<extras;i++) if(extra[i].ip==ip) return false;
     if(extras>=Names || !lever::card_ || (ip&lever::NetMask)==lever::Net) return false;
     U one=0,two=0;
     const U e=lever::api.address(traces::turned(ip),0xffffffffu,lever::card_,&one,&two);
-    if(e) ihu_log(L"[questions] the address of a name server, .%u, cannot be the radio's: %u",ip&255,e);
+    if(e) ihu_log(L"[questions] the address of a %s, .%u, cannot be the radio's: %u",type==1 ? L"test page" : L"name server",ip&255,e);
     extra[extras].ip=ip; extra[extras].context=e ? 0 : one;
-    ask(extra[extras].line,ip,53,2); extra[extras].line.done=e!=0;
+    ask(extra[extras].line,ip,port,type); extra[extras].line.done=e!=0;
     ++extras; keep();
     return !e;
+}
+static bool server(U ip) { return own(ip,53,2); }
+// A phone or the module's name server may have kept where Apple's page is from a day with internet: then nobody is asked for the name, the page is
+// asked for at that address, and it never comes (seen: port 80 to four such addresses, the page given 0 times). All of them are Apple's own, 17.x.x.x.
+// So such an address is the radio's too until the end, with the page at it; the phone tries again within seconds. Those seen stay known for the next
+// round, which begins with them.
+static U sites[Sites],sited;
+static bool site(U ip) {
+    if(ip>>24!=17) return false;
+    U i=0; while(i<sited && sites[i]!=ip) ++i;
+    if(i==sited) { if(sited<Sites) ++sited; for(U j=sited-1;j;j--) sites[j]=sites[j-1]; sites[0]=ip; }
+    return own(ip,80,1);
 }
 // a to m, as they are at root-servers.org
 static const u8 Roots[][4]={{198,41,0,4},{170,247,170,2},{192,33,4,12},{199,7,91,13},{192,203,230,10},{192,5,5,241},{192,112,36,4},{198,97,190,53},{192,36,148,17},{192,58,128,30},{193,0,14,129},{199,7,83,42},{202,12,27,33}};
@@ -126,7 +160,10 @@ static void name(U s) {
         const U o=answer(q,(U)k,a,lever::Ours);
         if(!o) { if(other++<3) ihu_log(L"[questions] a question for another name: no answer"); continue; }
         const int sent=api.to(s,a,(int)o,0,from,16);
-        if(asked++<8) ihu_log(L"[questions] the name of Apple's test page is asked for, kind %u: %u bytes, %d sent",(U)q[12+sizeof Page]<<8|q[13+sizeof Page],o,sent);
+        const U end=12+named(q,(U)k);
+        static U others;
+        if(pages(q,(U)k)) { lookedAt=GetTickCount()|1; if(asked++<8) ihu_log(L"[questions] the name of Apple's test page is asked for (%u letters: 19 is captive.apple.com, else where that leads), kind %u: %u bytes, %d sent",end-12,(U)q[end]<<8|q[end+1],o,sent); }
+        else if(others++<8) ihu_log(L"[questions] another name is asked for, kind %u: the radio's address for it too, %d sent",(U)q[end]<<8|q[end+1],sent);
     }
 }
 static void page(U s) {
@@ -142,7 +179,7 @@ static void page(U s) {
     }
     const bool asks=k>4 && !memcmp(b,"GET ",4);
     const int sent=asks ? api.send(c,Success,(int)sizeof Success-1,0) : 0;
-    if(sent==(int)sizeof Success-1) servedAt=GetTickCount()|1;
+    if(sent==(int)sizeof Success-1) lookedAt=servedAt=GetTickCount()|1;
     if(told++<8) ihu_log(L"[questions] the test page is asked for: %u bytes, %d sent",k,sent);
     Sleep(50);
     api.close(c);
@@ -154,11 +191,12 @@ static void once() {
     U n_=0,up=0; const U t=GetTickCount();
     for(auto &a:Roots) if(server((U)a[0]<<24|a[1]<<16|a[2]<<8|a[3])) ++n_;
     ihu_log(L"[questions] %u of 13 name servers are the radio's for now, after %u ms",n_,GetTickCount()-t);
+    { U k=0; for(U i=sited;i--;) if(own(sites[i],80,1)) ++k; if(sited) ihu_log(L"[questions] %u of %u addresses where the test page was asked for before are the radio's for now",k,sited); }
     while(ours()) {
         if(tryIt(raw,L"reading along")) { const DWORD on=1; DWORD got=0; if(api.io(raw.s,0x98000001u,&on,4,0,0,&got,0,0)) { ihu_log(L"[questions] reading along: refused, error %d",api.error()); shut(raw.s); } }
         tryIt(web,L"the test page"); tryIt(dns[0],L"questions for our address"); tryIt(dns[1],L"questions for the radio");
-        for(U i=0;i<extras;i++) if(tryIt(extra[i].line,0) && ++up==n_) ihu_log(L"[questions] the name servers' addresses: ready after %u ms",GetTickCount()-t);
-        if(!ready && web.s!=No && up==n_) ready=true;
+        for(U i=0;i<extras;i++) if(tryIt(extra[i].line,0) && extra[i].line.type==2 && ++up==n_) ihu_log(L"[questions] the name servers' addresses: ready after %u ms",GetTickCount()-t);
+        if(!ready && web.s!=No && up>=n_) ready=true;
         for(int most=64;raw.s!=No && most--;) {
             const int k=api.recv(raw.s,b,sizeof b,0);
             if(k<=0) break;
@@ -166,9 +204,11 @@ static void once() {
             const Seen q=seen[n-1];
             ihu_log(L"[questions] kind %u (6 TCP, 17 UDP), port %u, to %s .%u%s",(U)q.kind,(U)q.port,traces::kind(q.to),q.to&255,q.apple ? L": Apple's test of the internet" : L"");
             if(q.kind==17 && q.port==53 && server(q.to)) ihu_log(L"[questions] the address of a name server, .%u, is the radio's for now",q.to&255);
+            if(q.kind==6 && q.port==80 && q.to>>24==17) lookedAt=GetTickCount()|1;
+            if(q.kind==6 && q.port==80 && site(q.to)) ihu_log(L"[questions] the test page is looked for at an address of Apple's, .%u: it is the radio's for now",q.to&255);
         }
         for(Door &d:dns) if(d.s!=No) name(d.s);
-        for(U i=0;i<extras;i++) if(extra[i].line.s!=No) name(extra[i].line.s);
+        for(U i=0;i<extras;i++) if(extra[i].line.s!=No) { if(extra[i].line.type==1) page(extra[i].line.s); else name(extra[i].line.s); }
         if(web.s!=No) page(web.s);
         Sleep(10);
     }

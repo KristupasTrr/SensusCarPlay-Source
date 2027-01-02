@@ -85,9 +85,9 @@ static void phone() {
         while(texts.size()>=6) { const size_t k=texts[2]<<8|texts[3]; if(texts.size()<k) break; Bytes t(texts.begin(),texts.begin()+k); texts.erase(texts.begin(),texts.begin()+k); answer(t); }
     }
 }
-static unsigned after=1,noWay=0,moved=0; static bool have=true; static unsigned go(int s,int r=0,int f=0) {
+static unsigned after=1,noWay=0,moved=0,looks=0; static bool have=true; static unsigned go(int s,int r=0,int f=0) {
     using namespace blue; story=s; refuse=r; fails=f; visits=0; stage=0; line=false; best=code=0; starts=0; channels.clear(); memset(&net,0,sizeof net); net.port=52100; strcpy(net.id,"id-1"); strcpy(net.mac,"02:03"); net.ip=places::ours; places::look(); net.ips=noWay ? 0 : places::way; net.all=places::all; in=out=lost=0; up=open_=false; got.clear(); records=0; asked.clear();
-    const unsigned began=clock_; unsigned told=0; run([&]{ return s==5 && clock_-began>2000; },[&]{ ++told; if(noWay && clock_-began>noWay) net.ips=places::way; if(moved && clock_-began>moved) net.all=77; },[&]{ if(have && !net.name[0]) { strcpy(net.name,"My Car"); strcpy(net.key,"secret-key"); } return have && clock_-began>9000; },[&]{ static unsigned at; if(starts<after) { at=0; return 0; } if(!at) at=clock_; return clock_-at<5000 ? 2 : 1; }); assert(told && !started && !users && !services && !up); return clock_-began;
+    const unsigned began=clock_; unsigned told=0; run([&]{ return s==5 && clock_-began>2000; },[&]{ ++told; if(noWay && clock_-began>noWay) net.ips=places::way; if(moved && clock_-began>moved) net.all=77; if(looks && clock_-began>looks && blue::hint<began) blue::hint=clock_|1; },[&]{ if(have && !net.name[0]) { strcpy(net.name,"My Car"); strcpy(net.key,"secret-key"); } return have && clock_-began>9000; },[&]{ static unsigned at; if(starts<after) { at=0; return 0; } if(!at) at=clock_; return clock_-at<5000 ? 2 : 1; }); assert(told && !started && !users && !services && !up); return clock_-began;
 }
 static std::string part(std::initializer_list<int> v) { std::string s; for(int i:v) s+=(char)i; return s; }
 static bool holds(const Bytes &b,const std::string &s) { return std::string(b.begin(),b.end()).find(s)!=std::string::npos; }
@@ -105,7 +105,10 @@ int main() {
     go(6); assert(best==Started && starts==1);            // it does not offer CarPlay: it is told all the same
     after=3; t=go(1); assert(starts==3 && channels==(Bytes{6}) && t>150000);
     after=99; noWay=60000; t=go(1); assert(starts==9 && channels[0]==6); noWay=1u<<30; t=go(1); assert(best==Told && !starts && t>=Limit); noWay=0;      // the way comes later, or never
-    after=2; moved=20000; const unsigned still=go(1); moved=0; t=go(1); assert(starts==2 && still<t); after=1;     // another address: told at once, not at the next try after=99; t=go(1); assert(best==Started && starts==9 && t>=Limit); after=1;
+    after=2; moved=20000; const unsigned still=go(1); moved=0; t=go(1); assert(starts==2 && still<t);
+    // The phone is seen to look for the internet after it was told: told again a moment later, not at the next try 30 s on. Seen before it was told: that does not count
+    { looks=20000; const unsigned soon=go(1); looks=0; assert(starts==2 && soon<t && soon+5000>still && said.find("the phone has looked for the internet since it was told")!=said.npos); blue::hint=clock_|1; const unsigned plain=go(1); assert(starts==2 && plain>soon+5000); }
+    after=1;     // another address: told at once, not at the next try after=99; t=go(1); assert(best==Started && starts==9 && t>=Limit); after=1;
     have=false; t=go(1); assert(best==Wanted && t>=Limit && channels.empty()); have=true;      // no hotspot
     for(unsigned l:{667u,255u,127u,30u}) for(unsigned r:{1u<<30,150u,31u}) { largest=l; room=r; go(1); assert(best==Started && starts==1 && holds(startText,"950.7.1")); } largest=2000; room=1u<<30;     // small frames, a line that is full
     go(1,1); assert(best==Started && got[1]==0x1d01 && said.find("refuses way 0, fields 1000000")!=said.npos);     // the second way
