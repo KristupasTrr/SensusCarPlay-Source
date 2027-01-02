@@ -33,7 +33,8 @@ int wsprintfW(wchar_t *o,const wchar_t *f,...) { std::wstring s(f); for(size_t i
 HANDLE CreateThread(void*,DWORD,DWORD(*)(void*),void*,DWORD,DWORD*) { return 0; } HANDLE LoadLibraryW(const wchar_t*) { return 0; } void *GetProcAddressW(HANDLE,const wchar_t*) { return 0; }
 HANDLE CreateFileW(const wchar_t*,DWORD access,DWORD,void*,DWORD,DWORD,HANDLE) { return access==GENERIC_READ ? (HANDLE)8 : INVALID_HANDLE_VALUE; } BOOL CloseHandle(HANDLE) { return 1; } BOOL FlushFileBuffers(HANDLE) { return 1; }
 static const char *kept=getenv("ROUTE") ? "AACAFABCAABB" : "ACACDBAABCA";
-BOOL ReadFile(HANDLE,void *p,DWORD n,DWORD *got,void*) { *got=(DWORD)strlen(kept); if(*got>n) *got=n; memcpy(p,kept,*got); return 1; } BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*) { return 0; }
+// With ROUTE the third look finds nothing chosen yet, the next one all of it: what was chosen between two questions of the phone
+BOOL ReadFile(HANDLE,void *p,DWORD n,DWORD *got,void*) { static int looks; const char *is=getenv("ROUTE") && ++looks==3 ? "AABAFAAAAAAA" : kept; *got=(DWORD)strlen(is); if(*got>n) *got=n; memcpy(p,is,*got); return 1; } BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*) { return 0; }
 int main(int,char **a) {
     const bool chosen=getenv("CHOSEN")!=0;
     if(chosen || getenv("ROUTE")) cluster::home=L"";

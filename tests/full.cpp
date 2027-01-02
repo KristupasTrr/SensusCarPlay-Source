@@ -26,5 +26,10 @@ int main() {
         only::Away a; assert(!a.look(true,at) && !a.look(false,at+100) && !a.look(false,at+9000) && !a.look(true,at+9500));
         assert(!a.look(false,at+10000) && !a.look(false,at+19000) && a.look(false,at+20100) && a.look(false,at+30000) && !a.look(true,at+31000));
     }
+    // A phone that stays is new once, however often it is looked at: twice in the same millisecond, too, and where the clock begins anew
+    for(unsigned at:{1000u,1001u,0xfffffe00u}) {
+        only::Coming c; unsigned n=0; for(unsigned t=0;t<60000;t++) { n+=c.look(true,at+t); n+=c.look(true,at+t); }
+        assert(n==1 && !c.look(false,at+60100) && !c.look(true,at+69000) && !c.look(false,at+70000) && c.look(true,at+80000) && !c.look(true,at+80000));
+    }
     puts("OK");
 }

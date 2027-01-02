@@ -103,6 +103,9 @@ int main() {
       chosen=clock_|1; run(9000,1); assert(read_==4 && opened==1 && !began); run(2000,0); door=clock_|1; run(2500,0); assert(read_==4 && opened==2); run(5000,1); opened=0;
       // "Start with the car", and the phone comes: without a window ours is opened, one that is there is left alone. It does not come: that is told
       opens=0; missing=0; run(9000,1); arrived=1; run(5000,1); assert(!arrived && !opened && full==2); run(3000,0); shared::area->allowed=0; arrived=1; run(500,0); assert(opened==1 && !shared::area->allowed); run(3000,1); assert(!began && !chosen && !missing); run(3000,0); arrived=1; opened=0; run(30000,0); assert(opened==2 && missing && !began && read_==4); missing=0; opened=0; run(3000,1);
+      // Another app was opened in place of ours: a phone that comes does not bring ours over it; what is chosen by hand still does
+      { static bool other; taken=&other; other=true; run(3000,0); arrived=1; run(30000,0); assert(!arrived && !opened && !began && !missing); const int was=read_; chosen=clock_|1; run(9000,0); assert(opened>=1); run(3000,1); assert(!began); read_=was;
+        other=false; opened=0; run(3000,0); arrived=1; run(500,0); assert(opened==1); run(3000,1); assert(!began); opened=0; missing=0; }
       // The driver had left it, and it sleeps: the tiles are read anew all the same, and it is known that ours runs. Ended meanwhile: it does not
       { const int was=read_; run(5000,1); run(4000,2); chosen=clock_|1; run(9000,2); assert(read_==was+1 && full==3 && sleeps && !opened && !closed && !began && !chosen); chosen=clock_|1; run(3000,0); assert(read_==was+2 && !sleeps); run(3000,1); assert(!began); read_=was; full=2; opened=0; }
       // It was seen for long enough: the driver may leave it

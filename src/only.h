@@ -15,4 +15,15 @@ struct Away {
         return at && (int)(now-at)>=(int)Break;
     }
 };
+// True once when the phone has come, and not only after a short break. Two looks may fall into the same millisecond, and at|1 lies one
+// ahead of it: counted without a sign that was "long ago", and a phone that had been there all the time came anew, again and again.
+struct Coming {
+    unsigned at=0;
+    bool look(bool with,unsigned now) {
+        if(!with) return false;
+        const bool fresh=!at || (int)(now-at)>(int)Break;
+        at=now|1;
+        return fresh;
+    }
+};
 }

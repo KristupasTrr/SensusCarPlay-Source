@@ -809,6 +809,7 @@ bool Line::session(const Request &r) {
         return list(r,out);
     }
     endSession();
+    cluster::read();                                      // on the cable the phone asks what we are only after this, and below it is settled whether it tells its route
     owner=this; ++status->session; heard=GetTickCount();
     const Ref offered=p.get(root,"features");
     bool second=false;

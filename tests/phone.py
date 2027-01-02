@@ -218,6 +218,8 @@ try:
     car = pair(l); verify(l, car, stranger=True); l.s.close()
     # A second visit: paired already, everything on one line.
     l = Line(port); info = l.ask('GET', '/info', {'qualifier': ['txtAirPlay']}); auth(l); z = verify(l, car); info2 = l.ask('GET', '/info'); assert info == info2
+    # Chosen after the last question, and on the cable the phone asks only after it has begun: see host.cpp
+    if os.environ.get('ROUTE'): assert l.ask('GET', '/info') != info
     d = {x['type']: x for x in info['displays']}
     tile = bool(os.environ.get('LIVE_TILE'))
     for which, live in ((110, tile), (111, False)):
