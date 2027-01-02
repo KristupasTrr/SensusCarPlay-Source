@@ -117,6 +117,10 @@ static void lentTest() {
       area->source=0x1015d; open(0,1,44100,2); feed(0,400,400,10000); area->source=0x10211; feed(0,300,400,10000); assert(area->taken==told4+2 && area->regain==back4+1); end();
       // The radio reads its tiles anew and starts itself: asked back, and it does not listen: then it is left the sound
       area->source=0x1015d; area->opened=area->reloaded=GetTickCount()|1; open(0,1,44100,2); feed(0,400,400,10000); area->source=0x10211; feed(0,300,400,10000); assert(area->taken==told4+2 && area->regain==back4+2); feed(0,5000,400,10000); assert(area->taken==told4+3 && area->regain==back4+2); end(); area->opened=area->reloaded=area->moved=0; said_();
+      // The app was ended and started anew while the music went on, and the source is the app's: asked back at once. Long after the start, or with the radio as the source: not
+      { const unsigned back5=area->regain,was=voice::born; voice::born=GetTickCount()|1; area->source=0x10292; open(0,1,44100,2); feed(0,300,400,10000); assert(area->regain==back5+1); area->source=0x1015d; feed(0,300,400,10000); end();
+        voice::born=(GetTickCount()-40000)|1; area->source=0x10292; open(0,1,44100,2); feed(0,300,400,10000); assert(area->regain==back5+1); end();
+        voice::born=GetTickCount()|1; area->source=0x10211; open(0,1,44100,2); feed(0,300,400,10000); assert(area->regain==back5+1); end(); voice::born=was; said_(); }
       area->routed=0; area->asked=0; grant=false; refused=true; area->source=0x10204; }
     // An output that takes nothing: the other one
     stall=1; const int zero=named_[0]; open(0,1,44100,2); feed(0,2300,400,10000); a=mark(); feed(0,400,400,10000); v=since(a); assert(named_[0]>zero && power(v,400,0)>7000); end(); stall=-1; { std::lock_guard<std::mutex> l(::m); lentTo="1:12 0:12 1:11 0:11 "; }
