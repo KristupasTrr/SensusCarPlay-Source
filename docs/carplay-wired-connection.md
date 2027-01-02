@@ -6,7 +6,9 @@ These are reference notes on how the **factory** Sensus CarPlay receiver discove
 
 The discovery/connection core lives in `DipoClient.dll`, which is the Apple AccessorySDK-derived AirPlay/CarPlay receiver (the binary carries `..\CommunicationPlugin\Sources\AirPlayReceiverServer.c` and related paths).
 
-A useful result for multi-build support: **`DipoClient.dll` is byte-for-byte identical across DiPO builds.** Comparing the `4971fd1f` reference against the `0f5d5c05` binaries (shared by @zengchao0215 in #30), `DipoClient.dll` has the same SHA-256 on both. `DiPO.exe` itself differs between those builds, but only in a small (~512-byte) version/patch region — its CarPlay-relevant strings (`notifyRouteGuideStatus`, `notifyInfoSourceInterrupt`, the `NIPod*` symbols) are identical. So the **CarPlay connection behaviour does not change between builds**; what varies is the `DiPO.exe` image that a checksum-based gate (`quiet.h`) keys on. Adding a new build to that gate is therefore low-risk from a CarPlay-behaviour standpoint — it does not imply a different receiver path.
+A useful result for multi-build support: **`DipoClient.dll` is byte-for-byte identical across the 2019-generation DiPO builds examined here.** Comparing the `4971fd1f` reference against the `0f5d5c05` binaries (shared by @zengchao0215 in #30), `DipoClient.dll` has the same SHA-256 on both. `DiPO.exe` itself differs between those builds, but only in a small (~512-byte) version/patch region — its CarPlay-relevant strings (`notifyRouteGuideStatus`, `notifyInfoSourceInterrupt`, the `NIPod*` symbols) are identical. So across these builds the **CarPlay connection behaviour does not change**; what varies is the `DiPO.exe` image that a checksum-based gate (`quiet.h`) keys on. Adding another 2019-generation build to that gate is therefore low-risk from a CarPlay-behaviour standpoint.
+
+**Scope caveat — earlier factory generations differ.** This identity holds only within the 2019 generation. Based on a binary comparison @lucablight2-star contributed (#67), an earlier factory build (`F64A267D`, `DipoClient.dll` dated 2017-09-13) is a **different generation**: it lacks the outbound control-client discovery path documented below — no `_carplay-ctrl._tcp` browse, `_CarPlayControllerCopyBestService`, `_CarPlayControlClientConnect` or `_AsyncConnection_StartSRVQuery` — and imports a smaller DNS-SD set (no `DNSServiceBrowse` / `DNSServiceCreateConnection`). So the pipeline below describes the **2019-generation receiver**; pre-2019 builds may initiate the connection differently, and the low-risk statement above does not extend to them.
 
 ## The discovery / connection pipeline
 
@@ -36,7 +38,7 @@ A `NoSuchRecord` on the SRV/address step means the instance was browsable but it
 
 ## What this does not cover
 
-These notes describe the factory receiver's structure, not why any particular phone/car session succeeds or fails — that depends on runtime record publication and link state, which static analysis of the binary cannot show. Connection-reliability observations from real sessions are tracked in the relevant issues, not here.
+These notes describe the factory receiver's structure, not why any particular phone/car session succeeds or fails — that depends on runtime record publication and link state, which static analysis of the binary cannot show. Connection-reliability observations from real sessions are tracked in the relevant issues, not here. These notes also reflect the **2019-generation** factory receiver; an earlier generation (`F64A267D`, 2017) is known to differ — see the Scope caveat above.
 
 ---
 *Static analysis only. No vehicle files, keys, or personal data. Binaries referenced were compared locally and are not redistributed.*
