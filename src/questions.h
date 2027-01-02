@@ -23,21 +23,33 @@ static bool take(const u8 *p,U k) {
     Seen s={to,0,p[9],false};
     if(s.kind==6 || s.kind==17) s.port=(WORD)(p[head+2]<<8|p[head+3]);
     ++packets;
-    if(s.kind==17 && s.port==53) { ++names; s.apple=holds(p+head+8,k-head-8,(const char*)Page,18); }
+    if(s.kind==17 && s.port==53) { ++names; s.apple=holds(p+head+8,k-head-8,(const char*)Page,8) || holds(p+head+8,k-head-8,"\14captive-",9); }
     for(U i=0;i<n;i++) if(seen[i].to==to && seen[i].port==s.port && seen[i].kind==s.kind && (seen[i].apple || !s.apple)) return false;
     if(n>=Most) return false;
     seen[n++]=s;
     return true;
 }
 // The answer to a question for a name, in out (512 bytes). 0: none, it is not about the test page. Asked for another kind of address: there is none
+// The name in a question, if it is one of the test page's: how long it is with the 0 at its end, else 0. The page has more names than one. A name
+// server that has had the true answer before knows where captive.apple.com leads, and asks only for the last of those names: in a car whose SIM had
+// run out (2027-01-02) every question was for captive.g.aaplimg.com, none got an answer, and the phone never came. So: any name whose first part is
+// "captive", or begins with "captive-" as captive-cidr.origin-apple.com.akadns.net in between does. In a car without internet it leads nowhere else.
+static U named(const u8 *q,U k) {
+    U i=12;
+    if(k<i+9 || q[i]<7 || q[i]>63 || (q[i]>7 && q[i+8]!='-')) return 0;
+    for(U j=0;j<7;j++) { const u8 c=q[i+1+j]; if((c>='A' && c<='Z' ? c+32 : c)!=Page[1+j]) return 0; }
+    while(i<k && q[i]) { if(q[i]>63) return 0; i+=q[i]+1u; }
+    return i<k ? i+1-12 : 0;
+}
 static U answer(const u8 *q,U k,u8 *out,U ip) {
-    if(k<12+sizeof Page+4 || k>512 || q[2]&0xf8 || q[4] || q[5]!=1) return 0;
-    for(U i=0;i<sizeof Page;i++) { const u8 c=q[12+i]; if((c>='A' && c<='Z' ? c+32 : c)!=Page[i]) return 0; }
-    const U end=12+sizeof Page,kind=(U)q[end]<<8|q[end+1];
+    if(k>512 || k<12 || q[2]&0xf8 || q[4] || q[5]!=1) return 0;
+    const U size=named(q,k);
+    if(!size || k<12+size+4) return 0;
+    const U end=12+size,kind=(U)q[end]<<8|q[end+1];
     if(q[end+2] || q[end+3]!=1) return 0;
     memset(out,0,12);
     out[0]=q[0]; out[1]=q[1]; out[2]=(u8)(0x80|(q[2]&1)); out[3]=0x80; out[5]=1; out[7]=kind==1;
-    memcpy(out+12,q+12,sizeof Page+4);
+    memcpy(out+12,q+12,size+4);
     U o=end+4;
     if(kind==1) { const u8 a[16]={0xc0,12,0,1,0,1,0,0,0,5,0,4,(u8)(ip>>24),(u8)(ip>>16),(u8)(ip>>8),(u8)ip}; memcpy(out+o,a,16); o+=16; }      // for five seconds
     return o;
@@ -126,7 +138,8 @@ static void name(U s) {
         const U o=answer(q,(U)k,a,lever::Ours);
         if(!o) { if(other++<3) ihu_log(L"[questions] a question for another name: no answer"); continue; }
         const int sent=api.to(s,a,(int)o,0,from,16);
-        if(asked++<8) ihu_log(L"[questions] the name of Apple's test page is asked for, kind %u: %u bytes, %d sent",(U)q[12+sizeof Page]<<8|q[13+sizeof Page],o,sent);
+        const U end=12+named(q,(U)k);
+        if(asked++<8) ihu_log(L"[questions] the name of Apple's test page is asked for (%u letters: 19 is captive.apple.com, else where that leads), kind %u: %u bytes, %d sent",end-12,(U)q[end]<<8|q[end+1],o,sent);
     }
 }
 static void page(U s) {

@@ -57,6 +57,12 @@ int main() {
     std::thread t([]{ questions::run(0); }); usleep(100000); assert(!opened);                // nothing before the way is open
     lever::state=lever::Set;
     std::string r=ask(inner,apple); assert(r.size()==51 && r.substr(47)==std::string("\12\115\67\1",4)); assert(ask(lever::Ours,std::string("\3www\5apple\3com",14)).empty());        // to the radio itself
+    // Where the true name leads: a name server that has had the real answer before asks for that one alone, as the car's did
+    { const std::string last("\7captive\1g\7aaplimg\3com",22),shout("\7CAPTIVE\1G\7AaplImg\3com",22),between("\14captive-cidr\14origin-apple\3com\6akadns\3net",41);
+      r=ask(inner,last); assert(r.size()==55 && r.substr(51)==std::string("\12\115\67\1",4) && r.substr(12,22)==last);
+      r=ask(inner,shout); assert(r.size()==55 && r.substr(12,22)==shout);
+      r=ask(inner,between); assert(r.size()==74 && r.substr(70)==std::string("\12\115\67\1",4));
+      assert(ask(inner,std::string("\10captives\5apple\3com",19)).empty() && ask(inner,std::string("\6captiv\5apple\3com",17)).empty() && ask(inner,std::string("\3www\7captive\3com",16)).empty()); }
     r=ask(198u<<24|41<<16|4,apple); assert(r.size()==51); r=ask(202u<<24|12<<16|27<<8|33,apple); assert(r.size()==51);      // to one at the root of the internet
     std::string p(28,'\0'); p[0]=0x45; p[9]=17; p[16]=p[17]=p[18]=p[19]=9; p[23]=53; p+=std::string(12,'x')+apple+std::string(1,'\0'); { std::lock_guard<std::mutex> l(m); wire=p; }
     r=ask(server,apple); assert(r.size()==51); assert(added.size()==14 && added[0]==0x040029c6 && added[13]==0x09090909 && on && disk.size()==56);       // to a server elsewhere
