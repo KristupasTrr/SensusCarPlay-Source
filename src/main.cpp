@@ -319,7 +319,7 @@ public:
   bool held() const { return only::held(mapOnly,shared::area ? shared::area->allowed : 0); }
   void tellOnly() { const int now=held(); if(now!=heldTold) { heldTold=now; set("held",now); } }
   void allow(bool yes) { if(shared::area) shared::area->allowed=yes; tellOnly(); }
-  void showMap() { static const char *const names[]={"mapView","mapSide","mapEta","mapSize","mapZoom","mapSong"}; for(unsigned i=0;i<cluster::Count;i++) set(names[i],(int)cluster::now[i]); }
+  void showMap() { static const char *const names[]={"mapView","mapSide","mapEta","mapSize","mapZoom","mapSong",0,0,"mapPlace","mapText","mapLanes","wheelSide"}; for(unsigned i=0;i<cluster::Count;i++) if(names[i]) set(names[i],(int)cluster::now[i]); }
   void showLibraries() { set("libraryDone",(int)libraries::done); set("libraryCount",(int)libraries::count); set("libraryKept",(int)libraries::kept); set("libraryCopying",(int)libraries::copying); set("libraries",(int)libraries::state); }
   void onProbe(int what) {
     if(what>=action::Touch) {
@@ -365,7 +365,8 @@ public:
     if(what>=action::DriverDisplay) {
       // What the driver display shows (cluster.h): 16 codes for each setting, starting with View
       const unsigned k=(what-action::DriverDisplay)>>4,v=what&15;
-      ihu_log(L"[host] driver display, setting %u: %u, %s",k,v,cluster::set(k,v) ? L"kept" : L"NOT kept");
+      ihu_log(L"[host] setting %u: %u, %s",k,v,cluster::set(k,v) ? L"kept" : L"NOT kept");
+      if(shared::area) __atomic_add_fetch(&shared::area->chosen,1u,__ATOMIC_RELEASE);
       showMap();
       return;
     }

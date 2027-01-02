@@ -43,7 +43,6 @@ enum : unsigned { Named=5, Label=0x34, Own=0xc, Often=50 };
 static volatile int shown,named;                          // shown: the phone is with us; named: the number is ours
 static volatile unsigned turn;                            // goes up with each change: tiles.h then has the HMI ask anew
 static volatile unsigned titles;                          // goes up with each title for the driver display (title.h)
-static volatile bool calm;                                // the song stands under the map all the time: the radio's own notice of a new one is not to come (tiles.h)
 static volatile bool silent;                              // the driver wants no songs on the driver display (cluster.h, Silent)
 static void (*also)();                                    // title.h: it looks into the same program
 static DWORD labelAt;

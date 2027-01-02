@@ -144,13 +144,13 @@ static int work(bool byRadio) {
       DeleteFileW(file); }
     ihu_log_to_file(file);
     begun=GetTickCount();
-    ihu_log(L"[receiver] SensusCarPlay 1.0.21-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
+    ihu_log(L"[receiver] SensusCarPlay 1.0.22-beta%s, %u s after the radio",byRadio ? L", started by the radio" : L"",begun/1000);
     static const wchar_t *const reports[]={L"odbiornik.txt",L"odbiornik-1.txt",L"odbiornik-2.txt",L"odbiornik-3.txt"};
     live::begin(base,reports,4,0);
     source::repair(base);                                 // a wireless test cut short may have left the car's internet switched; put it back
     if(byRadio) ihu_log(L"[service] %u words, %s; its window was seen to open before: %u",(unsigned)service::argc,service::state==1 ? L"reported to the radio" : service::state ? L"NOT reported" : L"the radio's Qt does not come back",(unsigned)boot::proof);
     const bool old=boot::update();
-    unsigned looked=begun,nowAt=0; only::Away away;
+    unsigned looked=begun; only::Away away; only::Coming coming;
     status.magic=Magic; status.run=begun; status.step=StepStart;
     if(!shared::open()) status.problem=5;
     else { shared::clear(); shared::hush(); shared::area->stop=shared::area->wantMain=shared::area->calls=shared::area->source=shared::area->routed=shared::area->asked=shared::area->opened=shared::area->reloaded=shared::area->allowed=0; shared::area->status=status; sock::four=shared::area->air.on!=0; }
@@ -166,7 +166,7 @@ static int work(bool byRadio) {
     }
     plane::begin(base);
     release::begin(base);
-    fourth::begin(base); reopen::opens=fourth::opened; reopen::reload=fourth::reload; present::fourthTile=fourth::step; present::mediaTile=&fourth::media; present::ourNumber=&fourth::mine; present::list=[](bool here,unsigned window,bool seen) { field::step(); choice::step(here,window,seen); }; wheel::also=choice::listen; choice::begin(base); title::begin(base); quiet::also=title::step;
+    fourth::begin(base); reopen::opens=fourth::opened; reopen::reload=fourth::reload; reopen::taken=&fourth::taken; present::fourthTile=fourth::step; present::mediaTile=&fourth::media; present::ourNumber=&fourth::mine; present::list=[](bool here,unsigned window,bool seen) { field::step(); choice::step(here,window,seen); }; wheel::also=choice::listen; choice::begin(base); title::begin(base); quiet::also=title::step;
     HANDLE thread[4]={};
     if(!status.problem) {
         const u8 *at=0;
@@ -175,7 +175,7 @@ static int work(bool byRadio) {
         for(int i=0;i<20 && e && !wall::engine && early() && !shared::area->stop;i++) { ihu_log(L"[receiver] the firewall is not there yet: %x",e); Sleep(3000); e=openWall(); }
         status.wall=e ? e : 1;
         night::prime(base);
-        cluster::home=base; quiet::silent=cluster::one(cluster::Song)==cluster::Silent; quiet::calm=cluster::one(cluster::Song)==1;
+        cluster::home=base; quiet::silent=cluster::one(cluster::Song)==cluster::Silent;
         session::begin(status,boot::there(boot::in(base,L"tile-video")));
         hw::source={mapOver,mapPaused,mapPeek,mapPop,mapWant};
         finder::status=&status; finder::door=session::port[session::Control];
@@ -206,7 +206,7 @@ static int work(bool byRadio) {
             quiet::wanted=joined || status.now; quiet::shown=status.now; quiet::here=finder::stage || joined || status.now;
             present::wanted=status.now; present::source=(quiet::source&255)==route::CarPlay; present::music=shared::area->sound[0].on && shared::area->sound[0].kind==1;
             // The phone has come, and not only after a short break: with "Start with the car" the app is opened, if it is not.
-            if(status.now) { if((!nowAt || t-nowAt>10000) && boot::wanted(base)) reopen::arrived=1; nowAt=t|1; }
+            if(coming.look(status.now,t) && boot::wanted(base)) reopen::arrived=1;
             if(away.look(status.now,t)) shared::area->allowed=0;
             if(session::letGo) { session::letGo=0; release::asked=1; }
             if(session::carWanted) { session::carWanted=0; home::asked=1; }

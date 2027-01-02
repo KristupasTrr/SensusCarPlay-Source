@@ -17,6 +17,7 @@ clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/route.cpp -o "$T/route" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/wheel.cpp -o "$T/wheel" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/bluetooth.cpp -o "$T/bluetooth" & ids+=($!)
+clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/guide.cpp -o "$T/guide" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/fourth.cpp -o "$T/fourth" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/choice.cpp -o "$T/choice" & ids+=($!)
 clang++ -std=c++17 -O1 -g -w -fsanitize=address,undefined -fno-sanitize=function -Itests/fake tests/home.cpp -o "$T/home" & ids+=($!)
@@ -28,5 +29,4 @@ clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefine
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/night.cpp -o "$T/night" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/full.cpp -o "$T/full" & ids+=($!)
 clang++ -std=c++17 -O1 -g -Wall -Wno-unused-function -fsanitize=address,undefined -Itests/fake tests/live.cpp -o "$T/live" & ids+=($!)
-clang++ -std=c++17 -O1 -g -Wall -fsanitize=address,undefined tests/thumb.cpp -o "$T/thumb" & ids+=($!)
 for i in "${ids[@]}"; do wait "$i"; done

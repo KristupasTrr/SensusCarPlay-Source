@@ -34,6 +34,11 @@ var MapEta = DriverDisplay + 2*16;
 var MapSize = DriverDisplay + 3*16;
 var MapZoom = DriverDisplay + 4*16;
 var Song = DriverDisplay + 5*16;
+var MapPlace = DriverDisplay + 8*16;
+var TextSize = DriverDisplay + 9*16;
+var Lanes = DriverDisplay + 10*16;
+// Kept with them, as the phone is told it at the same moment (General)
+var WheelSide = DriverDisplay + 11*16;
 
 // The low 24 bits carry one finger report.
 var Touch = 0x1000000;
