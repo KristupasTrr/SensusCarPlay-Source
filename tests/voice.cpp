@@ -23,7 +23,8 @@ static bool separate;
 static std::atomic<bool> holdNotice;
 static std::vector<short> guidance;
 static std::vector<short> heard; static std::atomic<int> queued; static std::mutex hm;
-static std::atomic<int> named_[4],stall{-1},opened_{-1}; static std::atomic<bool> broken{false}; static int p_open(HANDLE *h,unsigned d,const Format *f,DWORD,DWORD,DWORD) { if(broken) return 4; opened_=(int)d; if(d<4) { ++named_[d]; if(d==2 ? f->channels!=1 || f->rate!=24000 : f->rate!=48000) return 1; *h=separate && d==3 ? (HANDLE)6 : (HANDLE)5; return 0; } assert(f->channels==2 && f->bytes==f->rate*4); ++opens[d-10]; if(f->rate!=48000) return 1; *h=(HANDLE)3; return 0; }
+static bool restartAfterStop;
+static std::atomic<int> named_[4],stall{-1},opened_{-1}; static std::atomic<bool> broken{false}; static int p_open(HANDLE *h,unsigned d,const Format *f,DWORD,DWORD,DWORD) { if(broken) return 4; opened_=(int)d; if(d<4) { ++named_[d]; if(d==2 ? f->channels!=1 || f->rate!=24000 : f->rate!=(restartAfterStop ? 44100 : 48000)) return 1; *h=separate && d==3 ? (HANDLE)6 : (HANDLE)5; return 0; } assert(f->channels==2 && f->bytes==f->rate*4); ++opens[d-10]; if(f->rate!=48000) return 1; *h=(HANDLE)3; return 0; }
 // The media output of the car takes only buffers at a multiple of four. More is asked for here, or it could be so by chance
 static int p_ok(HANDLE,Header *h,unsigned) { return (size_t)h->data&63 ? 11 : 0; } static int p_ok1(HANDLE) { return 0; }
 static std::vector<Header*> line,secondLine,held;
@@ -31,14 +32,19 @@ static void playQueue(std::vector<Header*> &q,std::vector<short> &audio) {
     for(;;) {
         Header *h=0;
         { std::lock_guard<std::mutex> l(hm); if(!q.empty()) { h=q[0]; q.erase(q.begin()); audio.insert(audio.end(),(short*)h->data,(short*)(h->data+h->length)); } }
-        Sleep(h && h->length==960 ? 20 : 10);
+        Sleep(h && h->length==960 ? 20 : restartAfterStop ? 11 : 10);
         if(h) __atomic_fetch_or(&h->flags,Done,__ATOMIC_RELEASE);
     }
 }
 static void player() { playQueue(line,heard); }
 static int p_write(HANDLE device,Header *h,unsigned) {
     std::lock_guard<std::mutex> l(hm);
-    if(stall>=0 && (separate ? (device==(HANDLE)6 ? 3 : 0) : opened_.load())==stall) held.push_back(h);
+    // Stop when only the interpolation frame is left. The last submitted
+    // buffer stays with the driver while the other buffers drain.
+    if(restartAfterStop && opened_==0 && waiting(0)==1) {
+        area->sound[0].on=0;
+        held.push_back(h);
+    } else if(stall>=0 && (separate ? (device==(HANDLE)6 ? 3 : 0) : opened_.load())==stall) held.push_back(h);
     else (device==(HANDLE)6 ? secondLine : line).push_back(h);
     return 0;
 }
@@ -142,6 +148,7 @@ static void cleanupTest() {
     assert(!outputFor(900));
     fwprintf(stdout,L"Audio output cleanup: OK\n");
 }
+static void checkStereo(unsigned rate);
 static void mediaCleanupTest() {
     radio=true; lent::looked=false; area->routed=1; area->source=0x1015d;
     failMediaCleanup=true; stall=0;
@@ -159,10 +166,38 @@ static void mediaCleanupTest() {
     assert(named_[0]==previous && opened_==1);           // failed device is never reopened
     area->sound[0].on=0; Sleep(1300);
 
-    // Send different left and right samples at the mock's native rate. The
-    // 400 Hz power check above would also pass with a silent right channel.
+    checkStereo(48000);
+    assert(named_[0]==previous && opened_==1);
+    fwprintf(stdout,L"Media cleanup fallback: OK\n"); fflush(stdout); _Exit(0);
+}
+// A new stream should play on the other output even if the previous one
+// ended before cleanup failed. Do not start the other output during the pause.
+static void mediaRestartTest() {
+    radio=true; lent::looked=false; area->routed=1; area->source=0x1015d;
+    failMediaCleanup=true;
+    open(0,1,44100,2);
+    auto &s=area->sound[0];
+    unsigned in=s.in;
+    for(unsigned i=0;i<2*(10*Frames+1);++i) s.data[in++%Sound::Size]=(short)(i+1);
+    __atomic_store_n(&s.in,in,__ATOMIC_RELEASE);
+    for(int i=0;i<100 && !mediaCleanupFailed;i++) Sleep(20);
+    assert(mediaCleanupFailed && !s.on);
+    const size_t paused=mark();
+    Sleep(900);
+    assert(paused>0 && mark()==paused);
+    assert(named_[0]==1 && !named_[1] && !asks && !area->borrowed);
+    checkStereo(44100);
+    assert(named_[0]==1 && named_[1]==1 && opened_==1);
+    { std::lock_guard<std::mutex> l(hm);
+      assert(held.size()==1 && failedHeader==held.front());
+      assert(std::equal(failedSamples.begin(),failedSamples.end(),(short*)failedHeader->data)); }
+    fwprintf(stdout,L"Media restart after stop: OK\n"); fflush(stdout); _Exit(0);
+}
+// Different left and right samples at the mock's native rate. The 400 Hz
+// power check alone would also pass with a silent right channel.
+static void checkStereo(unsigned rate) {
     const size_t start=mark();
-    open(0,1,48000,2);
+    open(0,1,rate,2);
     auto &s=area->sound[0];
     std::vector<short> stereo;
     for(int i=0;i<4800;i++) {
@@ -182,15 +217,15 @@ static void mediaCleanupTest() {
         matched=at!=audio.end() && (at-audio.begin())%2==0;
     }
     assert(matched);
-    assert(named_[0]==previous && opened_==1);
-    fwprintf(stdout,L"Media cleanup fallback: OK\n"); fflush(stdout); _Exit(0);
 }
 static void separateTest(); static void lentTest(); static void mediaTest(); static void noticeTest(); static void endTest();
 int main(int n,char **v_) {
     if(n>1 && !strcmp(v_[1],"cleanup")) { cleanupTest(); return 0; }
     separate=n>1 && !strcmp(v_[1],"separate");
+    restartAfterStop=n>1 && !strcmp(v_[1],"media-restart");
     area=new shared::Area(); if(n>1 && !strcmp(v_[1],"end")) { radio=true; area->borrowed=lent::Phone; area->soundError=2; } std::thread(player).detach(); std::thread(recorder).detach(); begin(); while(!area->soundReady) Sleep(10);
     if(separate) separateTest();
+    if(restartAfterStop) mediaRestartTest();
     if(n>1 && !strcmp(v_[1],"media")) mediaTest();
     if(n>1 && !strcmp(v_[1],"media-cleanup")) mediaCleanupTest();
     if(n>1 && !strcmp(v_[1],"notice")) noticeTest();
