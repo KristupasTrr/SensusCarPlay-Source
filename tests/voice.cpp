@@ -157,6 +157,32 @@ static void mediaCleanupTest() {
     const int previous=named_[0];
     open(0,1,44100,2); feed(0,900,400,10000);
     assert(named_[0]==previous && opened_==1);           // failed device is never reopened
+    area->sound[0].on=0; Sleep(1300);
+
+    // Send different left and right samples at the mock's native rate. The
+    // 400 Hz power check above would also pass with a silent right channel.
+    const size_t start=mark();
+    open(0,1,48000,2);
+    auto &s=area->sound[0];
+    std::vector<short> stereo;
+    for(int i=0;i<4800;i++) {
+        stereo.push_back((short)(i*11%30001-15000));
+        stereo.push_back((short)(12000-i*17%24001));
+    }
+    unsigned in=s.in;
+    for(short sample:stereo) s.data[in++%Sound::Size]=sample;
+    // The mixer leaves a frame for interpolation.
+    for(int i=0;i<2;i++) s.data[in++%Sound::Size]=0;
+    __atomic_store_n(&s.in,in,__ATOMIC_RELEASE);
+    bool matched=false;
+    for(int i=0;i<100 && !matched;i++) {
+        Sleep(20);
+        const auto audio=since(start);
+        const auto at=std::search(audio.begin(),audio.end(),stereo.begin(),stereo.end());
+        matched=at!=audio.end() && (at-audio.begin())%2==0;
+    }
+    assert(matched);
+    assert(named_[0]==previous && opened_==1);
     fwprintf(stdout,L"Media cleanup fallback: OK\n"); fflush(stdout); _Exit(0);
 }
 static void separateTest(); static void lentTest(); static void mediaTest(); static void noticeTest(); static void endTest();
