@@ -19,6 +19,7 @@ for n in voice plane quiet title under route wheel decoder bluetooth names dns r
 run voice-lent "$T/voice" lent
 run voice-media "$T/voice" media
 run voice-media-cleanup "$T/voice" media-cleanup
+run voice-media-restart "$T/voice" media-restart
 run voice-cleanup "$T/voice" cleanup
 run voice-notice "$T/voice" notice
 run voice-separate "$T/voice" separate
