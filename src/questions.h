@@ -67,6 +67,7 @@ static const char Success[]="HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConte
     "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>\n";
 static volatile bool ready;                               // questions reach us, and the page is there
 static volatile U servedAt;                               // when a phone last got the page
+static volatile U lookedAt;                               // when somebody was last seen to look for Apple's page: its name asked for, the page asked for here or at an address of Apple's
 #ifndef TEST
 static volatile bool over,with;                           // with: the phone is with us, nothing is answered any more
 static struct { int (*startup)(WORD,void*); unsigned (*open)(int,int,int); int (*bind)(unsigned,const void*,int),(*listen)(unsigned,int); unsigned (*accept)(unsigned,void*,int*);
@@ -161,7 +162,7 @@ static void name(U s) {
         const int sent=api.to(s,a,(int)o,0,from,16);
         const U end=12+named(q,(U)k);
         static U others;
-        if(pages(q,(U)k)) { if(asked++<8) ihu_log(L"[questions] the name of Apple's test page is asked for (%u letters: 19 is captive.apple.com, else where that leads), kind %u: %u bytes, %d sent",end-12,(U)q[end]<<8|q[end+1],o,sent); }
+        if(pages(q,(U)k)) { lookedAt=GetTickCount()|1; if(asked++<8) ihu_log(L"[questions] the name of Apple's test page is asked for (%u letters: 19 is captive.apple.com, else where that leads), kind %u: %u bytes, %d sent",end-12,(U)q[end]<<8|q[end+1],o,sent); }
         else if(others++<8) ihu_log(L"[questions] another name is asked for, kind %u: the radio's address for it too, %d sent",(U)q[end]<<8|q[end+1],sent);
     }
 }
@@ -178,7 +179,7 @@ static void page(U s) {
     }
     const bool asks=k>4 && !memcmp(b,"GET ",4);
     const int sent=asks ? api.send(c,Success,(int)sizeof Success-1,0) : 0;
-    if(sent==(int)sizeof Success-1) servedAt=GetTickCount()|1;
+    if(sent==(int)sizeof Success-1) lookedAt=servedAt=GetTickCount()|1;
     if(told++<8) ihu_log(L"[questions] the test page is asked for: %u bytes, %d sent",k,sent);
     Sleep(50);
     api.close(c);
@@ -203,6 +204,7 @@ static void once() {
             const Seen q=seen[n-1];
             ihu_log(L"[questions] kind %u (6 TCP, 17 UDP), port %u, to %s .%u%s",(U)q.kind,(U)q.port,traces::kind(q.to),q.to&255,q.apple ? L": Apple's test of the internet" : L"");
             if(q.kind==17 && q.port==53 && server(q.to)) ihu_log(L"[questions] the address of a name server, .%u, is the radio's for now",q.to&255);
+            if(q.kind==6 && q.port==80 && q.to>>24==17) lookedAt=GetTickCount()|1;
             if(q.kind==6 && q.port==80 && site(q.to)) ihu_log(L"[questions] the test page is looked for at an address of Apple's, .%u: it is the radio's for now",q.to&255);
         }
         for(Door &d:dns) if(d.s!=No) name(d.s);
