@@ -41,12 +41,12 @@ void *GetProcAddressW(HANDLE,const wchar_t *n) { const std::map<std::wstring,voi
 // ---- the phone
 static unsigned door(unsigned ip,unsigned port) { for(int i=0;i<300;i++) { { std::lock_guard<std::mutex> l(m); auto d=doors.find({ip,port}); if(d!=doors.end()) return d->second; } usleep(10000); } assert(!"no door"); return 0; }
 static sockaddr_in to(unsigned port) { sockaddr_in a={}; a.sin_family=AF_INET; a.sin_port=htons((unsigned short)port); a.sin_addr.s_addr=htonl(INADDR_LOOPBACK); return a; }
-static std::string ask(unsigned ip,const std::string &name) {
-    const std::string q=std::string("\x12\x34\1\0\0\1\0\0\0\0\0\0",12)+name+std::string("\0\0\1\0\1",5); const int s=socket(AF_INET,SOCK_DGRAM,0); const sockaddr_in a=to(door(ip,53)); timeval t={0,400000}; setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t);
+static std::string ask(unsigned ip,const std::string &name,char kind=1) {
+    const std::string q=std::string("\x12\x34\1\0\0\1\0\0\0\0\0\0",12)+name+std::string("\0\0",2)+std::string(1,kind)+std::string("\0\1",2); const int s=socket(AF_INET,SOCK_DGRAM,0); const sockaddr_in a=to(door(ip,53)); timeval t={0,400000}; setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t);
     sendto(s,q.data(),q.size(),0,(const sockaddr*)&a,sizeof a); char b[600]; const ssize_t k=recv(s,b,sizeof b,0); close(s); return k>0 ? std::string(b,(size_t)k) : "";
 }
-static std::string get(const std::string &what) {
-    const int s=socket(AF_INET,SOCK_STREAM,0); const sockaddr_in a=to(door(lever::Ours,80)); timeval t={3,0}; setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t); if(connect(s,(const sockaddr*)&a,sizeof a)) { close(s); return ""; }
+static std::string get(const std::string &what,unsigned ip=lever::Ours) {
+    const int s=socket(AF_INET,SOCK_STREAM,0); const sockaddr_in a=to(door(ip,80)); timeval t={3,0}; setsockopt(s,SOL_SOCKET,SO_RCVTIMEO,&t,sizeof t); if(connect(s,(const sockaddr*)&a,sizeof a)) { close(s); return ""; }
     send(s,what.data(),5,0); usleep(50000); send(s,what.data()+5,what.size()-5,0); std::string r; char b[600]; for(ssize_t k;(k=recv(s,b,sizeof b,0))>0;) r.append(b,(size_t)k); close(s); return r;
 }
 int main() {
@@ -56,19 +56,26 @@ int main() {
     lever::card_=5; lever::inner_=inner; lever::state=lever::Working;
     std::thread t([]{ questions::run(0); }); usleep(100000); assert(!opened);                // nothing before the way is open
     lever::state=lever::Set;
-    std::string r=ask(inner,apple); assert(r.size()==51 && r.substr(47)==std::string("\12\115\67\1",4)); assert(ask(lever::Ours,std::string("\3www\5apple\3com",14)).empty());        // to the radio itself
+    std::string r=ask(inner,apple); assert(r.size()==51 && r.substr(47)==std::string("\12\115\67\1",4)); // to the radio itself
+    // Any other name gets the radio's address too: which one reaches the radio is up to the module's name server. Another kind of question: no address. The root's own name servers: nothing
+    { const std::string www("\3www\5apple\3com",14); r=ask(lever::Ours,www); assert(r.size()==47 && r.substr(43)==std::string("\12\115\67\1",4) && r[7]==1);
+      r=ask(lever::Ours,www,28); assert(r.size()==31 && !r[7]); assert(ask(lever::Ours,std::string(),2).empty()); }
     // Where the true name leads: a name server that has had the real answer before asks for that one alone, as the car's did
     { const std::string last("\7captive\1g\7aaplimg\3com",22),shout("\7CAPTIVE\1G\7AaplImg\3com",22),between("\14captive-cidr\14origin-apple\3com\6akadns\3net",41);
       r=ask(inner,last); assert(r.size()==55 && r.substr(51)==std::string("\12\115\67\1",4) && r.substr(12,22)==last);
       r=ask(inner,shout); assert(r.size()==55 && r.substr(12,22)==shout);
       r=ask(inner,between); assert(r.size()==74 && r.substr(70)==std::string("\12\115\67\1",4));
-      assert(ask(inner,std::string("\10captives\5apple\3com",19)).empty() && ask(inner,std::string("\6captiv\5apple\3com",17)).empty() && ask(inner,std::string("\3www\7captive\3com",16)).empty()); }
+      assert(has("the name of Apple's test page is asked for (23 letters") && has("another name is asked for, kind 1")); }
     r=ask(198u<<24|41<<16|4,apple); assert(r.size()==51); r=ask(202u<<24|12<<16|27<<8|33,apple); assert(r.size()==51);      // to one at the root of the internet
     std::string p(28,'\0'); p[0]=0x45; p[9]=17; p[16]=p[17]=p[18]=p[19]=9; p[23]=53; p+=std::string(12,'x')+apple+std::string(1,'\0'); { std::lock_guard<std::mutex> l(m); wire=p; }
     r=ask(server,apple); assert(r.size()==51); assert(added.size()==14 && added[0]==0x040029c6 && added[13]==0x09090909 && on && disk.size()==56);       // to a server elsewhere
     for(int i=0;i<300 && !questions::ready;i++) usleep(10000); assert(questions::ready && !questions::servedAt); r=get("GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\n\r\n"); assert(r==questions::Success && questions::servedAt); assert(get("POST / HTTP/1.0\r\n\r\n").empty());
+    // The phone has kept where Apple's page is and asks nobody for the name: the page is at that address too, and only at addresses of Apple's
+    { const unsigned apple_=17u<<24|253<<16|144<<8|10; std::string w(28,'\0'); w[0]=0x45; w[9]=6; w[16]=17; w[17]=(char)253; w[18]=(char)144; w[19]=10; w[23]=80; { std::lock_guard<std::mutex> l(m); wire=w; }
+      r=get("GET /hotspot-detect.html HTTP/1.0\r\nHost: captive.apple.com\r\n\r\n",apple_); assert(r==questions::Success && added.size()==15 && added[14]==0x0a90fd11 && has("the test page is looked for at an address of Apple's, .10"));
+      w[16]=93; { std::lock_guard<std::mutex> l(m); wire=w; } usleep(300000); assert(added.size()==15 && questions::sited==1 && questions::sites[0]==apple_); }
     // The phone is with us: no more answers, and all is put back
-    questions::with=true; for(int i=0;i<100 && opened;i++) usleep(10000); assert(!opened && !questions::ready && gone.size()==14 && gone[0]==71 && gone[13]==84 && !on && has("the phone is with us"));
+    questions::with=true; for(int i=0;i<100 && opened;i++) usleep(10000); assert(!opened && !questions::ready && gone.size()==15 && gone[0]==71 && gone[14]==85 && !on && has("the phone is with us"));
     questions::over=true; t.join(); for(const char *s:{"10.77","198.18","9.9.9"}) assert(!has(s));
     puts("OK");
 }
