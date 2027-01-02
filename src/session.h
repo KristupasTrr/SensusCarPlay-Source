@@ -505,7 +505,7 @@ static void fingers() {
         finger(v);
     }
 }
-static unsigned mapAsked,mapTries,mapChosen,keyAt[2];
+static unsigned mapAsked,mapTries,mapChosen,mapClosed,keyAt[2];
 static void askMap() {
     w.clear();
     Node *p=w.dict();
@@ -514,6 +514,11 @@ static void askMap() {
     const bool key=wholePicture(MapId);
     ihu_log(L"[events] asked for the driver display: %u %u",shown,key);
     mapAsked=GetTickCount(); ++mapTries;
+}
+static void closeMap() {
+    w.clear(); Node *p=w.dict(); w.set(p,"uuid",MapId);
+    ihu_log(L"[map] the window on the driver display is closed for another: %u",command("stopUI",p));
+    mapClosed=GetTickCount()|1;
 }
 // One step. The phone hands it to the app that draws the map, and does not say what became of it
 static bool zoomMap(bool out) { w.clear(); Node *p=w.dict(); w.set(p,"uuid",MapId); w.set(p,"zoomDirection",out ? 1u : 0u); return command("changeMapZoomLevel",p); }
@@ -730,7 +735,7 @@ static void endSession() {
     for(Sounds &s:sounds) s.end();
     if(shared::area) __atomic_store_n(&shared::area->duck,0u,__ATOMIC_RELEASE);
     status->soundKind=0;
-    clock_.phone=Address{}; mapAsked=mapTries=0; cluster::restart();
+    clock_.phone=Address{}; mapAsked=mapTries=mapClosed=0; cluster::restart();
     contact[0]={}; contact[1]={}; twoLogged=false;        // a finger that was down when the phone went would be down for the next one
 }
 void Line::end() { if(owner==this) { endSession(); ++status->ended; } sock::close(line); line=None; n=pn=0; c.on=false; good=false; verify.open=setup.open=false; }
@@ -912,6 +917,11 @@ bool Line::handle(const Request &r) {
         if(p.open(r.body,r.size)) p.text(p.get(p.root(),"type"),t,sizeof t);
         wide(wt,t,plist::length(t));
         ihu_log(L"[control] the phone says %s",wt);
+        if(plist::length(t)==9 && !memcmp(t,"suggestUI",9)) {         // does it offer what plays for the driver display? Only counted
+            const Ref all=p.get(p.get(p.root(),"params"),"urls"); unsigned maps=0,plays=0;
+            for(unsigned i=0;i<p.items(all) && i<16;i++) { char u[12]={}; p.text(p.item(all,i),u,sizeof u); maps+=!memcmp(u,"maps:",5); plays+=!memcmp(u,"nowplaying:",11); }
+            ihu_log(L"[control]   %u addresses, %u of maps, %u of what plays",p.items(all),maps,plays);
+        }
         if(plist::length(t)==12 && !memcmp(t,"modesChanged",12)) {                  // whose is what now: 1 the phone's, 2 ours
             const Ref all=p.get(p.get(p.root(),"params"),"resources");
             for(unsigned i=0;i<p.items(all) && i<4;i++) { const Ref o=p.item(all,i); ihu_log(L"[control]   of the %s: %u, for good %u",p.small(p.get(o,"resourceID"))==2 ? L"sound" : L"screen",p.small(p.get(o,"entity")),p.small(p.get(o,"permanentEntity"))); }
@@ -986,14 +996,15 @@ static void step(unsigned ms) {
     if(n<0) { ihu_log(L"[net] waiting: %d",sock::fault()); Sleep(200); }
     const unsigned t=GetTickCount();
     if(clock_.phone.b[0] && t-clock_.last>=1000) askTime();
-    if(events.line!=None && status->now && screen[0].wanted && !screen[1].count && mapTries<4 && (!mapTries || t-mapAsked>5000)) askMap();
+    if(mapClosed && t-mapClosed>=cluster::Closed && (int)(t-mapClosed)>0) { mapClosed=0; mapTries=0; if(events.line!=None && status->now) askMap(); }
+    if(!mapClosed && events.line!=None && status->now && screen[0].wanted && !screen[1].count && mapTries<4 && (!mapTries || t-mapAsked>5000)) askMap();
     // Chosen in the settings while the phone is with us: twice a second at most
     const unsigned chosen=__atomic_load_n(&shared::area->chosen,__ATOMIC_ACQUIRE);
     if(!status->now) mapChosen=chosen;
-    else if(events.line!=None && chosen!=mapChosen && t-mapAsked>500) { mapChosen=chosen; if(cluster::live()) { ihu_log(L"[map] chosen anew: %u %u %u, sign %u, compass %u",cluster::now[0],cluster::now[1],cluster::now[2],cluster::now[cluster::Limit],cluster::now[cluster::Compass]); askMap(); } }
+    else if(events.line!=None && !mapClosed && chosen!=mapChosen && t-mapAsked>500) { mapChosen=chosen; const unsigned was=cluster::now[cluster::View]; if(cluster::live()) { ihu_log(L"[map] chosen anew: %u %u %u",cluster::now[0],cluster::now[1],cluster::now[2]); if(cluster::another(was,cluster::now[cluster::View])) closeMap(); else askMap(); } }
     if(events.line!=None && status->now) switch(const unsigned what=cluster::due(screen[1].count,t)) {
         case 0: break;
-        case 1: askMap(); break;
+        case 1: if(cluster::now[cluster::View]==cluster::Music) closeMap(); else if(!mapClosed) askMap(); break;
         default: ihu_log(L"[map] a step %s: %u",what==2 ? L"nearer" : L"further away",zoomMap(what==3));
     }
     if(events.line!=None && status->now) {

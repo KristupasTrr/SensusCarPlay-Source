@@ -183,17 +183,18 @@ the two values at 0 through which it would then mute the car's music. The HMI ta
 
 The app counts up a number in the shared memory with each choice ([shared.h](../src/shared.h)). The receiver then reads the file again, sends the map's address once more with `showUI` if it has become another one, at most twice a second, and
 makes up the difference in the zoom with steps. The size of the picture and the route are agreed on when the phone connects, so they stay as they are until then ([cluster.h](../src/cluster.h), `live`).
+**Directions** and **Now playing** are windows of their own in the phone: the one that is open is closed with `stopUI` first, and the address follows 400 ms later.
 
 ### The route under the map
 
-[guide.h](../src/guide.h), [under.h](../src/under.h). Only with **Arrival time: Under map**. The phone offers `iAPChannel` in its first `SETUP`; only then, and only if chosen, we name it among the enabled features. It opens
+[guide.h](../src/guide.h), [under.h](../src/under.h). **Not in the settings any more** (`cluster::below`): on a cable the phone offers the channel and then refuses each message with 400, as it only opens it without one. The code stays for a way that works. The phone offers `iAPChannel` in its first `SETUP`; only then, and only if chosen, we name it among the enabled features. It opens
 a stream of type 130, encrypted as the others, with packages of a head of 32 bytes around iAP2; what we say goes as the command `iAPSendMessage`. There we tell who we are, with a route guidance component, prove it with the car's chip, and ask with
 `0x5200`. The phone answers with `0x5201` (state, arrival, distances, which turn) and `0x5202` (one turn: kind and street), and then only with what changes. The display gets it in its lines for directions, at most once a second, the arrow as a PNG from `data`.
-LIVI leaves this way alone on a cable. If the phone does not answer there within 20 seconds, nothing more is tried and the rest of CarPlay goes on.
+LIVI leaves this way alone on a cable, too. If the phone does not answer there within 20 seconds, nothing more is tried and the rest of CarPlay goes on.
 
 The lanes come over the same way (`5204`, and with the route which of them counts just now). [lanes.h](../src/lanes.h) makes a PNG of them, as the display takes one in the fifth line of its directions.
 
-The other choices are in what the phone reads when it connects (`/info`): the side of the steering wheel is `rightHandDrive`, **Text size** changes the millimetres of the display, **Map content** its `safeArea`. The compass, the arrival time and the sign are parts of the map's address, which can be sent anew at any time.
+The other choices are in what the phone reads when it connects (`/info`): the side of the steering wheel is `rightHandDrive`, **Text size** changes the millimetres of the display, **Map content** its `safeArea`. The arrival time is a part of the map's address, which can be sent anew at any time. So are a compass and the speed limit sign; they are not among the settings, and the address asks for no compass and leaves the sign to the phone.
 
 **Now playing** in place of the map is `nowplaying://`, which the iPhone names among the addresses for this display (luka-dev/mib2q-carplay-rgi). The session still begins with a map and asks for it right after, as an address the iPhone does not know might leave the display black.
 

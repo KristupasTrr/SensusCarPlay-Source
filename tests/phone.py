@@ -233,7 +233,7 @@ try:
             assert area['safeArea']['drawUIOutsideSafeArea'] is False      # true takes the round corners away
             for rect, y in ((area, 0), (area['safeArea'], top)):
                 assert (rect['originXPixels'], rect['originYPixels'], rect['widthPixels'], rect['heightPixels']) == (0, y, 912 if i else 748, height-y)
-    chosen = bool(os.environ.get('CHOSEN')); led = bool(os.environ.get('ROUTE')); view = 'maps:/car/instrumentcluster?showCompass=' + ('yes' if led else 'no') + '&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'no&showSpeedLimit=yes' if led else 'yes&showSpeedLimit=user')
+    chosen = bool(os.environ.get('CHOSEN')); led = bool(os.environ.get('ROUTE')); view = 'maps:/car/instrumentcluster?showCompass=no&showETA=' + ('no&showSpeedLimit=user&maneuverLayout=rightAligned' if chosen else 'no&showSpeedLimit=user' if led else 'yes&showSpeedLimit=user')
     def check_theme(info, dark):
         assert info['nightMode'] is dark
         assert {screen['type'] for screen in info['displays']} == {110, 111}
@@ -315,7 +315,14 @@ try:
         while len(later) < 2:
             x = plistlib.loads(e.message()[2])
             if x['type'] in ('showUI', 'changeMapZoomLevel'): later.append(x['params'])
-        over.append(1); assert {'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster/map?showCompass=yes&showETA=yes&showSpeedLimit=no'} in later and {'uuid': d[111]['uuid'], 'zoomDirection': 0} in later, later
+        # The directions alone are another window: the one that is open is closed first, the address comes a moment later
+        other = []
+        while len(other) < 2:
+            x = plistlib.loads(e.message()[2])
+            if x['type'] in ('stopUI', 'showUI'): other.append((x['type'], x['params'], time.time()))
+        assert other[0][:2] == ('stopUI', {'uuid': d[111]['uuid']}) and other[1][0] == 'showUI' and other[1][1]['url'].startswith('maps:/car/instrumentcluster/instructioncard?') and .3 < other[1][2]-other[0][2] < 1.5, other
+        l.ask('POST', '/command', {'type': 'suggestUI', 'params': {'urls': ['maps:/car/instrumentcluster', 'nowplaying://', 'x', '']}})
+        over.append(1); assert {'uuid': d[111]['uuid'], 'url': 'maps:/car/instrumentcluster/map?showCompass=no&showETA=yes&showSpeedLimit=user'} in later and {'uuid': d[111]['uuid'], 'zoomDirection': 0} in later, later
         assert [x['widthPixels'] for x in l.ask('GET', '/info')['displays'] if x['type'] == 111] == [800]
         print('OK'); sys.exit()
     if tile:

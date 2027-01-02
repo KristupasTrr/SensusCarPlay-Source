@@ -6,12 +6,13 @@
 namespace cluster {
 // View: 3 is what plays in place of the map, drawn by the phone as well. Its address is one the phone offers for this display itself (luka-dev).
 // Eta: 0 no arrival time, 1 the phone draws it on the map, 2 it stands under the map with the next turn (guide.h, under.h), 3 as it is set in the phone
-// Compass: 0 none, 1 as it is set in the phone, 2 on. Place: 1 the directions and the middle of the map higher, 2 lower. Text: 1 smaller, 2 larger.
+// 6 and 7 were the speed limit sign and the compass: their places in the file stay empty. Place: 1 the directions and the middle of the map higher, 2 lower. Text: 1 smaller, 2 larger.
 // Lanes: 1 the lanes stand under the map as well, with Eta 2
 // Wheel: 1 the steering wheel is on the right. It is for both displays, and kept here because the phone is told it at the same moment
-enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Limit=6, Compass=7, Place=8, Text=9, Lanes=10, Wheel=11, Silent=3, Count=12, Middle=5, Below=2, Music=3 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0. Limit: the sign with the speed limit on the phone's map, 0 as it is set in the phone, 1 on, 2 off
+enum : unsigned { View=0, Side=1, Eta=2, Size=3, Zoom=4, Song=5, Gone=6, Gone2=7, Place=8, Text=9, Lanes=10, Wheel=11, Silent=3, Count=12, Middle=5, Below=2, Music=3 };        // Zoom: 0 to 10, Middle is the app's own. Song: 0 the radio's own notice of a new one, 3 not even that (title.h). 1 and 2 kept it under the map all the time, up to 1.0.21: read as 0.
 static const unsigned char Most[Count]={3,3,3,2,10,3,2,2,2,2,1,1},Usual[Count]={0,0,1,0,Middle,0,0,0,0,0,0,0};
 static unsigned char now[Count]={0,0,1,0,Middle,0,0,0,0,0,0,0};
+static bool below;                                       // whether the route can stand under the map. Not over the cable: the phone refuses it there, so it is not in the settings
 static const wchar_t *home;                               // our folder in the radio; none: the usual
 static const wchar_t *file() { static wchar_t w[340]; wsprintfW(w,L"%sdata\\map-view",home); return w; }
 static bool usual() { for(unsigned i=0;i<Count;i++) if(i!=Song && i!=Wheel && now[i]!=Usual[i]) return false; return true; }
@@ -25,13 +26,15 @@ static void load(unsigned char (&to)[Count]) {
     CloseHandle(h);
     for(unsigned i=0;ok && i<n;i++) if(got[i]>='A' && got[i]-'A'<=(int)Most[i]) to[i]=(unsigned char)(got[i]-'A');
     if(to[Song]!=Silent) to[Song]=0;
+    to[Gone]=to[Gone2]=0;
+    if(!below) { if(to[Eta]==Below) to[Eta]=Usual[Eta]; to[Lanes]=0; }     // kept by a version that had it
 }
 static void read() { load(now); }
 // One of them as it is in the file now, for a thread of its own
 static unsigned one(unsigned what) { unsigned char v[Count]; load(v); return v[what]; }
 // The app's side. False: it could not be written down, so it stays as it was
 static bool set(unsigned what,unsigned value) {
-    if(!home || what>=Count || value>Most[what] || (what==Song && value && value!=Silent)) return false;
+    if(!home || what>=Count || what==Gone || what==Gone2 || value>Most[what] || (what==Song && value && value!=Silent) || (!below && ((what==Eta && value==Below) || (what==Lanes && value)))) return false;
     read();
     unsigned char all[Count]; DWORD n=0;
     for(unsigned i=0;i<Count;i++) all[i]=(unsigned char)('A'+(i==what ? value : now[i]));
@@ -54,9 +57,9 @@ static unsigned high() { return of(now[Place] ? 326 : 370); }
 static const char *url() {
     if(now[View]==Music) return "nowplaying://";
     static char all[160];
-    static const char *const view[]={"","/map","/instructioncard"},*const limit[]={"user","yes","no"},*const eta[]={"no","yes","no","user"},*const compass[]={"no","user","yes"},*const side[]={"","&maneuverLayout=leftAligned","&maneuverLayout=rightAligned","&maneuverLayout=topAligned"};
+    static const char *const view[]={"","/map","/instructioncard"},*const eta[]={"no","yes","no","user"},*const side[]={"","&maneuverLayout=leftAligned","&maneuverLayout=rightAligned","&maneuverLayout=topAligned"};
     unsigned n=0;
-    const char *const parts[]={"maps:/car/instrumentcluster",view[now[View]],"?showCompass=",compass[now[Compass]],"&showETA=",eta[now[Eta]],"&showSpeedLimit=",limit[now[Limit]],now[View] ? "" : side[now[Side]]};
+    const char *const parts[]={"maps:/car/instrumentcluster",view[now[View]],"?showCompass=no&showETA=",eta[now[Eta]],"&showSpeedLimit=user",now[View] ? "" : side[now[Side]]};
     for(const char *part:parts) while(*part) all[n++]=*part++;
     all[n]=0;
     return all;
@@ -73,6 +76,10 @@ static bool live() {
     for(unsigned i=0;i<Count;i++) now[i]=to[i];
     u=url(); for(unsigned i=0;;i++) { if(u[i]!=before[i]) return true; if(!u[i]) return false; }
 }
+// Directions alone and what plays are windows of their own in the phone. With the address only, they came after the next connection (directions)
+// or as a black picture (what plays), so the window that is open is closed first. Between the map with and without directions the address does.
+static bool another(unsigned was,unsigned is) { return was!=is && (was>1 || is>1); }
+enum : unsigned { Closed=400 };                           // ms from closing the one to asking for the other
 // ---- the zoom: the phone only knows steps, says nothing of where it stands, and begins with its own each time. Steps that come too early
 // or too fast are lost (CrEaK/mh2p-cluster).
 enum : unsigned { First=6000, Pace=600 };

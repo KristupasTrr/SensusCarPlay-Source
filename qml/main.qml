@@ -120,8 +120,6 @@ Item {
     property int mapSize: 0
     property int mapZoom: 5
     property int mapSong: 0
-    property int mapLimit: 0
-    property int mapCompass: 0
     property int mapPlace: 0
     property int mapText: 0
     property int mapLanes: 0
@@ -415,8 +413,8 @@ Item {
                         id: choice
                         property int action: [Action.MapView,Action.MapSide,Action.MapEta,Action.MapSize][index]
                         property int chosen: [mapView,mapSide,mapEta,mapSize][index]
-                        property var words: [["Map + directions","Map only","Directions","Now playing"],["Auto","Left","Right","Top"],["Off","Auto","On map","Under map"],["640 × 480","720 × 540","800 × 600"]][index]
-                        property var values: index===2 ? [0,3,1,2] : [0,1,2,3]
+                        property var words: [["Map + directions","Map only","Directions","Now playing"],["Auto","Left","Right","Top"],["Off","Auto","On map"],["640 × 480","720 × 540","800 × 600"]][index]
+                        property var values: index===2 ? [0,3,1] : [0,1,2,3]
                         property bool can: libraries!==1 && (index!==1 || mapView===0) && (index!==3 || !now)     // the size is settled when the phone connects
                         objectName: "setting"+((action-Action.DriverDisplay)>>4)
                         width: parent.width; height: 104; radius: 22; color: surface; opacity: can ? 1 : 0.5
@@ -426,15 +424,12 @@ Item {
                             model: choice.words.length
                             Rectangle {
                                 property int value: choice.values[index]
-                                // Under the map: the phone is asked for its route when it connects
-                                property bool can: choice.can && (choice.action!==Action.MapEta || value!==2 || !now || mapEta===2)
                                 objectName: "map"+((choice.action-Action.DriverDisplay)>>4)+value
-                                opacity: can || !choice.can ? 1 : 0.4
                                 width: (choice.width-20-(choice.words.length-1)*8)/choice.words.length; height: 54; radius: 16
                                 x: 10+index*(width+8); y: 42
                                 color: choice.chosen===value ? "#076bdf" : pick.pressed ? "#39393d" : "#2c2c30"
                                 Text { anchors.centerIn: parent; width: parent.width-16; height: parent.height; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; fontSizeMode: Text.HorizontalFit; minimumPixelSize: 14; font.pixelSize: 23; font.bold: choice.chosen===parent.value; color: "white"; text: choice.words[index] }
-                                MouseArea { id: pick; anchors.fill: parent; enabled: parent.can; onClicked: root.probe(choice.action+parent.value) }
+                                MouseArea { id: pick; anchors.fill: parent; enabled: choice.can; onClicked: root.probe(choice.action+parent.value) }
                             }
                         }
                     }
@@ -462,18 +457,18 @@ Item {
                     }
                 }
                 Repeater {
-                    model: 6
+                    model: 3
                     Rectangle {
                         id: line
-                        property int action: [Action.TextSize,Action.MapPlace,Action.SpeedLimit,Action.Compass,Action.Lanes,Action.Song][index]
-                        property int chosen: [mapText,mapPlace,mapLimit,mapCompass,mapLanes,mapSong][index]
-                        property var words: [["Smaller","Standard","Larger"],["Higher","Standard","Lower"],["Off","Auto","On"],["Off","Auto","On"],["Off","On"],["Off","On change"]][index]
-                        property var values: [[1,0,2],[1,0,2],[2,0,1],[0,1,2],[0,1],[3,0]][index]
-                        // The first two are settled when the phone connects, the next two are parts of the map, and the lanes stand with the directions under it
-                        property bool can: libraries!==1 && (index>1 || !now) && ((index!==2 && index!==3) || mapView!==3) && (index!==4 || mapEta===2)
+                        property int action: [Action.TextSize,Action.MapPlace,Action.Song][index]
+                        property int chosen: [mapText,mapPlace,mapSong][index]
+                        property var words: [["Smaller","Standard","Larger"],["Higher","Standard","Lower"],["Off","On change"]][index]
+                        property var values: [[1,0,2],[1,0,2],[3,0]][index]
+                        // The first two are settled when the phone connects
+                        property bool can: libraries!==1 && (index>1 || !now)
                         objectName: "setting"+((action-Action.DriverDisplay)>>4)
                         width: parent.width; height: 70; radius: 22; color: surface; opacity: can ? 1 : 0.5
-                        Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: ["Text size","Map content","Speed limit sign","Compass","Lanes under the map","Song under the map"][index] }
+                        Text { x: 22; anchors.verticalCenter: parent.verticalCenter; font.pixelSize: 24; color: "white"; text: ["Text size","Map content","Song under the map"][index] }
                         Repeater {
                             model: line.words.length
                             Rectangle {
@@ -490,7 +485,7 @@ Item {
                 Text {
                     objectName: "mapWords"
                     x: 22; width: parent.width-44; wrapMode: Text.WordWrap; font.pixelSize: 19; color: secondary
-                    text: "Resolution, Text size, Map content and Under map can only be chosen while the iPhone is disconnected. Waze ignores the zoom and gives no directions for under the map. Whether there is a speed limit sign or a compass is up to the navigation app."
+                    text: "Resolution, Text size and Map content can only be chosen while the iPhone is disconnected. Waze ignores the zoom."
                 }
             }
         }

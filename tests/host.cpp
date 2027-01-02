@@ -37,6 +37,7 @@ static const char *kept=getenv("ROUTE") ? "AACAFABCAABB" : "ACACDBAABCA";
 BOOL ReadFile(HANDLE,void *p,DWORD n,DWORD *got,void*) { static int looks; const char *is=getenv("ROUTE") && ++looks==3 ? "AABAFAAAAAAA" : kept; *got=(DWORD)strlen(is); if(*got>n) *got=n; memcpy(p,is,*got); return 1; } BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*) { return 0; }
 int main(int,char **a) {
     const bool chosen=getenv("CHOSEN")!=0;
+    cluster::below=getenv("ROUTE")!=0;                     // the route under the map, which the cable does not have yet
     if(chosen || getenv("ROUTE")) cluster::home=L"";
     static check::Status s; signal(SIGPIPE,SIG_IGN);
     dir=a[1];
@@ -54,6 +55,7 @@ int main(int,char **a) {
         session::step(20);
         // In the settings, once the zoom has settled: the map alone with the time and no sign, one step nearer, and a size that has to wait
         if(chosen && cluster::stands==-2 && *kept=='A') { kept="BCBAEBCCAAA"; ++shared::area->chosen; }
+        if(chosen && cluster::stands==-1 && *kept=='B') { kept="CCBAEBCCAAA"; ++shared::area->chosen; }      // then the directions alone
         { static unsigned seen; if(guide::told_!=seen) { seen=guide::told_; const auto &o=guide::words[seen&1]; if(seen) { std::string t; for(const wchar_t *k:{o.arrival,o.far,o.street}) { for(;*k;k++) { if(*k<128) t+=(char)*k; else { char u[9]; snprintf(u,9,"<%x>",(unsigned)*k); t+=u; } } t+="|"; } printf("LED %s%u %u\n",t.c_str(),o.arrow,o.lanes); } else puts("LED nowhere"); fflush(stdout); } }
         if(s.map && !moved) {
             if(chosen) shared::area->theme=shared::Dark;  // night falls with both pictures running

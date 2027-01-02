@@ -154,37 +154,33 @@ for full, box in ((1, (10, 56, 748, 856)), (0, (10, 200, 748, 397))):
             press('tab0'); press('tab2'); QTest.qWait(20); assert not flick.property('contentY')
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map.png'))      # docs/driver-display-settings.png
             calls.clear(); want = []
-            for setting, all_ in ((0, (0, 1, 2, 3)), (1, (0, 1, 2, 3)), (2, (0, 1, 2, 3)), (3, (0, 1, 2)), (9, (0, 1, 2)), (8, (0, 1, 2)), (6, (0, 1, 2)), (7, (0, 1, 2)), (5, (0, 3))):
+            for setting, all_ in ((0, (0, 1, 2, 3)), (1, (0, 1, 2, 3)), (2, (0, 1, 3)), (3, (0, 1, 2)), (9, (0, 1, 2)), (8, (0, 1, 2)), (5, (0, 3))):
                 flick.setProperty('contentY', most if setting > 4 else 0)
                 want += [action.DriverDisplay+16*setting+k for k in all_]
                 for k in all_:
                     b = find(root, f'map{setting}{k}'); assert b.childItems()[0].property('paintedWidth') < b.width()-8, (setting, k); press(f'map{setting}{k}')
             flick.setProperty('contentY', 0); press('zoom0'); press('zoom1')
             assert calls == want+[action.MapZoom+4, action.MapZoom+6], calls
-            # The lanes only go with the directions under the map; what plays has no zoom, no sign, no compass and no directions
-            flick.setProperty('contentY', most); calls.clear(); press('map101'); assert not calls; root.setProperty('mapEta', 2); QTest.qWait(20); press('map101'); press('map100'); assert calls == [action.Lanes+1, action.Lanes]
+            # Nothing of the route under the map is offered; what plays has no zoom and no directions
+            flick.setProperty('contentY', most); calls.clear(); assert not any(find(root, k) for k in ('map22', 'map100', 'map101', 'setting10', 'setting6', 'setting7'))
             root.setProperty('mapEta', 1); root.setProperty('mapView', 3); QTest.qWait(20); calls.clear()
-            for k in ('map61', 'map72'): press(k)
             flick.setProperty('contentY', 0)
             for k in ('zoom0', 'zoom1', 'map12'): press(k)
             assert not calls, calls
             for key, value in dict(mapView=1, mapSide=3, mapEta=0, mapSize=2, mapZoom=0).items(): root.setProperty(key, value)
             QTest.qWait(20); calls.clear(); press('map12'); press('zoom0'); press('zoom1'); assert calls == [action.MapZoom+1], calls
-            root.setProperty('mapEta', 2); QTest.qWait(20)
-            if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-under.png'))
             root.setProperty('mapEta', 0)
             root.setProperty('mapView', 0); QTest.qWait(20)
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-chosen.png'))      # docs/driver-display-chosen.png
             for key, value in dict(mapView=0, mapSide=0, mapEta=1, mapSize=0, mapZoom=10).items(): root.setProperty(key, value)
             QTest.qWait(20); calls.clear(); press('zoom1'); assert not calls; root.setProperty('mapZoom', 5)
-            # With a phone: the size and the place under the map wait until it has gone; what is chosen there can be left
+            # With a phone: the size waits until it has gone; what is chosen there can be left
             root.setProperty('now', 1); root.setProperty('page', 3); QTest.qWait(20); calls.clear()
-            for k in ('map30', 'map31', 'map32', 'map22'): press(k)
+            for k in ('map30', 'map31', 'map32'): press(k)
             flick.setProperty('contentY', most)
             for k in ('map91', 'map82'): press(k)
             flick.setProperty('contentY', 0); assert not calls, calls; press('map20'); press('map02'); press('map11'); assert calls == [action.MapEta, action.MapView+2, action.MapSide+1], calls
             if name == 'start': view.grabWindow().copy(8, 56, 752, 856).save(str(base/'out/settings-map-connected.png'))
-            root.setProperty('mapEta', 2); calls.clear(); press('map22'); press('map21'); assert calls == [action.MapEta+2, action.MapEta+1], calls
             root.setProperty('mapEta', 1); root.setProperty('now', 0); root.setProperty('page', 3); QTest.qWait(20)
             press('tab1'); assert root.property('page') == 2; press('tab0'); assert root.property('page') == 1; press('tab1'); QTest.qWait(20)
             view.grabWindow().save(str(base/f'out/{name}-test.png')); calls.clear()

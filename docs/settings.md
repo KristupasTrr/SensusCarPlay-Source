@@ -33,10 +33,7 @@ The list is longer than the screen: move it with a finger. The bar on the right 
 | **Text size** | Smaller, Standard, Larger | greyed out |
 | **Map content** | Higher, Standard, Lower | greyed out |
 | **Map zoom** | five steps each way | at once, step by step |
-| **Arrival time** | Off, Auto, On map, Under map | at once; **Under map** is greyed out, unless it was chosen before the iPhone was connected |
-| **Speed limit sign** | Off, Auto, On | at once |
-| **Compass** | Off, Auto, On | at once |
-| **Lanes under the map** | Off, On; only with **Arrival time: Under map** | within some seconds |
+| **Arrival time** | Off, Auto, On map | at once |
 | **Song under the map** | Off, On change | within some seconds |
 
 What is greyed out is settled when the iPhone connects. Disconnect it, choose, and connect it again.

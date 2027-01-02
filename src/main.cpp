@@ -319,7 +319,7 @@ public:
   bool held() const { return only::held(mapOnly,shared::area ? shared::area->allowed : 0); }
   void tellOnly() { const int now=held(); if(now!=heldTold) { heldTold=now; set("held",now); } }
   void allow(bool yes) { if(shared::area) shared::area->allowed=yes; tellOnly(); }
-  void showMap() { static const char *const names[]={"mapView","mapSide","mapEta","mapSize","mapZoom","mapSong","mapLimit","mapCompass","mapPlace","mapText","mapLanes","wheelSide"}; for(unsigned i=0;i<cluster::Count;i++) set(names[i],(int)cluster::now[i]); }
+  void showMap() { static const char *const names[]={"mapView","mapSide","mapEta","mapSize","mapZoom","mapSong",0,0,"mapPlace","mapText","mapLanes","wheelSide"}; for(unsigned i=0;i<cluster::Count;i++) if(names[i]) set(names[i],(int)cluster::now[i]); }
   void showLibraries() { set("libraryDone",(int)libraries::done); set("libraryCount",(int)libraries::count); set("libraryKept",(int)libraries::kept); set("libraryCopying",(int)libraries::copying); set("libraries",(int)libraries::state); }
   void onProbe(int what) {
     if(what>=action::Touch) {

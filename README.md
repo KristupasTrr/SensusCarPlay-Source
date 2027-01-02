@@ -102,8 +102,7 @@ What is shown there is chosen in **Settings → Driver display**, most of it als
 
 - the map with or without the next turn, the next turn alone, or what is playing
 - where the directions stand, how large they are, and how far the map is zoomed
-- the arrival time, on the map or under it with the next turn and its lanes
-- the speed limit sign, the compass, and the notice of a new song
+- the arrival time on the map, and the notice of a new song
 
 ### Steering wheel on the right
 

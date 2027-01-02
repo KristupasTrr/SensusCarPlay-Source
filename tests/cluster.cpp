@@ -27,16 +27,20 @@ int main() {
     disk.clear(); read(); assert(set(Song,3) && one(Song)==Silent && usual() && url()==first); now[Song]=0; assert(one(Song)==Silent); read(); assert(now[Song]==Silent && set(Song,0) && !one(Song));
     // Up to 1.0.21 it could stand there all the time: now only when it changes
     for(const char *old:{"AABAFB","AABAFC"}) { disk[L"\\a\\data\\map-view"]=old; read(); assert(!now[Song] && !one(Song) && usual()); }
-    // The sign with the speed limit: a file without it counts, and the phone is told of it
-    disk.clear(); read(); assert(!now[Limit] && set(Limit,1) && !usual() && std::string(url()).find("&showSpeedLimit=yes")!=std::string::npos && set(Limit,2) && std::string(url())=="maps:/car/instrumentcluster?showCompass=no&showETA=yes&showSpeedLimit=no" && !set(Limit,3) && one(Limit)==2);
-    disk[L"\\a\\data\\map-view"]="AABAFD"; read(); assert(!now[Limit] && now[Song]==Silent && usual());
+    // The sign with the speed limit and the compass are not chosen any more: what an older version kept of them counts for nothing
+    disk.clear(); read(); for(unsigned k:{6u,7u}) assert(!set(k,1) && !set(k,0)); disk[L"\\a\\data\\map-view"]="AABAFABCAAA"; read(); assert(usual() && url()==first);
+    disk[L"\\a\\data\\map-view"]="AABAFD"; read(); assert(now[Song]==Silent && usual());
+    // Under the map is not to be had over the cable: not chosen, and one kept by an older version is the usual again
+    disk.clear(); read(); assert(!below && !set(Eta,Below) && !set(Lanes,1) && set(Lanes,0)); disk[L"\\a\\data\\map-view"]="AACAFAAAAAB"; read(); assert(now[Eta]==1 && one(Eta)==1 && !now[Lanes] && usual()); below=true;
     // The arrival time under the map: then the phone draws none
     disk.clear(); read(); assert(set(Song,3) && set(Eta,Below) && one(Song)==Silent && one(Eta)==Below && !set(Eta,4) && std::string(url()).find("showETA=no")!=std::string::npos && !usual()); disk.clear(); read();
     // Chosen with a phone: the address only if it is another one, never the size, and under the map only if it was so from the start
-    disk.clear(); read(); assert(!live()); disk[L"\\a\\data\\map-view"]="BAACHDB"; assert(live() && !now[Size] && now[Zoom]==7 && std::string(url())=="maps:/car/instrumentcluster/map?showCompass=no&showETA=no&showSpeedLimit=yes" && !live());
+    disk.clear(); read(); assert(!live()); disk[L"\\a\\data\\map-view"]="BAACHDB"; assert(live() && !now[Size] && now[Zoom]==7 && std::string(url())=="maps:/car/instrumentcluster/map?showCompass=no&showETA=no&showSpeedLimit=user" && !live());
     disk[L"\\a\\data\\map-view"]="BACAFAB"; assert(!live() && !now[Eta] && now[Zoom]==5); now[Eta]=Below; assert(!live() && now[Eta]==Below); disk[L"\\a\\data\\map-view"]="BABAFAB"; assert(live() && now[Eta]==1);
-    // The rest of what the phone is asked for: the compass, the time as the phone has it
-    disk.clear(); read(); assert(set(Compass,2) && set(Eta,3) && std::string(url())=="maps:/car/instrumentcluster?showCompass=yes&showETA=user&showSpeedLimit=user" && set(Compass,1) && std::string(url()).find("?showCompass=user&")!=std::string::npos && !set(Compass,3) && !usual());
+    // The time as the phone has it
+    disk.clear(); read(); assert(set(Eta,3) && std::string(url())=="maps:/car/instrumentcluster?showCompass=no&showETA=user&showSpeedLimit=user" && !usual());
+    // Another window in the phone, or the address alone
+    for(unsigned a=0;a<4;a++) for(unsigned b=0;b<4;b++) assert(another(a,b)==(a!=b && (a>1 || b>1)));
     // What plays: its own address, a map to begin with, and no zoom; back on the map the steps follow
     disk.clear(); read(); assert(cluster::first()==std::string(url())); assert(set(View,Music) && url()==std::string("nowplaying://") && cluster::first()==std::string("maps:/car/instrumentcluster/map") && set(Zoom,6)); restart(); assert(sent(100,20000)=="1@0 "); assert(set(View,0) && sent(30000,5000)=="2@0 ");
     // The free part and the millimetres: within the picture, settled when the phone connects
