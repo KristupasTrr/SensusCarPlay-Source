@@ -672,6 +672,7 @@ struct Sounds {
     void lead() {
         if(type!=101) { front=this; status->soundKind=kind; }
         to->rate=rate; to->channels=channels; to->kind=kind; to->call=call; to->ahead=aac ? 600 : 0;
+        __atomic_store_n(&to->from,to->in,__ATOMIC_RELEASE);
         to->on=1; __atomic_store_n(&to->turn,to->turn+1,__ATOMIC_RELEASE);
     }
     // RTP: 12 bytes of head, the samples, 16 bytes of proof, 8 of counter

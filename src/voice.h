@@ -91,7 +91,7 @@ static void scan() {
     }
 }
 // ---- mixing
-struct Play { unsigned turn,pos,in,came; bool on,trimmed; };
+struct Play { unsigned turn,pos,in,came,rate,channels; bool on,trimmed; };
 static Play plays[2];
 static int level=256;
 static unsigned waiting(int i) { Sound &s=area->sound[i]; return (__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-s.out)/(s.channels ? s.channels : 1); }
@@ -101,7 +101,16 @@ static unsigned part=Frames;                              // of the output's sam
 static bool add(int i,int *mix,unsigned rate,int loud) {
     Sound &s=area->sound[i]; Play &p=plays[i];
     // One sample is always left over (below). After mono that is half of a pair: left and right would be changed over
-    if(p.turn!=s.turn) { p.turn=s.turn; p.on=p.trimmed=false; p.pos=0; if(s.channels==2 && ((__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-s.out)&1)) __atomic_store_n(&s.out,s.out+1,__ATOMIC_RELEASE); }
+    if(p.turn!=s.turn) {
+        // What is left of the stream before is not this one's. Music over Wi-Fi keeps 0.6 s in hand, and when the assistant began, what was left of it was
+        // played as the voice, at its rate and as one channel: a second of rasping by the driver's loudspeaker, and the voice late by as much (a car,
+        // 2027-01-02). Kept only when the very next stream is of the same kind of samples: then it is the end of a song
+        const bool same=s.turn==p.turn+1 && p.rate==s.rate && p.channels==s.channels;
+        const unsigned from=__atomic_load_n(&s.from,__ATOMIC_ACQUIRE);
+        if(!same && (int)(from-s.out)>0 && (int)(__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-from)>=0) __atomic_store_n(&s.out,from,__ATOMIC_RELEASE);
+        p.turn=s.turn; p.rate=s.rate; p.channels=s.channels; p.on=p.trimmed=false; p.pos=0;
+        if(s.channels==2 && ((__atomic_load_n(&s.in,__ATOMIC_ACQUIRE)-s.out)&1)) __atomic_store_n(&s.out,s.out+1,__ATOMIC_RELEASE);
+    }
     const unsigned c=s.channels,from=s.rate;
     unsigned have=waiting(i);
     if(p.in!=s.in) { p.in=s.in; p.came=GetTickCount(); }
