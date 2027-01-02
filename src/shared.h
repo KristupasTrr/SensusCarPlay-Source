@@ -52,6 +52,7 @@ struct Area {
     unsigned across;                                     // how much of the width of its picture the phone uses, 0: not said (session.h)
     unsigned place,confirmed,viewRequest;
     unsigned micMode;                                     // the microphone is set up for a call (voice.h); to be undone
+    unsigned allowed;                                     // CarPlay was asked for on the centre screen, also with "Driver display only" (only.h)
     unsigned borrowed;                                    // for which kind of sound the radio holds its own back (lent.h); to be given back
     unsigned micRate,micIn,micOut; short mic[MicSize];   // micRate: 0, the phone does not listen
     unsigned theme;                                      // app -> receiver: 0 before startup, 1 light, 2 dark

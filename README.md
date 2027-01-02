@@ -90,7 +90,7 @@ CarPlay without a cable, over Bluetooth and the car's Wi-Fi hotspot. Turn it on 
 
 Choose **Auto**, **Light** or **Dark** in **Settings → General → CarPlay theme**. Auto follows the car's day and night signal.
 A change has to last three seconds, so a short shadow should leave the screen alone. Light and Dark keep the same theme until you change it.
-The driver display is given the theme at connection. The iPhone and the navigation app decide how to show it.
+Both displays get the same theme at connection and whenever it changes. The iPhone and the navigation app decide how to show it.
 
 ### Live CarPlay tile (experimental, off by default)
 
